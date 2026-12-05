@@ -80,6 +80,9 @@
 }
 .qk-title small { font-size: 13px; font-weight: 500; color: var(--s-dim); letter-spacing: 0; }
 .qk-head .qk-icon-btn { color: var(--s-ink); margin-top: 4px; }
+.qk-sub-head { padding-left: 0; gap: 4px; }
+.qk-back { margin-left: -4px; }
+.qk-head-switch { margin-top: 8px; }
 
 /* ------------------------------------------------------------- sections */
 
@@ -233,8 +236,6 @@
 /* ------------------------------------------------------------- sub pages */
 
 .qk-sub { height: 100%; display: flex; flex-direction: column; gap: 12px; }
-.qk-sub-head { display: flex; align-items: center; gap: 6px; }
-.qk-sub-title { font-size: 15px; font-weight: 650; }
 
 .qk-switch {
   margin-left: auto;
@@ -258,45 +259,20 @@
 .qk-switch.is-on { background: var(--accent); }
 .qk-switch.is-on > span { transform: translateX(18px); }
 
-/* Hero: a small Bluetooth orb; while on, three faint rings ripple outward. */
-.qk-hero {
+/* Bluetooth off: a quiet card with a way to turn it on. */
+.qk-off-card {
   display: flex;
   flex-direction: column;
-  align-items: center;
-  gap: 10px;
-  padding: 6px 0 4px;
-}
-.qk-hero-orb {
-  position: relative;
-  width: 44px;
-  height: 44px;
-  display: grid;
-  place-items: center;
-  border-radius: 50%;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 14px;
+  border-radius: 12px;
+  font-size: 12.5px;
+  line-height: 1.4;
   color: var(--s-dim);
-  background: rgba(255, 255, 255, 0.07);
-  transition: color 0.3s ease, background-color 0.3s ease;
+  background: rgba(255, 255, 255, 0.045);
+  box-shadow: inset 0 0 0 0.5px rgba(255, 255, 255, 0.06);
 }
-.qk-hero-orb > svg { position: relative; z-index: 1; }
-.qk-hero.is-on .qk-hero-orb {
-  color: #fff;
-  background: radial-gradient(circle at 32% 26%, color-mix(in srgb, var(--accent) 78%, white), var(--accent) 65%);
-}
-.qk-hero-orb > i {
-  position: absolute;
-  inset: 0;
-  border-radius: 50%;
-  border: 1px solid color-mix(in srgb, var(--accent) 50%, transparent);
-  opacity: 0;
-}
-.qk-hero.is-on .qk-hero-orb > i { animation: qk-ripple 3.6s cubic-bezier(0.2, 0.6, 0.35, 1) infinite; }
-.qk-hero.is-on .qk-hero-orb > i:nth-child(2) { animation-delay: 1.2s; }
-.qk-hero.is-on .qk-hero-orb > i:nth-child(3) { animation-delay: 2.4s; }
-@keyframes qk-ripple {
-  0% { opacity: 0.5; transform: scale(1); }
-  100% { opacity: 0; transform: scale(2.1); }
-}
-.qk-hero-text { font-size: 12px; color: var(--s-dim); letter-spacing: 0.01em; }
 
 .qk-pill-btn {
   height: 28px;
@@ -323,14 +299,6 @@
   scrollbar-width: none;
 }
 .qk-group { display: flex; flex-direction: column; gap: 6px; }
-.qk-group-label {
-  padding: 0 4px;
-  font-size: 10.5px;
-  font-weight: 600;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: rgba(243, 244, 247, 0.42);
-}
 .qk-list {
   display: flex;
   flex-direction: column;
@@ -445,6 +413,6 @@
 @media (prefers-reduced-motion: reduce) {
   .qk-stack > *,
   .qk-row,
-  .qk-hero.is-on .qk-hero-orb > i { animation: none; }
+  .qk-row { animation: none; }
   .qk-page { transition: none; }
 }

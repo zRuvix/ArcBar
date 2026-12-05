@@ -533,13 +533,35 @@ function BluetoothPage({
 
   return (
     <div className="qk-sub">
-      <header className="qk-sub-head">
-        <button className="qk-icon-btn" onClick={onBack} title="Back">
+      {/* Header like the main page and Today: accent eyebrow, big summary. */}
+      <header className="qk-head qk-sub-head">
+        <button className="qk-icon-btn qk-back" onClick={onBack} title="Back">
           <I.ChevronLeft size={18} />
         </button>
-        <span className="qk-sub-title">Bluetooth</span>
+        <span className="qk-head-text">
+          <span className="qk-eyebrow">Bluetooth</span>
+          <span className="qk-title">
+            {!on ? (
+              <>
+                Off<small>Radio is off</small>
+              </>
+            ) : devices === null ? (
+              <>
+                Searching<small>your devices…</small>
+              </>
+            ) : devices.length === 0 ? (
+              <>
+                No devices<small>nothing paired yet</small>
+              </>
+            ) : (
+              <>
+                {connected.length} connected<small>of {devices.length} paired</small>
+              </>
+            )}
+          </span>
+        </span>
         <button
-          className={`qk-switch${on ? " is-on" : ""}`}
+          className={`qk-switch qk-head-switch${on ? " is-on" : ""}`}
           role="switch"
           aria-checked={on}
           title={on ? "Turn off" : "Turn on"}
@@ -549,41 +571,26 @@ function BluetoothPage({
         </button>
       </header>
 
-      {/* Hero: the radio itself — faint rings ripple out while it's on. */}
-      <div className={`qk-hero${on ? " is-on" : ""}`}>
-        <span className="qk-hero-orb">
-          <i />
-          <i />
-          <i />
-          <I.Bluetooth size={20} />
-        </span>
-        <span className="qk-hero-text">
-          {!on
-            ? "Bluetooth is off"
-            : devices === null
-              ? "Looking for your devices…"
-              : devices.length === 0
-                ? "No paired devices"
-                : `${devices.length} paired · ${connected.length} connected`}
-        </span>
-        {!on && (
+      {!on && (
+        <div className="qk-off-card">
+          <span>Turn Bluetooth on to use your headphones, mouse and other devices.</span>
           <button className="qk-pill-btn" onClick={() => onToggle(true)}>
             Turn on
           </button>
-        )}
-      </div>
+        </div>
+      )}
 
       {on && devices !== null && devices.length > 0 && (
         <div className="qk-lists" key={entered}>
           {connected.length > 0 && (
             <div className="qk-group">
-              <span className="qk-group-label">Connected</span>
+              <span className="qk-label">Connected</span>
               <div className="qk-list">{connected.map((d, i) => row(d, i))}</div>
             </div>
           )}
           {paired.length > 0 && (
             <div className="qk-group">
-              <span className="qk-group-label">Paired</span>
+              <span className="qk-label">Paired</span>
               <div className="qk-list">{paired.map((d, i) => row(d, i + connected.length))}</div>
             </div>
           )}
