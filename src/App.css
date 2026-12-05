@@ -100,10 +100,30 @@ button {
   min-width: 0;
   transition: transform 0.2s var(--ease), opacity 0.2s var(--ease);
 }
-.slot:has(.apps) { flex: 0 1 auto; overflow: visible; }
+.slot:has(.apps-scroll) { flex: 0 1 auto; }
 .spacer { flex: 1 1 0; min-width: 8px; align-self: stretch; display: grid; place-items: center; }
 
-.apps { display: flex; gap: 8px; min-width: 0; overflow: hidden; }
+.apps-scroll {
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.45) transparent;
+}
+.apps { display: flex; gap: 8px; width: max-content; padding: 3px; }
+.app-error {
+  position: fixed;
+  z-index: 5;
+  top: 2px;
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: 90%;
+  padding: 3px 8px;
+  border-radius: 6px;
+  background: #44262a;
+  color: white;
+  font-size: 12px;
+  pointer-events: none;
+}
 
 /* ------------------------------------------------------------- duotone icons */
 
@@ -420,9 +440,6 @@ button {
 /* ------------------------------------------------------------- app motion */
 
 :root { --spring: cubic-bezier(0.34, 1.56, 0.64, 1); }
-
-/* Room for the open animation without a scrollbar. */
-.apps { overflow: clip; overflow-clip-margin: 16px; }
 
 .app {
   transition:

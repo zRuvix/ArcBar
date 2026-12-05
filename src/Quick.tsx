@@ -29,9 +29,11 @@ type BtDevice = {
 type Page = "main" | "bluetooth";
 
 /**
- * Quick panel (click the battery). Connections as glass cards (tap to toggle, the
- * corner › opens their page), brightness and volume as capsules you drag
- * anywhere on, shortcuts as tiles. Pages slide sideways at a fixed height.
+ * Quick panel (click the battery), in the Today panel's style: an accent
+ * eyebrow and big title (the battery), then grouped sections — Connections
+ * (rows with switches; the name opens details), Sound & display (slim
+ * sliders) and Shortcuts (round buttons). Pages slide sideways at a fixed
+ * height; the Bluetooth page shares the rows' look.
  */
 export default function Quick() {
   const [look] = useAppearance();
@@ -126,6 +128,7 @@ export default function Quick() {
 
   const vol = Math.round((s.volume ?? 0) * 100);
   const VolIcon = s.muted || vol === 0 ? I.VolumeMute : vol < 50 ? I.VolumeLow : I.Volume;
+  const hasBattery = battery !== null && battery.percent !== null;
 
   return (
     <div
@@ -137,89 +140,113 @@ export default function Quick() {
         {/* ---------------------------------------------------- main page */}
         <section ref={mainRef} className="qk-page" aria-hidden={page !== "main"} inert={page !== "main"}>
           <div key={`play-${play}`} className="qk-stack">
-            <div className="qk-conn" style={{ "--i": 0 } as React.CSSProperties}>
-              {s.wifi !== null && (
-                <Tile
-                  icon={s.wifi ? I.Wifi : I.WifiOff}
-                  label="Wi-Fi"
-                  status={s.wifi ? (s.wifi_name ?? "Not connected") : "Off"}
-                  on={s.wifi}
-                  onToggle={() => radio("wifi", !s.wifi)}
-                  onOpen={() => system("ms-settings:network-wifi")}
-                />
-              )}
-              {s.bluetooth !== null && (
-                <Tile
-                  icon={I.Bluetooth}
-                  label="Bluetooth"
-                  status={s.bluetooth ? "On" : "Off"}
-                  on={s.bluetooth}
-                  onToggle={() => radio("bluetooth", !s.bluetooth)}
-                  onOpen={() => setPage("bluetooth")}
-                />
-              )}
-              <Tile
-                icon={I.Plane}
-                label="Flight mode"
-                status={s.flight ? "On" : "Off"}
-                on={s.flight}
-                onToggle={() => radio("all", s.flight)}
-              />
-            </div>
-
-            <div className="qk-capsules" style={{ "--i": 1 } as React.CSSProperties}>
-              {s.brightness !== null && (
-                <Capsule
-                  title="Brightness"
-                  icon={<I.Sun size={22} />}
-                  value={s.brightness}
-                  onChange={(v) => {
-                    setS((p) => p && { ...p, brightness: v });
-                    invoke("set_brightness", { level: v });
-                  }}
-                />
-              )}
-              {s.volume !== null && (
-                <Capsule
-                  title="Volume"
-                  icon={<VolIcon size={22} />}
-                  iconTitle={s.muted ? "Unmute" : "Mute"}
-                  onIcon={() => {
-                    setS((p) => p && { ...p, muted: !p.muted });
-                    invoke("set_mute", { muted: !s.muted });
-                  }}
-                  value={s.muted ? 0 : vol}
-                  dim={s.muted}
-                  onChange={(v) => {
-                    setS((p) => p && { ...p, volume: v / 100, muted: v === 0 ? p.muted : false });
-                    invoke("set_volume", { level: v / 100 });
-                  }}
-                />
-              )}
-            </div>
-
-            <div className="qk-shortcuts" style={{ "--i": 2 } as React.CSSProperties}>
-              <Shortcut icon={I.Moon} label="Night light" onClick={() => system("ms-settings:nightlight")} />
-              <Shortcut icon={I.Accessibility} label="Accessibility" onClick={() => system("ms-settings:easeofaccess")} />
-              <Shortcut icon={I.Cast} label="Project" onClick={() => system("project")} />
-              <Shortcut icon={I.Speaker} label="Sound" onClick={() => system("ms-settings:sound")} />
-            </div>
-
-            <footer className="qk-foot" style={{ "--i": 3 } as React.CSSProperties}>
-              {battery && battery.percent !== null && (
-                <button className="qk-battery" onClick={() => system("ms-settings:batterysaver")} title="Battery settings">
-                  <BatteryIcon pct={battery.percent} charging={battery.charging} scale={0.92} />
-                  {battery.percent}%{battery.charging ? " · charging" : ""}
+            {/* Header, like the Today panel's date: accent eyebrow, big title. */}
+            <header className="qk-head" style={{ "--i": 0 } as React.CSSProperties}>
+              {hasBattery ? (
+                <button className="qk-head-text" onClick={() => system("ms-settings:batterysaver")} title="Battery settings">
+                  <span className="qk-eyebrow">Battery</span>
+                  <span className="qk-title">
+                    <BatteryIcon pct={battery.percent!} charging={battery.charging} />
+                    {battery.percent}%<small>{battery.charging ? "Charging" : "On battery"}</small>
+                  </span>
                 </button>
+              ) : (
+                <span className="qk-head-text">
+                  <span className="qk-eyebrow">Quick settings</span>
+                  <span className="qk-title">Control</span>
+                </span>
               )}
-              <button className="qk-link qk-windows" onClick={() => invoke("system_panel", { kind: "quick" })}>
-                Windows panel
-              </button>
-              <span className="qk-foot-sep" aria-hidden />
-              <button className="qk-icon-btn qk-gear" title="All settings" onClick={() => system("ms-settings:")}>
+              <button className="qk-icon-btn" title="All settings" onClick={() => system("ms-settings:")}>
                 <I.Gear size={20} />
               </button>
-            </footer>
+            </header>
+
+            <section className="qk-section" style={{ "--i": 1 } as React.CSSProperties}>
+              <span className="qk-label">Connections</span>
+              <div className="qk-list">
+                {s.wifi !== null && (
+                  <ConnRow
+                    icon={s.wifi ? I.Wifi : I.WifiOff}
+                    label="Wi-Fi"
+                    status={s.wifi ? (s.wifi_name ?? "Not connected") : "Off"}
+                    on={s.wifi}
+                    onToggle={() => radio("wifi", !s.wifi)}
+                    onOpen={() => system("ms-settings:network-wifi")}
+                  />
+                )}
+                {s.bluetooth !== null && (
+                  <ConnRow
+                    icon={I.Bluetooth}
+                    label="Bluetooth"
+                    status={s.bluetooth ? "On" : "Off"}
+                    on={s.bluetooth}
+                    onToggle={() => radio("bluetooth", !s.bluetooth)}
+                    onOpen={() => setPage("bluetooth")}
+                  />
+                )}
+                <ConnRow
+                  icon={I.Plane}
+                  label="Flight mode"
+                  status={s.flight ? "On · radios off" : "Off"}
+                  on={s.flight}
+                  onToggle={() => radio("all", s.flight)}
+                />
+              </div>
+            </section>
+
+            {(s.brightness !== null || s.volume !== null) && (
+              <section className="qk-section" style={{ "--i": 2 } as React.CSSProperties}>
+                <span className="qk-label">Sound &amp; display</span>
+                <div className="qk-list qk-sliders">
+                  {s.brightness !== null && (
+                    <Slider
+                      title="Brightness"
+                      icon={<I.Sun size={18} />}
+                      value={s.brightness}
+                      onChange={(v) => {
+                        setS((p) => p && { ...p, brightness: v });
+                        invoke("set_brightness", { level: v });
+                      }}
+                    />
+                  )}
+                  {s.volume !== null && (
+                    <Slider
+                      title="Volume"
+                      icon={<VolIcon size={18} />}
+                      iconTitle={s.muted ? "Unmute" : "Mute"}
+                      onIcon={() => {
+                        setS((p) => p && { ...p, muted: !p.muted });
+                        invoke("set_mute", { muted: !s.muted });
+                      }}
+                      value={s.muted ? 0 : vol}
+                      dim={s.muted}
+                      onChange={(v) => {
+                        setS((p) => p && { ...p, volume: v / 100, muted: v === 0 ? p.muted : false });
+                        invoke("set_volume", { level: v / 100 });
+                      }}
+                    />
+                  )}
+                </div>
+              </section>
+            )}
+
+            <section className="qk-section" style={{ "--i": 3 } as React.CSSProperties}>
+              <span className="qk-label">Shortcuts</span>
+              <div className="qk-shortcuts">
+                <Shortcut icon={I.Moon} label="Night light" onClick={() => system("ms-settings:nightlight")} />
+                <Shortcut icon={I.Accessibility} label="Access" onClick={() => system("ms-settings:easeofaccess")} />
+                <Shortcut icon={I.Cast} label="Project" onClick={() => system("project")} />
+                <Shortcut icon={I.Speaker} label="Sound" onClick={() => system("ms-settings:sound")} />
+              </div>
+            </section>
+
+            <button
+              className="qk-link qk-system"
+              style={{ "--i": 4 } as React.CSSProperties}
+              onClick={() => invoke("system_panel", { kind: "quick" })}
+            >
+              Open Windows Quick Settings
+            </button>
           </div>
         </section>
 
@@ -238,12 +265,12 @@ export default function Quick() {
   );
 }
 
-/* ------------------------------------------------------------------ connection cards */
+/* ------------------------------------------------------------------ connections */
 
-/** A liquid-glass card: tap to switch it on/off. Icon, name and status sit
- *  inside; the corner › (where there is one) opens its details. */
-function Tile({
-  icon: TileIcon,
+/** One connection in the grouped list: icon tile, name and status (opens its
+ *  details where there are any), and a switch. */
+function ConnRow({
+  icon: RowIcon,
   label,
   status,
   on,
@@ -257,27 +284,46 @@ function Tile({
   onToggle: () => void;
   onOpen?: () => void;
 }) {
+  const text = (
+    <>
+      <span className="qk-row-name">
+        {label}
+        {onOpen && <I.ChevronRight size={13} />}
+      </span>
+      <span className="qk-row-status">{status}</span>
+    </>
+  );
   return (
-    <div className={`qk-card${on ? " is-on" : ""}`}>
-      <button className="qk-card-main" onClick={onToggle} aria-pressed={on} title={`${label}: ${on ? "on" : "off"}`}>
-        <TileIcon size={24} />
-        <span className="qk-card-name">{label}</span>
-        <span className="qk-card-status">{status}</span>
-      </button>
-      {onOpen && (
-        <button className="qk-card-more" onClick={onOpen} title={`${label} details`}>
-          <I.ChevronRight size={13} />
+    <div className={`qk-row qk-conn-row${on ? " is-connected" : ""}`}>
+      <span className="qk-row-icon">
+        <RowIcon size={17} />
+      </span>
+      {onOpen ? (
+        <button className="qk-row-text is-link" onClick={onOpen} title={`${label} details`}>
+          {text}
         </button>
+      ) : (
+        <span className="qk-row-text">{text}</span>
       )}
+      <button
+        className={`qk-switch${on ? " is-on" : ""}`}
+        role="switch"
+        aria-checked={on}
+        aria-label={label}
+        onClick={onToggle}
+      >
+        <span />
+      </button>
     </div>
   );
 }
 
-/* ------------------------------------------------------------------ capsules */
+/* ------------------------------------------------------------------ sliders */
 
-/** A thick slider: drag (or click) anywhere on it. Sends at most ~16 updates
- *  a second while dragging and the final value on release. */
-function Capsule({
+/** A slim slider row: icon, track with an accent fill and a knob, value.
+ *  Drag or click anywhere on the track; sends at most ~16 updates a second
+ *  while dragging and the final value on release. */
+function Slider({
   title,
   icon,
   iconTitle,
@@ -294,13 +340,13 @@ function Capsule({
   dim?: boolean;
   onChange: (v: number) => void;
 }) {
-  const ref = useRef<HTMLDivElement>(null);
+  const track = useRef<HTMLDivElement>(null);
   const [drag, setDrag] = useState<number | null>(null);
   const last = useRef(0);
   const shown = drag ?? value;
 
   const at = (clientX: number) => {
-    const r = ref.current!.getBoundingClientRect();
+    const r = track.current!.getBoundingClientRect();
     return Math.round(Math.min(1, Math.max(0, (clientX - r.left) / r.width)) * 100);
   };
   const send = (v: number, force = false) => {
@@ -312,64 +358,65 @@ function Capsule({
   };
 
   return (
-    <div
-      ref={ref}
-      className={`qk-capsule${dim ? " is-dim" : ""}${drag !== null ? " is-dragging" : ""}`}
-      style={{ "--v": `${shown}%` } as React.CSSProperties}
-      role="slider"
-      tabIndex={0}
-      aria-label={title}
-      aria-valuemin={0}
-      aria-valuemax={100}
-      aria-valuenow={shown}
-      onPointerDown={(e) => {
-        e.currentTarget.setPointerCapture(e.pointerId);
-        const v = at(e.clientX);
-        setDrag(v);
-        send(v, true);
-      }}
-      onPointerMove={(e) => {
-        if (drag === null) return;
-        const v = at(e.clientX);
-        setDrag(v);
-        send(v);
-      }}
-      onPointerUp={(e) => {
-        if (drag === null) return;
-        send(at(e.clientX), true);
-        setDrag(null);
-      }}
-      onKeyDown={(e) => {
-        const step =
-          e.key === "ArrowRight" || e.key === "ArrowUp" ? 5 : e.key === "ArrowLeft" || e.key === "ArrowDown" ? -5 : 0;
-        if (step) send(Math.min(100, Math.max(0, value + step)), true);
-      }}
-    >
-      <span className="qk-fill" aria-hidden />
+    <div className={`qk-slider${dim ? " is-dim" : ""}${drag !== null ? " is-dragging" : ""}`}>
       {onIcon ? (
-        <button
-          className="qk-cap-icon is-button"
-          title={iconTitle}
-          onPointerDown={(e) => e.stopPropagation()}
-          onClick={onIcon}
-        >
+        <button className="qk-slider-icon is-button" title={iconTitle} onClick={onIcon}>
           {icon}
         </button>
       ) : (
-        <span className="qk-cap-icon">{icon}</span>
+        <span className="qk-slider-icon">{icon}</span>
       )}
-      <span className="qk-cap-title">{title}</span>
-      <span className="qk-cap-value">{shown}</span>
+      <div
+        ref={track}
+        className="qk-track"
+        style={{ "--v": `${shown}%` } as React.CSSProperties}
+        role="slider"
+        tabIndex={0}
+        aria-label={title}
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuenow={shown}
+        onPointerDown={(e) => {
+          e.currentTarget.setPointerCapture(e.pointerId);
+          const v = at(e.clientX);
+          setDrag(v);
+          send(v, true);
+        }}
+        onPointerMove={(e) => {
+          if (drag === null) return;
+          const v = at(e.clientX);
+          setDrag(v);
+          send(v);
+        }}
+        onPointerUp={(e) => {
+          if (drag === null) return;
+          send(at(e.clientX), true);
+          setDrag(null);
+        }}
+        onKeyDown={(e) => {
+          const step =
+            e.key === "ArrowRight" || e.key === "ArrowUp" ? 5 : e.key === "ArrowLeft" || e.key === "ArrowDown" ? -5 : 0;
+          if (step) send(Math.min(100, Math.max(0, value + step)), true);
+        }}
+      >
+        <span className="qk-track-fill" aria-hidden />
+        <span className="qk-track-knob" aria-hidden />
+      </div>
+      <span className="qk-slider-value">{shown}</span>
     </div>
   );
 }
 
-/** A shortcut: a glass tile, icon above its label. */
+/* ------------------------------------------------------------------ shortcuts */
+
+/** A round icon button with a small label under it. */
 function Shortcut({ icon: ShortcutIcon, label, onClick }: { icon: Icon; label: string; onClick: () => void }) {
   return (
     <button className="qk-short" onClick={onClick}>
-      <ShortcutIcon size={22} />
-      <span>{label}</span>
+      <span className="qk-short-ball">
+        <ShortcutIcon size={20} />
+      </span>
+      <span className="qk-short-label">{label}</span>
     </button>
   );
 }
