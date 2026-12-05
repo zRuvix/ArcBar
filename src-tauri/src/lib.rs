@@ -505,8 +505,8 @@ async fn set_brightness(level: u8) {
 }
 
 #[tauri::command]
-async fn set_radio(kind: String, on: bool) {
-    let _ = tauri::async_runtime::spawn_blocking(move || quick::set_radio(&kind, on)).await;
+async fn set_radio(kind: String, on: bool) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || quick::set_radio(&kind, on)).await.map_err(|error| error.to_string())?
 }
 
 #[tauri::command]

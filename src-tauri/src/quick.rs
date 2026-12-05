@@ -6,18 +6,17 @@
 //! * Wi-Fi / Bluetooth on-off — WinRT `Windows.Devices.Radios`
 //! * the connected network's name — the WLAN API
 //!
-//! "Flight mode" has no public switch, so ours turns every radio off (and
-//! back on), which has the same effect.
+//! Arcbar's Flight mode pauses enabled radios and restores those same radios.
 //!
 //! Every function does its own COM setup and is meant to run off the UI
 //! thread (the commands use `spawn_blocking`).
 
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::{sync::Mutex, thread, time::{Duration, Instant}};
 
 use serde::Serialize;
 use windows::{
     core::{w, BSTR, GUID},
-    Devices::Radios::{Radio, RadioKind, RadioState},
+    Devices::Radios::{Radio, RadioAccessStatus, RadioKind, RadioState},
     Win32::{
         Foundation::HANDLE,
         Media::Audio::{
@@ -53,8 +52,8 @@ pub struct State {
     wifi: Option<bool>,
     wifi_name: Option<String>,
     bluetooth: Option<bool>,
-    /// All radios off.
     flight: bool,
+    system_flight: bool,
 }
 
 fn com() {
@@ -66,9 +65,15 @@ fn com() {
 pub fn state() -> State {
     com();
     let (volume, muted) = volume().map(|(v, m)| (Some(v), m)).unwrap_or((None, false));
-    let radios = radios();
-    let wifi = radios.iter().find(|r| r.0 == RadioKind::WiFi).map(|r| r.1);
-    let bluetooth = radios.iter().find(|r| r.0 == RadioKind::Bluetooth).map(|r| r.1);
+    let (wifi, bluetooth, arcbar_flight) = {
+        let flight = FLIGHT.lock().unwrap();
+        let radios = radios();
+        let radio_on = |kind| {
+            radios.iter().filter(|(k, _)| *k == kind).map(|(_, on)| *on).reduce(|any, on| any || on)
+        };
+        (radio_on(RadioKind::WiFi), radio_on(RadioKind::Bluetooth), flight.active)
+    };
+    let system_flight = system_flight_mode();
     State {
         volume,
         muted,
@@ -76,12 +81,17 @@ pub fn state() -> State {
         wifi,
         wifi_name: if wifi == Some(true) { wifi_name() } else { None },
         bluetooth,
-        flight: system_flight_mode() || FLIGHT_BY_US.load(Ordering::SeqCst),
+        flight: system_flight || arcbar_flight,
+        system_flight,
     }
 }
 
-/// Our flight mode is on: we turned the radios off and they're still off.
-static FLIGHT_BY_US: AtomicBool = AtomicBool::new(false);
+struct Flight {
+    active: bool,
+    paused: Vec<Radio>,
+}
+
+static FLIGHT: Mutex<Flight> = Mutex::new(Flight { active: false, paused: Vec::new() });
 
 /// Windows' own flight mode (set from its Quick Settings), read from the
 /// registry value its radio manager keeps.
@@ -210,7 +220,7 @@ pub fn set_brightness(level: u8) {
 
 /// (kind, on) for Wi-Fi and Bluetooth radios.
 fn radios() -> Vec<(RadioKind, bool)> {
-    all_radios()
+    all_radios().unwrap_or_default()
         .into_iter()
         .filter_map(|r| {
             let kind = r.Kind().ok()?;
@@ -220,38 +230,100 @@ fn radios() -> Vec<(RadioKind, bool)> {
         .collect()
 }
 
-fn all_radios() -> Vec<Radio> {
-    let Ok(op) = Radio::GetRadiosAsync() else { return Vec::new() };
-    let Ok(list) = op.join() else { return Vec::new() };
-    (0..list.Size().unwrap_or(0)).filter_map(|i| list.GetAt(i).ok()).collect()
+fn all_radios() -> windows::core::Result<Vec<Radio>> {
+    let list = Radio::GetRadiosAsync()?.join()?;
+    (0..list.Size()?).map(|i| list.GetAt(i)).collect()
 }
 
 /// `kind`: "wifi", "bluetooth", or "all" (flight mode turns all off).
-pub fn set_radio(kind: &str, on: bool) {
+pub fn set_radio(kind: &str, on: bool) -> Result<(), String> {
     com();
-    match (kind, on) {
-        ("all", false) => FLIGHT_BY_US.store(true, Ordering::SeqCst), // flight mode on
-        (_, true) => FLIGHT_BY_US.store(false, Ordering::SeqCst),     // any radio on ends it
-        _ => {}
+    let mut flight = FLIGHT.lock().unwrap();
+    let access = Radio::RequestAccessAsync().and_then(|op| op.join());
+    if !matches!(access, Ok(RadioAccessStatus::Allowed)) {
+        return Err("Windows didn't allow Arcbar to change the radios.".into());
     }
-    if let Ok(op) = Radio::RequestAccessAsync() {
-        let _ = op.join();
+    if kind == "all" && on {
+        return flight.restore();
     }
-    let state = if on { RadioState::On } else { RadioState::Off };
-    for r in all_radios() {
-        let Ok(k) = r.Kind() else { continue };
-        let wanted = match kind {
+    if kind == "all" && flight.active {
+        return Ok(());
+    }
+
+    let radios: Vec<_> = all_radios().map_err(|error| format!("Couldn't read the Windows radios. {error}"))?
+        .into_iter().filter_map(|radio| {
+        let k = radio.Kind().ok()?;
+        let matches = match kind {
             "wifi" => k == RadioKind::WiFi,
             "bluetooth" => k == RadioKind::Bluetooth,
             "all" => matches!(k, RadioKind::WiFi | RadioKind::Bluetooth | RadioKind::MobileBroadband),
             _ => false,
         };
-        if wanted {
-            if let Ok(op) = r.SetStateAsync(state) {
-                let _ = op.join();
-            }
+        matches.then_some(radio)
+    }).collect();
+    if radios.is_empty() {
+        return Err("There are no matching radios to change.".into());
+    }
+    if kind == "all" {
+        return flight.pause(radios);
+    }
+
+    if on && flight.active {
+        flight.restore()?;
+    }
+    let state = if on { RadioState::On } else { RadioState::Off };
+    let mut failed = false;
+    for radio in radios {
+        if radio.State().ok() != Some(state) && !(request_state(&radio, state) && confirm_state(&radio, state)) {
+            failed = true;
         }
     }
+    if failed { Err("Windows couldn't change every requested radio.".into()) } else { Ok(()) }
+}
+
+impl Flight {
+    fn pause(&mut self, radios: Vec<Radio>) -> Result<(), String> {
+        // Read every prior state before changing any of them.
+        let mut enabled = Vec::new();
+        for radio in radios {
+            let state = radio.State().map_err(|error| format!("Couldn't read a radio's state. {error}"))?;
+            if state == RadioState::On {
+                enabled.push(radio);
+            }
+        }
+
+        let expected = enabled.len();
+        self.paused = enabled.into_iter().filter(|r| request_state(r, RadioState::Off)).collect();
+        if self.paused.len() == expected && self.paused.iter().all(|r| confirm_state(r, RadioState::Off)) {
+            self.active = true;
+            return Ok(());
+        }
+
+        self.restore().map_err(|error| format!("Couldn't turn on Flight mode. {error}"))?;
+        Err("Windows couldn't turn off every enabled radio.".into())
+    }
+
+    fn restore(&mut self) -> Result<(), String> {
+        // Keep failed restorations available for the next attempt.
+        self.paused.retain(|r| !(request_state(r, RadioState::On) && confirm_state(r, RadioState::On)));
+        self.active = !self.paused.is_empty();
+        if self.active { Err("Some radios couldn't be restored. Turn Flight mode off to retry.".into()) } else { Ok(()) }
+    }
+}
+
+fn request_state(radio: &Radio, state: RadioState) -> bool {
+    matches!(radio.SetStateAsync(state).and_then(|op| op.join()), Ok(RadioAccessStatus::Allowed))
+}
+
+fn confirm_state(radio: &Radio, state: RadioState) -> bool {
+    let deadline = Instant::now() + Duration::from_secs(1);
+    while radio.State().ok() != Some(state) {
+        if Instant::now() >= deadline {
+            return false;
+        }
+        thread::sleep(Duration::from_millis(40));
+    }
+    true
 }
 
 // ---------------------------------------------------------------- Wi-Fi name
