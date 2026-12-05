@@ -569,6 +569,7 @@ fn open_panel(app: &AppHandle, label: &str, title: &str, theme: Theme, w: f64, h
         .effects(EffectsBuilder::new().effect(Effect::Acrylic).build())
         .disable_drag_drop_handler()
         .build()
+        .map_err(|e| eprintln!("[arcbar] couldn't open the {label} window: {e}"))
         .ok()
 }
 
@@ -579,10 +580,16 @@ fn open_settings(app: &AppHandle) {
     };
     let _ = w.set_focus();
     let handle = w.clone();
-    w.on_window_event(move |e| {
-        if let WindowEvent::Focused(false) = e {
+    // Only close on blur once it has actually had focus: a new window that
+    // Windows didn't hand focus to would otherwise close before it's seen.
+    let had_focus = std::sync::atomic::AtomicBool::new(false);
+    w.on_window_event(move |e| match e {
+        WindowEvent::Focused(true) => had_focus.store(true, std::sync::atomic::Ordering::SeqCst),
+        WindowEvent::Focused(false) if had_focus.load(std::sync::atomic::Ordering::SeqCst) => {
             let _ = handle.close();
         }
+        WindowEvent::Focused(false) => eprintln!("[arcbar] settings lost focus before it had it; keeping it open"),
+        _ => {}
     });
 }
 
