@@ -22,8 +22,7 @@ use windows::{
                 KEY_READ, RRF_RT_REG_BINARY, RRF_RT_REG_SZ,
             },
             Threading::{
-                OpenProcess, QueryFullProcessImageNameW, TerminateProcess, PROCESS_NAME_WIN32,
-                PROCESS_QUERY_LIMITED_INFORMATION, PROCESS_TERMINATE,
+                OpenProcess, QueryFullProcessImageNameW, PROCESS_NAME_WIN32, PROCESS_QUERY_LIMITED_INFORMATION,
             },
         },
         UI::{
@@ -80,7 +79,7 @@ fn is_shell_host(path: &str) -> bool {
 /// apps (Discord, Spotify, …) answer a second launch by showing their window.
 pub fn open(path: &str) {
     let pids = running_processes().remove(&path.to_lowercase()).unwrap_or_default();
-    if let Some(hwnd) = pids.iter().find_map(|&pid| main_window(pid)) {
+    if let Some(&(_, hwnd)) = app_windows(&pids).first() {
         apps::activate(hwnd);
         return;
     }
@@ -91,17 +90,22 @@ pub fn open(path: &str) {
     }
 }
 
-/// Quit the app: end every process running from that exe.
-pub fn quit(path: &str) {
+/// Request a normal close so the app can handle unsaved work. A tray entry
+/// identifies an executable and can't distinguish independently running copies.
+pub fn quit(path: &str) -> Result<(), String> {
     let pids = running_processes().remove(&path.to_lowercase()).unwrap_or_default();
-    for pid in pids {
-        unsafe {
-            if let Ok(h) = OpenProcess(PROCESS_TERMINATE, false, pid) {
-                let _ = TerminateProcess(h, 0);
-                let _ = CloseHandle(h);
-            }
-        }
+    let windows = app_windows(&pids);
+    let Some(&(pid, _)) = windows.first() else {
+        return Err("Open the app and use its Quit command.".into());
+    };
+    if windows.iter().any(|&(owner, _)| owner != pid) {
+        return Err("Multiple instances are open. Quit the one you want from its own window.".into());
     }
+    let handles: Vec<_> = windows.into_iter().map(|(_, hwnd)| hwnd).collect();
+    if apps::close_windows(&handles) != handles.len() {
+        return Err("Couldn't close every window. Use the app's Quit command.".into());
+    }
+    Ok(())
 }
 
 // ---------------------------------------------------------------- processes
@@ -139,27 +143,27 @@ fn pid_path(pid: u32) -> Option<String> {
     }
 }
 
-/// A visible, taskbar-style window owned by the process.
-fn main_window(pid: u32) -> Option<isize> {
-    struct Find {
-        pid: u32,
-        hwnd: isize,
+/// Visible, taskbar-style windows owned by any of the requested processes.
+fn app_windows(pids: &[u32]) -> Vec<(u32, isize)> {
+    struct Find<'a> {
+        pids: &'a [u32],
+        windows: Vec<(u32, isize)>,
     }
     unsafe extern "system" fn each(hwnd: HWND, lparam: LPARAM) -> windows::core::BOOL {
-        let f = unsafe { &mut *(lparam.0 as *mut Find) };
+        let f = unsafe { &mut *(lparam.0 as *mut Find<'_>) };
         let mut pid = 0u32;
         unsafe { GetWindowThreadProcessId(hwnd, Some(&mut pid)) };
-        if pid == f.pid && apps::is_taskbar_window(hwnd) {
-            f.hwnd = hwnd.0 as isize;
-            return windows::core::BOOL(0);
+        if f.pids.contains(&pid) && apps::is_taskbar_window(hwnd) {
+            f.windows.push((pid, hwnd.0 as isize));
         }
         windows::core::BOOL(1)
     }
-    let mut f = Find { pid, hwnd: 0 };
+    if pids.is_empty() { return Vec::new(); }
+    let mut f = Find { pids, windows: Vec::new() };
     unsafe {
         let _ = EnumWindows(Some(each), LPARAM(&mut f as *mut _ as isize));
     }
-    (f.hwnd != 0).then_some(f.hwnd)
+    f.windows
 }
 
 // ---------------------------------------------------------------- registry

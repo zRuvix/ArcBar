@@ -31,9 +31,15 @@ const ACCENTS = [
 
 export default function Settings() {
   const [page, setPage] = useState<Page>("appearance");
-  const [look, setLook] = useAppearance();
+  const [look, saveLook] = useAppearance();
+  const [error, setError] = useState("");
   const dock = useDock();
   const close = () => invoke("close_panel", { label: "settings" });
+  const save = (change: Promise<unknown>) => {
+    setError("");
+    change.catch((error) => setError(String(error)));
+  };
+  const setLook = (patch: Parameters<typeof saveLook>[0]) => save(saveLook(patch));
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && close();
@@ -62,6 +68,7 @@ export default function Settings() {
             <X size={18} />
           </button>
         </header>
+        {error && <p className="action-error s-error" role="alert">{error}</p>}
 
         {page === "appearance" && (
           <div className="s-body">
@@ -123,7 +130,7 @@ export default function Settings() {
                   <button
                     key={e}
                     className={dock.edge === e ? "is-on" : ""}
-                    onClick={() => invoke("set_edge", { edge: e })}
+                    onClick={() => save(invoke("set_edge", { edge: e }))}
                   >
                     {e === "top" ? "Top" : "Bottom"}
                   </button>
@@ -139,7 +146,7 @@ export default function Settings() {
               onChange={(v) => setLook({ own_panel: v })}
             />
 
-            <h3>Battery</h3>
+            <h3>Quick settings</h3>
             <Toggle
               label="Use Arcbar's Quick panel"
               hint="Wi-Fi, Bluetooth, brightness and volume in Arcbar's style. Off opens Windows' Quick Settings."
@@ -150,9 +157,9 @@ export default function Settings() {
             <h3>Windows taskbar</h3>
             <Toggle
               label="Hide the Windows taskbar"
-              hint="Comes back when you quit Arcbar."
+              hint="Hides the taskbar on the primary display."
               on={dock.hide_taskbar}
-              onChange={(v) => invoke("set_hide_taskbar", { hide: v })}
+              onChange={(v) => save(invoke("set_hide_taskbar", { hide: v }))}
             />
           </div>
         )}

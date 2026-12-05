@@ -106,11 +106,7 @@ export function useAppearance() {
     invoke<Appearance>("get_appearance").then(setLook).catch(() => {});
   }, []);
   useEvent<Appearance>("appearance-changed", setLook);
-  const save = (patch: Partial<Appearance>) => {
-    const next = { ...look, ...patch };
-    setLook(next);
-    invoke("set_appearance", { appearance: next }).catch(() => {});
-  };
+  const save = (patch: Partial<Appearance>) => invoke("set_appearance", { patch });
   return [look, save] as const;
 }
 

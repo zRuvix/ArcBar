@@ -707,12 +707,10 @@ pub fn launch(path: &str) {
 }
 
 /// Politely ask windows to close (same as clicking their X).
-pub fn close_windows(hwnds: &[isize]) {
-    for &h in hwnds {
-        unsafe {
-            let _ = PostMessageW(Some(HWND(h as *mut c_void)), WM_CLOSE, WPARAM(0), LPARAM(0));
-        }
-    }
+pub fn close_windows(hwnds: &[isize]) -> usize {
+    hwnds.iter().filter(|&&h| unsafe {
+        PostMessageW(Some(HWND(h as *mut c_void)), WM_CLOSE, WPARAM(0), LPARAM(0)).is_ok()
+    }).count()
 }
 
 fn send_keys(keys: &[(VIRTUAL_KEY, bool)]) {

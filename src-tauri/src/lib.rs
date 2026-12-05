@@ -36,8 +36,12 @@ fn get_edge() -> Edge {
 }
 
 #[tauri::command]
-fn set_edge(app: AppHandle, edge: Edge) {
-    change_edge(&app, edge);
+fn set_edge(app: AppHandle, edge: Edge) -> Result<(), String> {
+    settings::update(&app, |s| s.edge = edge)?;
+    appbar::set_edge(edge);
+    let _ = app.emit("edge-changed", edge);
+    let _ = app.emit("dock-changed", ());
+    Ok(())
 }
 
 #[tauri::command]
@@ -69,9 +73,10 @@ fn launch_app(path: String) {
 }
 
 #[tauri::command]
-fn set_pinned(app: AppHandle, pinned: Vec<String>) {
-    settings::update(&app, |s| s.pinned = pinned);
+fn place_pin(app: AppHandle, path: String, before: Option<String>) -> Result<(), String> {
+    settings::update(&app, |s| settings::place_pin(&mut s.pinned, path, before.as_deref()))?;
     let _ = app.emit("pinned-changed", ());
+    Ok(())
 }
 
 #[tauri::command]
@@ -112,18 +117,24 @@ fn app_menu(app: AppHandle, path: String, windows: Vec<isize>, pinned: bool, pin
 
 fn on_app_menu(app: &AppHandle, id: &str) {
     let Some(t) = APP_TARGET.lock().unwrap().take() else { return };
-    match id {
+    let result = match id {
         "app:pin" => settings::update(app, |s| {
             if !s.pinned.iter().any(|p| p.eq_ignore_ascii_case(&t.path)) {
                 s.pinned.push(t.path.clone());
             }
         }),
         "app:unpin" => settings::update(app, |s| s.pinned.retain(|p| !p.eq_ignore_ascii_case(&t.path))),
-        "app:new" => apps::launch(&t.path),
-        "app:close" => apps::close_windows(&t.windows),
-        _ => {}
+        "app:new" => return apps::launch(&t.path),
+        "app:close" => {
+            apps::close_windows(&t.windows);
+            return;
+        }
+        _ => return,
+    };
+    match result {
+        Ok(()) => { let _ = app.emit("pinned-changed", ()); }
+        Err(error) => { let _ = app.emit_to("bar", "pin-error", error); }
     }
-    let _ = app.emit("pinned-changed", ());
 }
 
 // ------------------------------------------------------------- popup menu
@@ -537,8 +548,8 @@ async fn tray_open(app: AppHandle, path: String) {
 }
 
 #[tauri::command]
-async fn tray_quit(path: String) {
-    let _ = tauri::async_runtime::spawn_blocking(move || tray::quit(&path)).await;
+async fn tray_quit(path: String) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || tray::quit(&path)).await.map_err(|error| error.to_string())?
 }
 
 #[tauri::command]
@@ -597,9 +608,13 @@ fn get_appearance(app: AppHandle) -> settings::Appearance {
 }
 
 #[tauri::command]
-fn set_appearance(app: AppHandle, appearance: settings::Appearance) {
-    settings::update(&app, |s| s.appearance = appearance.clone());
+fn set_appearance(app: AppHandle, patch: settings::AppearancePatch) -> Result<(), String> {
+    let appearance = settings::update(&app, |s| {
+        patch.apply(&mut s.appearance);
+        s.appearance.clone()
+    })?;
     let _ = app.emit("appearance-changed", appearance);
+    Ok(())
 }
 
 #[derive(serde::Serialize)]
@@ -614,42 +629,29 @@ fn get_dock() -> Dock {
 }
 
 #[tauri::command]
-fn set_hide_taskbar(app: AppHandle, hide: bool) {
-    set_taskbar_hidden(&app, hide);
-}
-
-
-fn change_edge(app: &AppHandle, edge: Edge) {
-    appbar::set_edge(edge);
-    settings::update(app, |s| s.edge = edge);
-    let _ = app.emit("edge-changed", edge);
-    let _ = app.emit("dock-changed", ());
-}
-
-fn set_taskbar_hidden(app: &AppHandle, hide: bool) {
-    if hide {
-        taskbar::hide();
-    } else {
-        taskbar::show();
-    }
-    settings::update(app, |s| s.hide_taskbar = hide);
-    let _ = app.emit("dock-changed", ());
+async fn set_hide_taskbar(app: AppHandle, hide: bool) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        static CHANGE: std::sync::Mutex<()> = std::sync::Mutex::new(());
+        let _change = CHANGE.lock().unwrap();
+        let previous = settings::update(&app, |s| std::mem::replace(&mut s.hide_taskbar, hide))?;
+        let result = if hide { taskbar::hide() } else { taskbar::show() };
+        let _ = app.emit("dock-changed", ());
+        if let Err(error) = result {
+            settings::update(&app, |s| s.hide_taskbar = previous)
+                .map_err(|save_error| format!("{error} {save_error}"))?;
+            return Err(error);
+        }
+        Ok(())
+    }).await.map_err(|error| error.to_string())?
 }
 
 fn restore_desktop() {
     appbar::unregister();
-    taskbar::show();
+    // The recovery process restores the taskbar when this process closes its pipe.
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    // If we crash, don't leave the user without a taskbar.
-    let default_hook = std::panic::take_hook();
-    std::panic::set_hook(Box::new(move |info| {
-        restore_desktop();
-        default_hook(info);
-    }));
-
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
         .invoke_handler(tauri::generate_handler![
@@ -660,7 +662,7 @@ pub fn run() {
             get_icon,
             activate_app,
             launch_app,
-            set_pinned,
+            place_pin,
             app_menu,
             open_start,
             show_menu,
@@ -707,8 +709,8 @@ pub fn run() {
             let cfg = settings::load(app.handle());
 
             // Hide the native taskbar first, so our bar takes its edge.
-            if cfg.hide_taskbar {
-                taskbar::hide();
+            if cfg.hide_taskbar && let Err(error) = taskbar::hide() {
+                eprintln!("[arcbar] {error}");
             }
 
             let bar = app.get_webview_window("bar").expect("bar window missing");

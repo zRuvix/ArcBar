@@ -124,6 +124,14 @@ button {
   font-size: 12px;
   pointer-events: none;
 }
+.action-error {
+  padding: 7px 9px;
+  border-radius: 8px;
+  background: #44262a;
+  color: #ffe2e3;
+  font-size: 12px;
+  line-height: 1.4;
+}
 
 /* ------------------------------------------------------------- duotone icons */
 

@@ -16,6 +16,8 @@ export default function Tray() {
   const [look] = useAppearance();
   const [apps, setApps] = useState<TrayApp[] | null>(null);
   const [focus, setFocus] = useState<TrayApp | null>(null); // right-clicked app
+  const [quitError, setQuitError] = useState("");
+  const [quitting, setQuitting] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   const showNext = useRef(false); // show the window after the next measure
   const [opens, setOpens] = useState(0); // each open re-measures, which shows the window
@@ -37,6 +39,7 @@ export default function Tray() {
   useEvent("tray-opened", () => {
     (document.activeElement as HTMLElement | null)?.blur();
     setFocus(null);
+    setQuitError("");
     setArmed(true);
     showNext.current = true;
     setOpens((n) => n + 1);
@@ -75,10 +78,18 @@ export default function Tray() {
   }, [focus]);
 
   const open = (app: TrayApp) => invoke("tray_open", { path: app.path });
-  const quit = (app: TrayApp) => {
-    setFocus(null);
-    setApps((list) => list?.filter((a) => a.path !== app.path) ?? null);
-    invoke("tray_quit", { path: app.path }).finally(() => window.setTimeout(load, 600));
+  const quit = async (app: TrayApp) => {
+    setQuitting(true);
+    setQuitError("");
+    try {
+      await invoke("tray_quit", { path: app.path });
+      setFocus(null);
+    } catch (error) {
+      setQuitError(String(error));
+    } finally {
+      setQuitting(false);
+      window.setTimeout(load, 600);
+    }
   };
 
   return (
@@ -99,10 +110,11 @@ export default function Tray() {
             <I.Open size={18} className="m-icon" />
             Open
           </button>
-          <button className="m-item m-item--danger" role="menuitem" onClick={() => quit(focus)}>
+          <button className="m-item m-item--danger" role="menuitem" disabled={quitting} onClick={() => quit(focus)}>
             <I.Power size={18} className="m-icon" />
             Quit
           </button>
+          {quitError && <div className="action-error tray-error" role="alert">{quitError}</div>}
         </div>
       ) : apps && apps.length === 0 ? (
         <div className="tray-empty">No background apps</div>
@@ -121,6 +133,7 @@ export default function Tray() {
               onClick={() => open(app)}
               onContextMenu={(e) => {
                 e.preventDefault();
+                setQuitError("");
                 setFocus(app);
               }}
             >
