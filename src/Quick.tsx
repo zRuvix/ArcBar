@@ -456,6 +456,63 @@ function BluetoothPage({
       });
   };
 
+  const connected = devices?.filter((d) => d.connected) ?? [];
+  const paired = devices?.filter((d) => !d.connected) ?? [];
+  const row = (d: BtDevice, i: number) => {
+    const Icon = KIND_ICON[d.kind];
+    const working = busy[d.id];
+    const status =
+      failed === d.id
+        ? "Couldn't reach it"
+        : working
+          ? d.connected
+            ? "Disconnecting…"
+            : "Connecting…"
+          : d.connected
+            ? "Connected"
+            : "Not connected";
+    return (
+      <div
+        key={d.id}
+        className={`qk-row${d.connected ? " is-connected" : ""}${working ? " is-working" : ""}`}
+        style={{ "--i": i } as React.CSSProperties}
+      >
+        <span className="qk-row-icon">
+          <Icon weight="Filled" size={16} />
+        </span>
+        <span className="qk-row-text">
+          <span className="qk-row-name">{d.name}</span>
+          <span className="qk-row-status">
+            {status}
+            {d.connected && d.battery !== null && !working && (
+              <span className="qk-row-batt" title="Battery">
+                <span className="qk-batt">
+                  <span style={{ width: `${d.battery}%` }} />
+                </span>
+                {d.battery}%
+              </span>
+            )}
+          </span>
+        </span>
+        <button
+          className={`qk-row-btn${d.connected ? " is-ghost" : ""}`}
+          disabled={working}
+          onClick={() => act(d)}
+        >
+          {working ? (
+            <span className="qk-spinner" aria-hidden />
+          ) : !d.can_connect ? (
+            "Settings"
+          ) : d.connected ? (
+            "Disconnect"
+          ) : (
+            "Connect"
+          )}
+        </button>
+      </div>
+    );
+  };
+
   return (
     <div className="qk-sub">
       <header className="qk-sub-head">
@@ -474,76 +531,44 @@ function BluetoothPage({
         </button>
       </header>
 
-      {!on ? (
-        <div className="qk-sub-empty">
-          <Duo icon={Bluetooth} size={30} />
-          <span>Bluetooth is off</span>
+      {/* Hero: the radio itself — faint rings ripple out while it's on. */}
+      <div className={`qk-hero${on ? " is-on" : ""}`}>
+        <span className="qk-hero-orb">
+          <i />
+          <i />
+          <i />
+          <Bluetooth weight="Filled" size={20} />
+        </span>
+        <span className="qk-hero-text">
+          {!on
+            ? "Bluetooth is off"
+            : devices === null
+              ? "Looking for your devices…"
+              : devices.length === 0
+                ? "No paired devices"
+                : `${devices.length} paired · ${connected.length} connected`}
+        </span>
+        {!on && (
           <button className="qk-pill-btn" onClick={() => onToggle(true)}>
             Turn on
           </button>
-        </div>
-      ) : devices === null ? (
-        <div className="qk-sub-empty">
-          <span className="qk-spinner" aria-hidden />
-        </div>
-      ) : devices.length === 0 ? (
-        <div className="qk-sub-empty">
-          <span>No paired devices</span>
-        </div>
-      ) : (
-        <div className="qk-devices" key={entered}>
-          {devices.map((d, i) => {
-            const Icon = KIND_ICON[d.kind];
-            const working = busy[d.id];
-            return (
-              <div
-                key={d.id}
-                className={`qk-device${d.connected ? " is-connected" : ""}`}
-                style={{ "--i": i } as React.CSSProperties}
-              >
-                <span className="qk-device-icon">
-                  <Duo icon={Icon} size={20} />
-                </span>
-                <span className="qk-device-text">
-                  <span className="qk-device-name">{d.name}</span>
-                  <span className="qk-device-status">
-                    {failed === d.id
-                      ? "Couldn't reach it"
-                      : working
-                        ? d.connected
-                          ? "Disconnecting…"
-                          : "Connecting…"
-                        : d.connected
-                          ? "Connected"
-                          : "Not connected"}
-                    {d.connected && d.battery !== null && !working && (
-                      <span className="qk-device-batt">
-                        <span className="qk-batt">
-                          <span style={{ width: `${d.battery}%` }} />
-                        </span>
-                        {d.battery}%
-                      </span>
-                    )}
-                  </span>
-                </span>
-                <button
-                  className={`qk-device-btn${d.connected ? "" : " is-primary"}`}
-                  disabled={working}
-                  onClick={() => act(d)}
-                >
-                  {working ? (
-                    <span className="qk-spinner" aria-hidden />
-                  ) : !d.can_connect ? (
-                    "Settings"
-                  ) : d.connected ? (
-                    "Disconnect"
-                  ) : (
-                    "Connect"
-                  )}
-                </button>
-              </div>
-            );
-          })}
+        )}
+      </div>
+
+      {on && devices !== null && devices.length > 0 && (
+        <div className="qk-lists" key={entered}>
+          {connected.length > 0 && (
+            <div className="qk-group">
+              <span className="qk-group-label">Connected</span>
+              <div className="qk-list">{connected.map((d, i) => row(d, i))}</div>
+            </div>
+          )}
+          {paired.length > 0 && (
+            <div className="qk-group">
+              <span className="qk-group-label">Paired</span>
+              <div className="qk-list">{paired.map((d, i) => row(d, i + connected.length))}</div>
+            </div>
+          )}
         </div>
       )}
 
