@@ -172,6 +172,7 @@ fn open_bar_menu(app: &AppHandle) {
 /// deadlocks WebView2 on Windows and leaves a blank white window.
 #[tauri::command]
 async fn menu_action(app: AppHandle, id: String) {
+    eprintln!("[arcbar] menu action: {id}");
     if let Some(w) = app.get_webview_window("menu") {
         let _ = w.hide();
     }
@@ -550,6 +551,7 @@ fn close_panel(app: AppHandle, label: String) {
 
 /// A frosted (acrylic) panel window (settings).
 fn open_panel(app: &AppHandle, label: &str, title: &str, theme: Theme, w: f64, h: f64) -> Option<WebviewWindow> {
+    eprintln!("[arcbar] open {label}: exists already = {}", app.get_webview_window(label).is_some());
     if let Some(win) = app.get_webview_window(label) {
         let _ = win.set_focus();
         return None;
@@ -571,6 +573,7 @@ fn open_panel(app: &AppHandle, label: &str, title: &str, theme: Theme, w: f64, h
         .build()
         .map_err(|e| eprintln!("[arcbar] couldn't open the {label} window: {e}"))
         .ok()
+        .inspect(|_| eprintln!("[arcbar] {label} window created"))
 }
 
 /// Settings behaves like a flyout: it closes when you click into another app.
