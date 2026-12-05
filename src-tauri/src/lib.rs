@@ -715,6 +715,16 @@ pub fn run() {
 
             let bar = app.get_webview_window("bar").expect("bar window missing");
             appbar::register(&bar, cfg.edge)?;
+            // Anything that asks the bar to close (Windows shutting down, a
+            // polite `taskkill`) quits Arcbar properly, so the Windows taskbar
+            // and the screen space always come back.
+            let handle = app.handle().clone();
+            bar.on_window_event(move |e| {
+                if let WindowEvent::CloseRequested { api, .. } = e {
+                    api.prevent_close();
+                    handle.exit(0);
+                }
+            });
             if let Some(h) = appbar::bar_hwnd() {
                 shellhook::install(app.handle(), h); // live window / attention events
             }
