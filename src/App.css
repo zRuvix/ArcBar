@@ -444,11 +444,11 @@ button {
 /* Pinned but not running: no indicator. */
 .app.is-closed .dot { opacity: 0; }
 /* Reordering (Taskbar.tsx): tiles move with the `translate` property, so it
-   never fights the press-down `transform`. Neighbours glide aside; the
-   dragged tile follows the pointer exactly (no transition), lifted a little;
-   on release it settles into its slot. */
-.app { transition: transform 0.2s var(--ease), background-color 0.15s var(--ease), translate 0.26s cubic-bezier(0.22, 1, 0.36, 1); }
-.apps:has(.is-reordering) .app { cursor: grabbing; }
+   never fights the press-down `transform`. While dragging, neighbours glide
+   aside (transition below only while a drag is on) and the dragged tile
+   follows the pointer exactly, lifted a little. The drop itself is animated
+   in script (FLIP), so no CSS transition may run then. */
+.apps:has(.is-reordering) .app { cursor: grabbing; transition: translate 0.26s cubic-bezier(0.22, 1, 0.36, 1), transform 0.2s var(--ease); }
 .app.tile.is-dragging,
 .app.tile.is-dragging:hover,
 .app.tile.is-dragging:active {
@@ -457,9 +457,4 @@ button {
   transform: scale(1.08);
   filter: drop-shadow(0 6px 10px rgba(0, 0, 0, 0.35));
   cursor: grabbing;
-}
-.app.is-held { transition: none; z-index: 5; }
-.app.is-settling {
-  z-index: 5;
-  transition: translate 0.34s cubic-bezier(0.22, 1, 0.36, 1), transform 0.34s cubic-bezier(0.22, 1, 0.36, 1);
 }

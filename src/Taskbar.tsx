@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { ArrowDownSquare, ArrowUpSquare } from "reicon-react";
 import { BatteryIcon } from "./components/BatteryIcon";
@@ -68,9 +68,10 @@ export function AppsWidget() {
   const [drag, setDrag] = useState<Drag | null>(null);
   const dragRef = useRef<Drag | null>(null);
   const justDragged = useRef(false);
-  const [settle, setSettle] = useState<{ key: string; offset: number; run: boolean } | null>(null);
   const [order, setOrder] = useState<RunningApp[] | null>(null);
-  const awaitingOrder = useRef(false);
+  // Tile elements by app key, and where each was on screen just before a drop.
+  const tiles = useRef(new Map<string, HTMLButtonElement>());
+  const flipFrom = useRef<Map<string, number> | null>(null);
   useEvent("pinned-changed", () => setTick((t) => t + 1));
 
   // Instant refresh on window events. Windows reports a new window before it
@@ -158,13 +159,37 @@ export function AppsWidget() {
       : invoke("launch_app", { path: app.path });
   };
 
-  // Keep the dropped order on screen until the app list reflects the new pins.
+  // Keep the dropped order on screen until the app list itself shows it — an
+  // update that was already on its way with the old order must not flash it.
   useEffect(() => {
-    if (awaitingOrder.current && items) {
-      awaitingOrder.current = false;
-      setOrder(null);
+    if (!order || !items) return;
+    const want = order.map((a) => a.key).join("|");
+    if (items.map((a) => a.key).join("|") === want) setOrder(null);
+  }, [items, order]);
+  useEffect(() => {
+    if (!order) return;
+    const id = window.setTimeout(() => setOrder(null), 3000); // never get stuck on it
+    return () => window.clearTimeout(id);
+  }, [order]);
+
+  // FLIP: after a drop re-lays the row, move each tile from where it was on
+  // screen to its new place with one animation. Neighbours are already where
+  // they belong (delta 0, no motion); only the dropped tile glides home.
+  useLayoutEffect(() => {
+    const from = flipFrom.current;
+    if (!from) return;
+    flipFrom.current = null;
+    for (const [key, el] of tiles.current) {
+      const before = from.get(key);
+      if (before === undefined) continue;
+      const delta = before - el.getBoundingClientRect().left;
+      if (Math.abs(delta) < 0.5) continue;
+      el.animate([{ translate: `${delta}px 0` }, { translate: "0px 0" }], {
+        duration: 320,
+        easing: "cubic-bezier(0.22, 1, 0.36, 1)",
+      });
     }
-  }, [items]);
+  });
 
   const startDrag = (e: React.PointerEvent<HTMLButtonElement>, app: RunningApp, i: number) => {
     if (e.button !== 0 || !app.pinnable) return;
@@ -206,32 +231,24 @@ export function AppsWidget() {
     if (!d?.active) return;
     justDragged.current = !cancelled;
     window.setTimeout(() => (justDragged.current = false), 0);
+
+    // Where everything is on screen right now (drag offsets included).
+    flipFrom.current = new Map([...tiles.current].map(([k, el]) => [k, el.getBoundingClientRect().left]));
     setDrag(null);
-    if (cancelled || d.over === d.from) {
-      // Glide back home.
-      setSettle({ key: d.key, offset: d.dx, run: false });
-    } else {
-      const next = [...list];
-      const [moved] = next.splice(d.from, 1);
-      next.splice(d.over, 0, moved);
-      setOrder(next);
-      // In its new slot, start where the pointer left it and glide into place.
-      setSettle({ key: d.key, offset: d.dx - (d.over - d.from) * d.slot, run: false });
-      // Everything already pinned, plus the app you just placed, in the new order.
-      const pinned = next.filter((a) => a.pinnable && (a.pinned || a.key === moved.key)).map((a) => a.path);
-      awaitingOrder.current = true;
-      invoke("set_pinned", { pinned }).then(() => setTick((t) => t + 1));
-    }
-    requestAnimationFrame(() =>
-      requestAnimationFrame(() => setSettle((s) => s && { ...s, offset: 0, run: true })),
-    );
-    window.setTimeout(() => setSettle(null), 380);
+    if (cancelled || d.over === d.from) return; // glides back home via the FLIP
+
+    const next = [...list];
+    const [moved] = next.splice(d.from, 1);
+    next.splice(d.over, 0, moved);
+    setOrder(next);
+    // Everything already pinned, plus the app you just placed, in the new order.
+    const pinned = next.filter((a) => a.pinnable && (a.pinned || a.key === moved.key)).map((a) => a.path);
+    invoke("set_pinned", { pinned }).then(() => setTick((t) => t + 1));
   };
 
   /** Where each tile sits during a drag: the dragged one under the pointer,
    *  the ones it passed shifted one slot towards where it came from. */
   const shift = (app: RunningApp, i: number) => {
-    if (settle?.key === app.key) return settle.offset;
     if (!drag?.active) return 0;
     if (app.key === drag.key) return drag.dx;
     if (drag.from < drag.over && i > drag.from && i <= drag.over) return -drag.slot;
@@ -251,13 +268,16 @@ export function AppsWidget() {
           attention[app.key] && "has-attention",
           drag?.active && drag.key === app.key && "is-dragging",
           drag?.active && "is-reordering",
-          settle?.key === app.key && (settle.run ? "is-settling" : "is-held"),
         ]
           .filter(Boolean)
           .join(" ");
         return (
           <button
             key={app.key}
+            ref={(el) => {
+              if (el) tiles.current.set(app.key, el);
+              else tiles.current.delete(app.key);
+            }}
             className={cls}
             style={
               {
