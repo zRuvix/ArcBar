@@ -61,8 +61,16 @@ export function AppsWidget() {
   const items = usePoll<RunningApp[]>("taskbar_items", 800, tick);
   const icons = useIcons(items);
   const colors = useIconColors(icons);
-  const [drag, setDrag] = useState<number | null>(null);
+  // Reordering is a pointer-driven drag (not the browser's drag-and-drop, which
+  // drags a ghost image and swaps tiles erratically): the real tile follows
+  // the pointer along the row, neighbours glide aside to open the gap where it
+  // will land, and on release it settles into the gap and is pinned there.
+  const [drag, setDrag] = useState<Drag | null>(null);
+  const dragRef = useRef<Drag | null>(null);
+  const justDragged = useRef(false);
+  const [settle, setSettle] = useState<{ key: string; offset: number; run: boolean } | null>(null);
   const [order, setOrder] = useState<RunningApp[] | null>(null);
+  const awaitingOrder = useRef(false);
   useEvent("pinned-changed", () => setTick((t) => t + 1));
 
   // Instant refresh on window events. Windows reports a new window before it
@@ -119,7 +127,7 @@ export function AppsWidget() {
   };
   const hoverIn = (app: RunningApp) => {
     cancelHover();
-    if (drag !== null) return;
+    if (dragRef.current?.active) return;
     if (app.windows.length === 0) {
       if (previewOpen.current) invoke("preview_leave");
       return;
@@ -140,21 +148,95 @@ export function AppsWidget() {
   const list = order ?? items ?? [];
 
   const click = (app: RunningApp) => {
+    if (justDragged.current) {
+      justDragged.current = false; // the release of a drag, not a click
+      return;
+    }
     closePreview();
     return app.windows.length
       ? invoke("activate_app", { hwnd: app.windows[0] })
       : invoke("launch_app", { path: app.path });
   };
 
-  const finishDrag = () => {
-    if (order && drag !== null) {
-      const moved = order[drag];
+  // Keep the dropped order on screen until the app list reflects the new pins.
+  useEffect(() => {
+    if (awaitingOrder.current && items) {
+      awaitingOrder.current = false;
+      setOrder(null);
+    }
+  }, [items]);
+
+  const startDrag = (e: React.PointerEvent<HTMLButtonElement>, app: RunningApp, i: number) => {
+    if (e.button !== 0 || !app.pinnable) return;
+    const gap = parseFloat(getComputedStyle(e.currentTarget.parentElement!).columnGap) || 0;
+    // Capture now, so a quick flick can't slip off the tile before the drag starts.
+    e.currentTarget.setPointerCapture(e.pointerId);
+    dragRef.current = {
+      key: app.key,
+      from: i,
+      over: i,
+      startX: e.clientX,
+      dx: 0,
+      slot: e.currentTarget.offsetWidth + gap,
+      active: false,
+    };
+  };
+
+  const moveDrag = (e: React.PointerEvent<HTMLButtonElement>) => {
+    const d = dragRef.current;
+    if (!d) return;
+    const raw = e.clientX - d.startX;
+    if (!d.active) {
+      if (Math.abs(raw) < 5) return; // small wobble: still a click
+      d.active = true;
+      closePreview();
+    }
+    const n = list.length;
+    // Stay within the row, with a little give at the ends.
+    const dx = Math.min((n - 1 - d.from) * d.slot + d.slot * 0.25, Math.max(-d.from * d.slot - d.slot * 0.25, raw));
+    const over = Math.min(n - 1, Math.max(0, d.from + Math.round(dx / d.slot)));
+    dragRef.current = { ...d, dx, over };
+    setDrag(dragRef.current);
+  };
+
+  const endDrag = (e: React.PointerEvent<HTMLButtonElement>, cancelled = false) => {
+    const d = dragRef.current;
+    dragRef.current = null;
+    if (e.currentTarget.hasPointerCapture(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId);
+    if (!d?.active) return;
+    justDragged.current = !cancelled;
+    window.setTimeout(() => (justDragged.current = false), 0);
+    setDrag(null);
+    if (cancelled || d.over === d.from) {
+      // Glide back home.
+      setSettle({ key: d.key, offset: d.dx, run: false });
+    } else {
+      const next = [...list];
+      const [moved] = next.splice(d.from, 1);
+      next.splice(d.over, 0, moved);
+      setOrder(next);
+      // In its new slot, start where the pointer left it and glide into place.
+      setSettle({ key: d.key, offset: d.dx - (d.over - d.from) * d.slot, run: false });
       // Everything already pinned, plus the app you just placed, in the new order.
-      const pinned = order.filter((a) => a.pinnable && (a.pinned || a.key === moved.key)).map((a) => a.path);
+      const pinned = next.filter((a) => a.pinnable && (a.pinned || a.key === moved.key)).map((a) => a.path);
+      awaitingOrder.current = true;
       invoke("set_pinned", { pinned }).then(() => setTick((t) => t + 1));
     }
-    setOrder(null);
-    setDrag(null);
+    requestAnimationFrame(() =>
+      requestAnimationFrame(() => setSettle((s) => s && { ...s, offset: 0, run: true })),
+    );
+    window.setTimeout(() => setSettle(null), 380);
+  };
+
+  /** Where each tile sits during a drag: the dragged one under the pointer,
+   *  the ones it passed shifted one slot towards where it came from. */
+  const shift = (app: RunningApp, i: number) => {
+    if (settle?.key === app.key) return settle.offset;
+    if (!drag?.active) return 0;
+    if (app.key === drag.key) return drag.dx;
+    if (drag.from < drag.over && i > drag.from && i <= drag.over) return -drag.slot;
+    if (drag.from > drag.over && i >= drag.over && i < drag.from) return drag.slot;
+    return 0;
   };
 
   return (
@@ -167,7 +249,9 @@ export function AppsWidget() {
           app.windows.length > 1 && "is-multi",
           app.windows.length === 0 && "is-closed",
           attention[app.key] && "has-attention",
-          drag === i && "is-dragging",
+          drag?.active && drag.key === app.key && "is-dragging",
+          drag?.active && "is-reordering",
+          settle?.key === app.key && (settle.run ? "is-settling" : "is-held"),
         ]
           .filter(Boolean)
           .join(" ");
@@ -175,7 +259,12 @@ export function AppsWidget() {
           <button
             key={app.key}
             className={cls}
-            style={{ "--app": colors[app.path] ?? "rgba(255, 255, 255, 0.9)" } as React.CSSProperties}
+            style={
+              {
+                "--app": colors[app.path] ?? "rgba(255, 255, 255, 0.9)",
+                translate: `${shift(app, i)}px 0`,
+              } as React.CSSProperties
+            }
             title={app.pinned ? `${app.name} (pinned)` : app.name}
             onClick={() => click(app)}
             onPointerEnter={() => hoverIn(app)}
@@ -191,23 +280,12 @@ export function AppsWidget() {
                 pinnable: app.pinnable,
               });
             }}
-            draggable={app.pinnable}
-            onDragStart={(e) => {
-              closePreview();
-              e.dataTransfer.effectAllowed = "move";
-              setDrag(i);
-              setOrder(list);
-            }}
-            onDragOver={(e) => {
-              e.preventDefault();
-              if (drag === null || drag === i || !app.pinnable) return;
-              const next = [...list];
-              const [moved] = next.splice(drag, 1);
-              next.splice(i, 0, moved);
-              setOrder(next);
-              setDrag(i);
-            }}
-            onDragEnd={finishDrag}
+            draggable={false}
+            onPointerDown={(e) => startDrag(e, app, i)}
+            onPointerMove={moveDrag}
+            onPointerUp={(e) => endDrag(e)}
+            onPointerCancel={(e) => endDrag(e, true)}
+            onLostPointerCapture={(e) => dragRef.current?.active && endDrag(e)}
           >
             {icon ? (
               <img key={attention[app.key] ?? 0} src={icon} alt="" draggable={false} />
@@ -224,6 +302,9 @@ export function AppsWidget() {
     </div>
   );
 }
+
+/** A drag in progress on the app row (pixel offsets along the row). */
+type Drag = { key: string; from: number; over: number; startX: number; dx: number; slot: number; active: boolean };
 
 /** Opens the app tray: background apps that live in the notification area.
  *  The arrow points the way the tray opens (away from the screen edge). */
