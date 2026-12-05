@@ -1,4 +1,5 @@
 mod appbar;
+mod bluetooth;
 mod apps;
 mod settings;
 mod shellhook;
@@ -484,6 +485,17 @@ async fn set_radio(kind: String, on: bool) {
     let _ = tauri::async_runtime::spawn_blocking(move || quick::set_radio(&kind, on)).await;
 }
 
+#[tauri::command]
+async fn bt_devices() -> Vec<bluetooth::Device> {
+    tauri::async_runtime::spawn_blocking(bluetooth::devices).await.unwrap_or_default()
+}
+
+/// Connect or disconnect a Bluetooth audio device; false if no driver took it.
+#[tauri::command]
+async fn bt_connect(id: String, on: bool) -> bool {
+    tauri::async_runtime::spawn_blocking(move || bluetooth::set_connected(&id, on)).await.unwrap_or(false)
+}
+
 /// Open a Windows Settings page (`ms-settings:…`) or Win+P (`project`), and
 /// close the panel.
 #[tauri::command]
@@ -658,6 +670,8 @@ pub fn run() {
             set_mute,
             set_brightness,
             set_radio,
+            bt_devices,
+            bt_connect,
             open_system,
             fit_today,
             get_notes,
