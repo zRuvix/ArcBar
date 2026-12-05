@@ -36,8 +36,8 @@ use windows::{
             COINIT_APARTMENTTHREADED,
         },
         System::Threading::{
-            OpenProcess, QueryFullProcessImageNameW, PROCESS_NAME_WIN32,
-            PROCESS_QUERY_LIMITED_INFORMATION,
+            OpenProcess, QueryFullProcessImageNameW, TerminateProcess, PROCESS_NAME_WIN32,
+            PROCESS_QUERY_LIMITED_INFORMATION, PROCESS_TERMINATE,
         },
         UI::{
             Input::KeyboardAndMouse::{
@@ -537,6 +537,11 @@ fn window_aumid(hwnd: HWND) -> Option<String> {
 
 /// ApplicationFrameHost frames host the app's CoreWindow from another process.
 fn hosted_child_aumid(frame: HWND) -> Option<String> {
+    hosted_child_pid(frame).and_then(process_aumid)
+}
+
+/// The process behind a Store app's ApplicationFrameHost frame.
+fn hosted_child_pid(frame: HWND) -> Option<u32> {
     struct Find {
         host_pid: u32,
         pid: u32,
@@ -556,7 +561,7 @@ fn hosted_child_aumid(frame: HWND) -> Option<String> {
         GetWindowThreadProcessId(frame, Some(&mut f.host_pid));
         let _ = EnumChildWindows(Some(frame), Some(child), LPARAM(&mut f as *mut _ as isize));
     }
-    (f.pid != 0).then(|| process_aumid(f.pid)).flatten()
+    (f.pid != 0).then_some(f.pid)
 }
 
 pub(crate) fn process_aumid(pid: u32) -> Option<String> {
@@ -704,6 +709,66 @@ pub fn launch(path: &str) {
     unsafe {
         ShellExecuteW(None, w!("open"), PCWSTR(wpath.as_ptr()), None, None, SW_SHOWNORMAL);
     }
+}
+
+// ---------------------------------------------------------------- end task
+
+/// The process that really owns a window. A Store app's window belongs to
+/// the shared ApplicationFrameHost, which hosts every Store app — ending that
+/// would close them all — so for those it is the app's own process.
+fn owning_pid(hwnd: HWND) -> Option<u32> {
+    let mut pid = 0u32;
+    unsafe { GetWindowThreadProcessId(hwnd, Some(&mut pid)) };
+    if pid == 0 {
+        return None;
+    }
+    let host = process_path(hwnd).is_some_and(|p| p.to_lowercase().ends_with(r"\applicationframehost.exe"));
+    if host { hosted_child_pid(hwnd) } else { Some(pid) }
+}
+
+fn pid_exe(pid: u32) -> Option<String> {
+    unsafe {
+        let handle = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid).ok()?;
+        let mut buf = [0u16; 1024];
+        let mut size = buf.len() as u32;
+        let ok = QueryFullProcessImageNameW(handle, PROCESS_NAME_WIN32, PWSTR(buf.as_mut_ptr()), &mut size);
+        let _ = CloseHandle(handle);
+        ok.ok()?;
+        Some(String::from_utf16_lossy(&buf[..size as usize]))
+    }
+}
+
+/// End task is offered unless it would take down something that must keep
+/// running: Windows' own shell (File Explorer is explorer.exe, which also
+/// draws the desktop) or Arcbar itself (its Settings window).
+pub fn can_end_task(hwnds: &[isize]) -> bool {
+    let own = std::process::id();
+    !hwnds.is_empty()
+        && hwnds.iter().all(|&h| {
+            owning_pid(HWND(h as *mut c_void)).is_some_and(|pid| {
+                pid != own && !pid_exe(pid).is_some_and(|p| p.to_lowercase().ends_with(r"\explorer.exe"))
+            })
+        })
+}
+
+/// Force-quit the app owning these windows, like End task on the Windows
+/// taskbar: ends its process (each distinct one once), unsaved work and all.
+/// Returns how many processes were ended.
+pub fn end_task(hwnds: &[isize]) -> usize {
+    if !can_end_task(hwnds) {
+        return 0;
+    }
+    let mut pids: Vec<u32> = hwnds.iter().filter_map(|&h| owning_pid(HWND(h as *mut c_void))).collect();
+    pids.sort_unstable();
+    pids.dedup();
+    pids.into_iter()
+        .filter(|&pid| unsafe {
+            let Ok(h) = OpenProcess(PROCESS_TERMINATE, false, pid) else { return false };
+            let ended = TerminateProcess(h, 1).is_ok();
+            let _ = CloseHandle(h);
+            ended
+        })
+        .count()
 }
 
 /// Politely ask windows to close (same as clicking their X).

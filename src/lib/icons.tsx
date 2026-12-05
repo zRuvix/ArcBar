@@ -18,6 +18,7 @@ import Bluetooth from "reicon-react/icons/Bluetooth";
 import ChevronLeft from "reicon-react/icons/ChevronLeft";
 import ChevronRight from "reicon-react/icons/ChevronRight";
 import CloseSquare from "reicon-react/icons/CloseSquare";
+import ForbiddenCircle from "reicon-react/icons/ForbiddenCircle";
 import Headphones from "reicon-react/icons/Headphones";
 import Keyboard from "reicon-react/icons/Keyboard";
 import Laptop from "reicon-react/icons/Laptop";
@@ -54,6 +55,7 @@ export const I = {
   PinOff: filled(PinOff),
   NewWindow: filled(AddSquare),
   CloseWindow: filled(CloseSquare),
+  EndTask: filled(ForbiddenCircle),
   Close: filled(X),
   Back: filled(ArrowLeft),
   Open: filled(ArrowUpRight),

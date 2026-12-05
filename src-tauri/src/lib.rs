@@ -110,6 +110,11 @@ fn app_menu(app: AppHandle, path: String, windows: Vec<isize>, pinned: bool, pin
         }
         let label = if windows.len() > 1 { "Close all windows" } else { "Close window" };
         items.push(MenuEntry::danger("app:close", label, "close"));
+        // Force-quit, like the Windows taskbar's End task (not for File
+        // Explorer or Arcbar itself — see apps::can_end_task).
+        if apps::can_end_task(&windows) {
+            items.push(MenuEntry::danger("app:endtask", "End task", "endtask"));
+        }
     }
     *APP_TARGET.lock().unwrap() = Some(AppTarget { path, windows });
     open_popup_menu(&app, items);
@@ -127,6 +132,10 @@ fn on_app_menu(app: &AppHandle, id: &str) {
         "app:new" => return apps::launch(&t.path),
         "app:close" => {
             apps::close_windows(&t.windows);
+            return;
+        }
+        "app:endtask" => {
+            apps::end_task(&t.windows);
             return;
         }
         _ => return,

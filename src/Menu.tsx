@@ -15,6 +15,7 @@ const ICONS: Record<string, Icon> = {
   unpin: I.PinOff,
   new: I.NewWindow,
   close: I.CloseWindow,
+  endtask: I.EndTask,
 };
 
 /** Every Arcbar menu (bar, tray icon, app tiles): a small frosted popup in
