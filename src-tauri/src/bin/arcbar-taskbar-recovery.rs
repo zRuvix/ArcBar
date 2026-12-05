@@ -48,7 +48,7 @@ fn primary() -> Option<HWND> {
 
 fn watch() -> io::Result<()> {
     let Some(hwnd) = primary() else { return send(b"M") };
-    let (tx, rx) = mpsc::channel();
+    let (tx, rx) = mpsc::channel::<()>();
     thread::spawn(move || {
         let _ = io::copy(&mut io::stdin().lock(), &mut io::sink());
         drop(tx);

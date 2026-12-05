@@ -122,3 +122,80 @@ pub fn place_pin(pinned: &mut Vec<String>, path: String, before: Option<&str>) {
     let index = before.and_then(|target| pinned.iter().position(|entry| entry.eq_ignore_ascii_case(target)));
     pinned.insert(index.unwrap_or(pinned.len()), path);
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::{sync::mpsc, thread, time::Duration};
+
+    struct TestFile(PathBuf);
+
+    impl TestFile {
+        fn new() -> Self {
+            let nonce = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos();
+            let dir = std::env::temp_dir().join(format!("arcbar-settings-{}-{nonce}", std::process::id()));
+            fs::create_dir(&dir).unwrap();
+            Self(dir.join("settings.json"))
+        }
+    }
+
+    impl Drop for TestFile {
+        fn drop(&mut self) {
+            for ext in ["json", "tmp", "lock"] {
+                let path = self.0.with_extension(ext);
+                let _ = fs::remove_file(&path);
+                let _ = fs::remove_dir(&path);
+            }
+            let _ = fs::remove_dir(self.0.parent().unwrap());
+        }
+    }
+
+    #[test]
+    fn concurrent_updates_keep_both_changes() {
+        let path = TestFile::new();
+        let (first_ready, first_wait) = mpsc::channel();
+        let (first_release, first_finish) = mpsc::channel();
+        let (second_ready, second_wait) = mpsc::channel();
+
+        thread::scope(|scope| {
+            let first_path = &path.0;
+            let first = scope.spawn(move || update_file(first_path, |s| {
+                s.pinned.push("Example.exe".into());
+                first_ready.send(()).unwrap();
+                first_finish.recv().unwrap();
+            }));
+            first_wait.recv().unwrap();
+
+            let second_path = &path.0;
+            let second = scope.spawn(move || update_file(second_path, |s| {
+                s.edge = Edge::Bottom;
+                second_ready.send(()).unwrap();
+            }));
+            let entered_while_locked = second_wait.recv_timeout(Duration::from_millis(100)).is_ok();
+            first_release.send(()).unwrap();
+            first.join().unwrap().unwrap();
+            second.join().unwrap().unwrap();
+            assert!(!entered_while_locked);
+        });
+
+        let saved = read(&path.0).unwrap();
+        assert!(saved.edge == Edge::Bottom);
+        assert_eq!(saved.pinned, ["Example.exe"]);
+    }
+
+    #[test]
+    fn failed_save_leaves_the_previous_settings_readable() {
+        let path = TestFile::new();
+        update_file(&path.0, |s| s.edge = Edge::Bottom).unwrap();
+        fs::create_dir(path.0.with_extension("tmp")).unwrap();
+        assert!(update_file(&path.0, |s| s.edge = Edge::Top).is_err());
+        assert!(read(&path.0).unwrap().edge == Edge::Bottom);
+    }
+
+    #[test]
+    fn moving_one_pin_keeps_other_pins() {
+        let mut pinned = vec!["unavailable.exe".into(), "b.exe".into(), "c.exe".into()];
+        place_pin(&mut pinned, "C.exe".into(), Some("B.exe"));
+        assert_eq!(pinned, ["unavailable.exe", "C.exe", "b.exe"]);
+    }
+}
