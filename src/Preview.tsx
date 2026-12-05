@@ -1,6 +1,6 @@
 import React, { useLayoutEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
-import { X } from "reicon-react";
+import { I } from "./lib/icons";
 import { useAppearance, useEdge, useEvent } from "./lib/hooks";
 import "./App.css";
 import "./Menu.css";
@@ -113,7 +113,7 @@ export default function Preview() {
                 closeWindow(item.hwnd);
               }}
             >
-              <X size={14} />
+              <I.Close size={14} />
             </button>
           </div>
           {/* Layers, bottom to top: the app icon, the last-seen snapshot of the

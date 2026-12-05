@@ -1,29 +1,7 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
-import {
-  Accessibility,
-  Airplane,
-  Bluetooth,
-  ChevronLeft,
-  ChevronRight,
-  Devices,
-  Headphones,
-  Keyboard,
-  Laptop,
-  Mobile,
-  Moon,
-  Screencast,
-  Setting2,
-  Sound,
-  Sun,
-  VolumeHigh,
-  VolumeLow,
-  VolumeMute,
-  Wifi,
-  WifiOff,
-} from "reicon-react";
+import { I, type Icon } from "./lib/icons";
 import { BatteryIcon } from "./components/BatteryIcon";
-import { Duo } from "./lib/Duo";
 import { useAppearance, useEdge, useEvent, usePoll, type Battery } from "./lib/hooks";
 import "./App.css";
 import "./Menu.css";
@@ -147,7 +125,7 @@ export default function Quick() {
   if (!s) return <div ref={root} className="menu quick" />;
 
   const vol = Math.round((s.volume ?? 0) * 100);
-  const VolIcon = s.muted || vol === 0 ? VolumeMute : vol < 50 ? VolumeLow : VolumeHigh;
+  const VolIcon = s.muted || vol === 0 ? I.VolumeMute : vol < 50 ? I.VolumeLow : I.Volume;
 
   return (
     <div
@@ -162,7 +140,7 @@ export default function Quick() {
             <div className="qk-orbs" style={{ "--i": 0 } as React.CSSProperties}>
               {s.wifi !== null && (
                 <Orb
-                  icon={s.wifi ? Wifi : WifiOff}
+                  icon={s.wifi ? I.Wifi : I.WifiOff}
                   label="Wi-Fi"
                   status={s.wifi ? (s.wifi_name ?? "Not connected") : "Off"}
                   on={s.wifi}
@@ -172,7 +150,7 @@ export default function Quick() {
               )}
               {s.bluetooth !== null && (
                 <Orb
-                  icon={Bluetooth}
+                  icon={I.Bluetooth}
                   label="Bluetooth"
                   status={s.bluetooth ? "On" : "Off"}
                   on={s.bluetooth}
@@ -181,7 +159,7 @@ export default function Quick() {
                 />
               )}
               <Orb
-                icon={Airplane}
+                icon={I.Plane}
                 label="Flight mode"
                 status={s.flight ? "On" : "Off"}
                 on={s.flight}
@@ -193,7 +171,7 @@ export default function Quick() {
               {s.brightness !== null && (
                 <Capsule
                   title="Brightness"
-                  icon={<Duo icon={Sun} size={18} />}
+                  icon={<I.Sun size={18} />}
                   value={s.brightness}
                   onChange={(v) => {
                     setS((p) => p && { ...p, brightness: v });
@@ -204,7 +182,7 @@ export default function Quick() {
               {s.volume !== null && (
                 <Capsule
                   title="Volume"
-                  icon={<Duo icon={VolIcon} size={18} />}
+                  icon={<VolIcon size={18} />}
                   iconTitle={s.muted ? "Unmute" : "Mute"}
                   onIcon={() => {
                     setS((p) => p && { ...p, muted: !p.muted });
@@ -221,10 +199,10 @@ export default function Quick() {
             </div>
 
             <div className="qk-chips" style={{ "--i": 2 } as React.CSSProperties}>
-              <Chip icon={Moon} label="Night light" onClick={() => system("ms-settings:nightlight")} />
-              <Chip icon={Accessibility} label="Accessibility" onClick={() => system("ms-settings:easeofaccess")} />
-              <Chip icon={Screencast} label="Project" onClick={() => system("project")} />
-              <Chip icon={Sound} label="Sound" onClick={() => system("ms-settings:sound")} />
+              <Chip icon={I.Moon} label="Night light" onClick={() => system("ms-settings:nightlight")} />
+              <Chip icon={I.Accessibility} label="Accessibility" onClick={() => system("ms-settings:easeofaccess")} />
+              <Chip icon={I.Cast} label="Project" onClick={() => system("project")} />
+              <Chip icon={I.Speaker} label="Sound" onClick={() => system("ms-settings:sound")} />
             </div>
 
             <footer className="qk-foot" style={{ "--i": 3 } as React.CSSProperties}>
@@ -238,7 +216,7 @@ export default function Quick() {
                 Windows panel
               </button>
               <button className="qk-icon-btn" title="All settings" onClick={() => system("ms-settings:")}>
-                <Setting2 weight="Filled" size={18} />
+                <I.Gear size={18} />
               </button>
             </footer>
           </div>
@@ -262,14 +240,14 @@ export default function Quick() {
 /* ------------------------------------------------------------------ orbs */
 
 function Orb({
-  icon,
+  icon: OrbIcon,
   label,
   status,
   on,
   onToggle,
   onOpen,
 }: {
-  icon: typeof Wifi;
+  icon: Icon;
   label: string;
   status: string;
   on: boolean;
@@ -280,13 +258,13 @@ function Orb({
     <div className={`qk-orb${on ? " is-on" : ""}`}>
       <button className="qk-orb-ball" onClick={onToggle} aria-pressed={on} title={`${label}: ${on ? "on" : "off"}`}>
         <span className="qk-orb-glow" aria-hidden />
-        <Duo icon={icon} size={22} />
+        <OrbIcon size={22} />
       </button>
       {onOpen ? (
         <button className="qk-orb-label is-link" onClick={onOpen} title={`${label} details`}>
           <span className="qk-orb-name">
             {label}
-            <ChevronRight size={12} />
+            <I.ChevronRight size={12} />
           </span>
           <span className="qk-orb-status">{status}</span>
         </button>
@@ -391,10 +369,10 @@ function Capsule({
   );
 }
 
-function Chip({ icon: Icon, label, onClick }: { icon: typeof Moon; label: string; onClick: () => void }) {
+function Chip({ icon: ChipIcon, label, onClick }: { icon: Icon; label: string; onClick: () => void }) {
   return (
     <button className="qk-chip" onClick={onClick}>
-      <Icon weight="Filled" size={15} />
+      <ChipIcon size={15} />
       {label}
     </button>
   );
@@ -402,12 +380,12 @@ function Chip({ icon: Icon, label, onClick }: { icon: typeof Moon; label: string
 
 /* ------------------------------------------------------------------ Bluetooth */
 
-const KIND_ICON: Record<BtDevice["kind"], typeof Devices> = {
-  audio: Headphones,
-  peripheral: Keyboard,
-  phone: Mobile,
-  computer: Laptop,
-  other: Devices,
+const KIND_ICON: Record<BtDevice["kind"], Icon> = {
+  audio: I.Headphones,
+  peripheral: I.Keyboard,
+  phone: I.Phone,
+  computer: I.Laptop,
+  other: I.Monitor,
 };
 
 function BluetoothPage({
@@ -458,7 +436,7 @@ function BluetoothPage({
   const connected = devices?.filter((d) => d.connected) ?? [];
   const paired = devices?.filter((d) => !d.connected) ?? [];
   const row = (d: BtDevice, i: number) => {
-    const Icon = KIND_ICON[d.kind];
+    const KindIcon = KIND_ICON[d.kind];
     const working = busy[d.id];
     const status =
       failed === d.id
@@ -477,7 +455,7 @@ function BluetoothPage({
         style={{ "--i": i } as React.CSSProperties}
       >
         <span className="qk-row-icon">
-          <Icon weight="Filled" size={16} />
+          <KindIcon size={17} />
         </span>
         <span className="qk-row-text">
           <span className="qk-row-name">{d.name}</span>
@@ -514,7 +492,7 @@ function BluetoothPage({
     <div className="qk-sub">
       <header className="qk-sub-head">
         <button className="qk-icon-btn" onClick={onBack} title="Back">
-          <ChevronLeft size={18} />
+          <I.ChevronLeft size={18} />
         </button>
         <span className="qk-sub-title">Bluetooth</span>
         <button
@@ -534,7 +512,7 @@ function BluetoothPage({
           <i />
           <i />
           <i />
-          <Bluetooth weight="Filled" size={20} />
+          <I.Bluetooth size={20} />
         </span>
         <span className="qk-hero-text">
           {!on

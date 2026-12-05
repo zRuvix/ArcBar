@@ -41,7 +41,9 @@
   cursor: pointer;
   transition: background-color 0.15s var(--ease), transform 0.15s var(--ease);
 }
-.m-icon { flex: none; color: var(--s-dim); transition: color 0.15s var(--ease); }
+/* Icons (Kubai, lib/icons.tsx) draw in the text colour: the accent here,
+   white once the row fills with the accent on hover. */
+.m-icon { flex: none; color: var(--accent); transition: color 0.15s var(--ease); }
 .m-item:hover,
 .m-item:focus-visible {
   outline: none;

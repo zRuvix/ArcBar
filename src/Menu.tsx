@@ -1,6 +1,6 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
-import { AddSquare, CloseSquare, Pin, PinOff, Power, Setting2 } from "reicon-react";
+import { I, type Icon } from "./lib/icons";
 import { useAppearance, useEvent } from "./lib/hooks";
 import "./App.css";
 import "./Menu.css";
@@ -8,13 +8,13 @@ import "./Menu.css";
 /** A row sent by Rust (lib.rs `MenuEntry`); an empty id is a separator. */
 type Entry = { id: string; label: string; icon: string; danger: boolean };
 
-const ICONS: Record<string, typeof Setting2> = {
-  settings: Setting2,
-  quit: Power,
-  pin: Pin,
-  unpin: PinOff,
-  new: AddSquare,
-  close: CloseSquare,
+const ICONS: Record<string, Icon> = {
+  settings: I.Settings,
+  quit: I.Power,
+  pin: I.Pin,
+  unpin: I.PinOff,
+  new: I.NewWindow,
+  close: I.CloseWindow,
 };
 
 /** Every Arcbar menu (bar, tray icon, app tiles): a small frosted popup in
@@ -64,7 +64,7 @@ export default function Menu() {
             role="menuitem"
             onClick={() => invoke("menu_action", { id: item.id })}
           >
-            {Icon && <Icon weight="Filled" size={18} className="m-icon" />}
+            {Icon && <Icon size={18} className="m-icon" />}
             {item.label}
           </button>
         );

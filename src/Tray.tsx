@@ -1,6 +1,6 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
-import { ArrowLeft, ArrowUpRight, Power } from "reicon-react";
+import { I } from "./lib/icons";
 import { useAppearance, useEdge, useEvent } from "./lib/hooks";
 import "./App.css";
 import "./Menu.css";
@@ -90,17 +90,17 @@ export default function Tray() {
       {focus ? (
         <div className="tray-actions" role="menu" key="actions">
           <button className="tray-head" onClick={() => setFocus(null)} title="Back">
-            <ArrowLeft size={16} className="m-icon" />
+            <I.Back size={16} className="m-icon" />
             <AppIcon app={focus} size={18} />
             <span className="tray-name">{focus.name}</span>
           </button>
           <div className="m-sep" role="separator" />
           <button className="m-item" role="menuitem" onClick={() => open(focus)}>
-            <ArrowUpRight weight="Filled" size={18} className="m-icon" />
+            <I.Open size={18} className="m-icon" />
             Open
           </button>
           <button className="m-item m-item--danger" role="menuitem" onClick={() => quit(focus)}>
-            <Power weight="Filled" size={18} className="m-icon" />
+            <I.Power size={18} className="m-icon" />
             Quit
           </button>
         </div>

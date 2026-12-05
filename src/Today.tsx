@@ -1,6 +1,6 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
-import { ChevronLeft, ChevronRight, X } from "reicon-react";
+import { I } from "./lib/icons";
 import { useAppearance, useClock, useEdge, useEvent } from "./lib/hooks";
 import "./App.css";
 import "./Menu.css";
@@ -129,7 +129,7 @@ export default function Today() {
                       title={`Clear ${g.app}`}
                       onClick={() => clear(g.notes.map((n) => n.order))}
                     >
-                      <X size={12} />
+                      <I.Close size={12} />
                     </button>
                   </div>
                   {g.notes.map((n) => (
@@ -178,10 +178,10 @@ function Calendar({ month, setMonth, today }: { month: Date; setMonth: (d: Date)
         </button>
         <span className="td-nav">
           <button onClick={() => step(-1)} title="Previous month">
-            <ChevronLeft size={16} />
+            <I.ChevronLeft size={16} />
           </button>
           <button onClick={() => step(1)} title="Next month">
-            <ChevronRight size={16} />
+            <I.ChevronRight size={16} />
           </button>
         </span>
       </div>

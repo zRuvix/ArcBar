@@ -57,7 +57,7 @@
   display: grid;
   place-items: center;
   border-radius: 50%;
-  color: var(--s-ink);
+  color: var(--accent); /* Kubai icons draw in the text colour */
   cursor: pointer;
   background: rgba(255, 255, 255, 0.08);
   box-shadow:
@@ -70,8 +70,7 @@
 }
 .qk-orb-ball:hover { background: rgba(255, 255, 255, 0.13); }
 .qk-orb-ball:active { transform: scale(0.88); transition-duration: 0.12s; }
-.qk-orb-ball .duo { position: relative; z-index: 1; }
-.qk-orb-ball .duo-line { filter: none; }
+.qk-orb-ball svg { position: relative; z-index: 1; }
 
 .qk-orb.is-on .qk-orb-ball {
   color: #fff;
@@ -176,7 +175,7 @@
   border-radius: 9px;
   color: #fff;
 }
-.qk-cap-icon .duo-line { filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.25)); }
+.qk-cap-icon svg { filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.25)); }
 .qk-cap-icon.is-button { cursor: pointer; transition: background-color 0.15s ease, transform 0.3s var(--spring); }
 .qk-cap-icon.is-button:hover { background: rgba(255, 255, 255, 0.16); }
 .qk-cap-icon.is-button:active { transform: scale(0.85); }
@@ -213,9 +212,8 @@
   background: rgba(255, 255, 255, 0.07);
   transition: background-color 0.15s ease, transform 0.3s var(--spring);
 }
-.qk-chip svg { color: var(--s-dim); transition: color 0.15s ease; }
+.qk-chip svg { color: var(--accent); }
 .qk-chip:hover { background: rgba(255, 255, 255, 0.13); }
-.qk-chip:hover svg { color: var(--accent); }
 .qk-chip:active { transform: scale(0.94); }
 
 /* ------------------------------------------------------------- footer */
@@ -245,6 +243,7 @@
 }
 .qk-link:hover { color: var(--s-ink); background: var(--s-panel-hover); }
 .qk-windows { margin-left: auto; }
+.qk-foot .qk-icon-btn { color: var(--accent); }
 
 .qk-icon-btn {
   width: 30px;
@@ -402,7 +401,7 @@
   display: grid;
   place-items: center;
   border-radius: 10px;
-  color: var(--s-dim);
+  color: var(--accent);
   background: rgba(255, 255, 255, 0.07);
   transition: color 0.3s ease, background-color 0.3s ease;
 }
