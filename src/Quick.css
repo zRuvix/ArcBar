@@ -235,18 +235,6 @@
   transition: background-color 0.15s ease;
 }
 .qk-battery:hover { background: var(--s-panel-hover); }
-.qk-batt {
-  width: 22px;
-  height: 11px;
-  padding: 1.5px;
-  box-sizing: border-box;
-  border: 1.5px solid currentColor;
-  border-radius: 3.5px;
-  flex: none;
-}
-.qk-batt > span { display: block; height: 100%; border-radius: 1.5px; background: currentColor; }
-.qk-batt.is-charging > span { background: #30d158; }
-
 .qk-link {
   padding: 3px 6px;
   border-radius: 6px;
@@ -447,7 +435,6 @@
   color: var(--s-dim);
   font-variant-numeric: tabular-nums;
 }
-.qk-row-batt .qk-batt { width: 17px; height: 8.5px; border-width: 1.2px; padding: 1px; border-radius: 2.5px; }
 
 .qk-row-btn {
   height: 26px;

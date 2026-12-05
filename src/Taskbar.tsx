@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { ArrowDownSquare, ArrowUpSquare } from "reicon-react";
+import { BatteryIcon } from "./components/BatteryIcon";
 import { Duo } from "./lib/Duo";
 import {
   useAppearance,
@@ -269,21 +270,13 @@ export function BatteryWidget() {
   const [look] = useAppearance();
   if (!b || b.percent === null) return null;
   const pct = Math.min(100, Math.max(0, b.percent));
-  const tone = b.charging ? "charging" : pct <= 15 ? "hot" : pct <= 30 ? "warm" : "ok";
   return (
     <button
-      className={`cell battery battery--${tone} is-button`}
+      className="cell battery is-button"
       title={b.charging ? `${pct}% · charging` : `${pct}% remaining`}
       onClick={() => (look.own_quick ? invoke("toggle_quick") : invoke("system_panel", { kind: "quick" }))}
     >
-      <span className="battery-icon" aria-hidden>
-        <span className="battery-fill" style={{ width: `${pct}%` }} />
-        {b.charging && (
-          <svg className="battery-bolt" viewBox="0 0 10 14" width="9" height="12">
-            <path d="M6 0 0 8h4l-1 6 7-9H6l1-5z" fill="currentColor" />
-          </svg>
-        )}
-      </span>
+      <BatteryIcon pct={pct} charging={b.charging} />
       <span className="battery-pct">{pct}%</span>
     </button>
   );

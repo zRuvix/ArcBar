@@ -22,6 +22,7 @@ import {
   Wifi,
   WifiOff,
 } from "reicon-react";
+import { BatteryIcon } from "./components/BatteryIcon";
 import { Duo } from "./lib/Duo";
 import { useAppearance, useEdge, useEvent, usePoll, type Battery } from "./lib/hooks";
 import "./App.css";
@@ -229,9 +230,7 @@ export default function Quick() {
             <footer className="qk-foot" style={{ "--i": 3 } as React.CSSProperties}>
               {battery && battery.percent !== null && (
                 <button className="qk-battery" onClick={() => system("ms-settings:batterysaver")} title="Battery settings">
-                  <span className={`qk-batt${battery.charging ? " is-charging" : ""}`}>
-                    <span style={{ width: `${battery.percent}%` }} />
-                  </span>
+                  <BatteryIcon pct={battery.percent} charging={battery.charging} scale={0.86} />
                   {battery.percent}%{battery.charging ? " · charging" : ""}
                 </button>
               )}
@@ -486,9 +485,7 @@ function BluetoothPage({
             {status}
             {d.connected && d.battery !== null && !working && (
               <span className="qk-row-batt" title="Battery">
-                <span className="qk-batt">
-                  <span style={{ width: `${d.battery}%` }} />
-                </span>
+                <BatteryIcon pct={d.battery} scale={0.62} />
                 {d.battery}%
               </span>
             )}

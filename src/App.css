@@ -357,7 +357,11 @@ button {
 /* ------------------------------------------------------------- battery */
 
 .battery { gap: 8px; padding: 0 12px; }
+/* One battery drawing for the whole app (components/BatteryIcon.tsx).
+   --scale shrinks it in place (Quick panel, Bluetooth devices). */
 .battery-icon {
+  zoom: var(--scale, 1);
+  flex: none;
   position: relative;
   width: 28px;
   height: 14px;
