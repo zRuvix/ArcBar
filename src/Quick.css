@@ -1,15 +1,18 @@
-/* Quick panel — Arcbar's own take, not a copy of Windows' tile grid:
-   connection orbs, liquid capsule sliders, shortcut chips, and pages that
-   slide sideways inside a panel of fixed height. Motion: springs for things
-   you press, a soft decelerating curve for things that move into place. */
+/* Quick panel. Main page: connection tiles, gradient sliders, shortcut
+   buttons and a footer; the Bluetooth page slides in over it. Motion: springs
+   for things you press, a soft decelerating curve for things that move into
+   place. Icons (Kubai, lib/icons.tsx) draw in the text colour. */
 
 .quick {
   --spring: cubic-bezier(0.34, 1.56, 0.64, 1);
   --glide: cubic-bezier(0.32, 0.72, 0, 1);
-  width: 340px;
+  --qk-glass: rgba(255, 255, 255, 0.07);
+  --qk-glass-hover: rgba(255, 255, 255, 0.11);
+  --qk-edge: rgba(255, 255, 255, 0.08);
+  width: 352px;
   min-width: 0;
   height: auto;
-  padding: 14px;
+  padding: 16px;
   animation: none;
   --rise: 10px;
 }
@@ -17,7 +20,7 @@
 
 /* ------------------------------------------------------------- opening */
 
-.qk-stack { display: flex; flex-direction: column; gap: 14px; }
+.qk-stack { display: flex; flex-direction: column; gap: 16px; }
 .quick.is-armed .qk-stack > * { opacity: 0; }
 .qk-stack > * {
   animation: qk-rise 0.44s cubic-bezier(0.22, 1, 0.36, 1) backwards;
@@ -45,187 +48,192 @@
 .qk-pages.is-bluetooth .qk-page:first-child { transform: translateX(-28%); opacity: 0; }
 .qk-pages.is-bluetooth .qk-page + .qk-page { transform: none; }
 
-/* ------------------------------------------------------------- orbs */
+/* ------------------------------------------------------------- connection tiles */
 
-.qk-orbs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
-.qk-orb { display: flex; flex-direction: column; align-items: center; gap: 9px; min-width: 0; }
-
-.qk-orb-ball {
+.qk-conn { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
+.qk-tile {
   position: relative;
-  width: 60px;
-  height: 60px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 6px 6px 8px;
+  border-radius: 18px;
+  transition: background-color 0.2s ease;
+}
+/* Hovering a column lifts the whole column softly. */
+.qk-tile:hover { background: rgba(255, 255, 255, 0.035); }
+/* Faint divider before Flight mode. */
+.qk-tile.is-separated::before {
+  content: "";
+  position: absolute;
+  left: -2.5px;
+  top: 10px;
+  height: 52px;
+  width: 1px;
+  background: var(--qk-edge);
+}
+
+.qk-tile-btn {
+  width: 100%;
+  height: 56px;
   display: grid;
   place-items: center;
-  border-radius: 50%;
-  color: var(--accent); /* Kubai icons draw in the text colour */
+  border-radius: 16px;
+  color: #f3f4f7;
   cursor: pointer;
-  background: rgba(255, 255, 255, 0.08);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.09), rgba(255, 255, 255, 0.05));
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.12),
-    inset 0 -6px 12px rgba(0, 0, 0, 0.12);
-  transition:
-    transform 0.4s var(--spring),
-    background-color 0.25s ease,
-    box-shadow 0.3s ease;
+    inset 0 0 0 1px var(--qk-edge),
+    inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  transition: transform 0.35s var(--spring), background 0.25s ease, box-shadow 0.25s ease;
 }
-.qk-orb-ball:hover { background: rgba(255, 255, 255, 0.13); }
-.qk-orb-ball:active { transform: scale(0.88); transition-duration: 0.12s; }
-.qk-orb-ball svg { position: relative; z-index: 1; }
-
-.qk-orb.is-on .qk-orb-ball {
+.qk-tile-btn:hover { background: linear-gradient(180deg, rgba(255, 255, 255, 0.13), rgba(255, 255, 255, 0.07)); }
+.qk-tile-btn:active { transform: scale(0.94); transition-duration: 0.12s; }
+.qk-tile.is-on .qk-tile-btn {
   color: #fff;
-  background:
-    radial-gradient(circle at 32% 26%, color-mix(in srgb, var(--accent) 78%, white) 0%, var(--accent) 60%,
-      color-mix(in srgb, var(--accent) 82%, black) 100%);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 82%, white), var(--accent) 70%);
   box-shadow:
-    inset 0 1px 1px rgba(255, 255, 255, 0.3),
-    0 3px 10px color-mix(in srgb, var(--accent) 22%, transparent);
-}
-/* A soft halo that blooms once when an orb turns on. */
-.qk-orb-glow {
-  position: absolute;
-  inset: -7px;
-  border-radius: 50%;
-  border: 1.5px solid color-mix(in srgb, var(--accent) 45%, transparent);
-  opacity: 0;
-  transform: scale(0.8);
-  pointer-events: none;
-}
-.qk-orb.is-on .qk-orb-glow { animation: qk-bloom 0.7s cubic-bezier(0.22, 1, 0.36, 1); }
-@keyframes qk-bloom {
-  0% { opacity: 0.55; transform: scale(0.88); }
-  100% { opacity: 0; transform: scale(1.18); }
+    inset 0 1px 0 rgba(255, 255, 255, 0.28),
+    0 4px 14px color-mix(in srgb, var(--accent) 28%, transparent);
 }
 
-.qk-orb-label {
+.qk-tile-label {
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 2px;
   max-width: 100%;
-  padding: 3px 6px;
-  border-radius: 8px;
   color: var(--s-ink);
 }
-.qk-orb-label.is-link { cursor: pointer; transition: background-color 0.15s ease; }
-.qk-orb-label.is-link:hover { background: var(--s-panel-hover); }
-.qk-orb-name { display: flex; align-items: center; gap: 2px; font-size: 12px; font-weight: 600; }
-.qk-orb-name svg { opacity: 0.6; transition: transform 0.25s var(--spring); }
-.qk-orb-label.is-link:hover .qk-orb-name svg { transform: translateX(2px); opacity: 1; }
-.qk-orb-status {
+.qk-tile-label.is-link { cursor: pointer; }
+.qk-tile-name {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: -0.005em;
+}
+.qk-tile-name svg { opacity: 0.7; transition: transform 0.25s var(--spring), opacity 0.15s ease; }
+.qk-tile-label.is-link:hover .qk-tile-name svg { transform: translateX(2px); opacity: 1; }
+.qk-tile-status {
   max-width: 100%;
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
-  font-size: 11px;
+  font-size: 11.5px;
   color: var(--s-dim);
 }
 
-/* ------------------------------------------------------------- capsules */
+/* ------------------------------------------------------------- sliders */
 
-.qk-capsules { display: flex; flex-direction: column; gap: 8px; }
+.qk-capsules { display: flex; flex-direction: column; gap: 10px; }
 .qk-capsule {
   position: relative;
-  height: 46px;
+  height: 50px;
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 0 14px 0 12px;
-  border-radius: 16px;
+  gap: 12px;
+  padding: 0 16px 0 14px;
+  border-radius: 14px;
   overflow: hidden;
   cursor: pointer;
   touch-action: none;
   outline: none;
-  background: rgba(255, 255, 255, 0.07);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  background: var(--qk-glass);
+  box-shadow: inset 0 0 0 1px var(--qk-edge);
   transition: transform 0.3s var(--spring);
 }
-.qk-capsule:active { transform: scale(0.985); }
-.qk-capsule:focus-visible { box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 60%, transparent); }
+.qk-capsule:active { transform: scale(0.99); }
+.qk-capsule:focus-visible { box-shadow: inset 0 0 0 1px var(--qk-edge), 0 0 0 2px color-mix(in srgb, var(--accent) 55%, transparent); }
 
-/* The liquid: accent glass up to the value, with a sheen along its top. */
+/* The fill: a deep-to-bright accent gradient that glows softly at its edge. */
 .qk-fill {
   position: absolute;
   left: 0;
   top: 0;
   bottom: 0;
   width: var(--v);
+  border-radius: 14px;
   background:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.14), rgba(255, 255, 255, 0) 55%),
-    linear-gradient(90deg, color-mix(in srgb, var(--accent) 88%, black), var(--accent));
-  border-radius: 0 12px 12px 0;
-  transition: width 0.32s cubic-bezier(0.22, 1, 0.36, 1), background 0.25s ease;
+    linear-gradient(180deg, rgba(255, 255, 255, 0.12), rgba(255, 255, 255, 0) 50%),
+    linear-gradient(90deg, color-mix(in srgb, var(--accent) 72%, black), var(--accent));
+  box-shadow: 6px 0 18px -6px color-mix(in srgb, var(--accent) 70%, transparent);
+  transition: width 0.32s cubic-bezier(0.22, 1, 0.36, 1);
 }
 .qk-capsule.is-dragging .qk-fill { transition: none; }
 .qk-capsule.is-dim .qk-fill {
-  background:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.12), rgba(255, 255, 255, 0) 55%),
-    rgba(255, 255, 255, 0.18);
+  background: linear-gradient(90deg, rgba(255, 255, 255, 0.12), rgba(255, 255, 255, 0.22));
+  box-shadow: none;
 }
 
 .qk-cap-icon,
 .qk-cap-title,
 .qk-cap-value { position: relative; z-index: 1; }
 .qk-cap-icon {
-  width: 28px;
-  height: 28px;
+  width: 30px;
+  height: 30px;
+  flex: none;
   display: grid;
   place-items: center;
-  flex: none;
   border-radius: 9px;
   color: #fff;
 }
-.qk-cap-icon svg { filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.25)); }
 .qk-cap-icon.is-button { cursor: pointer; transition: background-color 0.15s ease, transform 0.3s var(--spring); }
 .qk-cap-icon.is-button:hover { background: rgba(255, 255, 255, 0.16); }
 .qk-cap-icon.is-button:active { transform: scale(0.85); }
 .qk-cap-title {
-  font-size: 12.5px;
+  font-size: 14.5px;
   font-weight: 600;
   color: #fff;
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
+  letter-spacing: -0.005em;
   pointer-events: none;
 }
 .qk-cap-value {
   margin-left: auto;
-  font-size: 12px;
+  font-size: 14px;
   font-weight: 600;
-  color: rgba(255, 255, 255, 0.85);
+  color: #fff;
   font-variant-numeric: tabular-nums;
   pointer-events: none;
 }
 
-/* ------------------------------------------------------------- chips */
+/* ------------------------------------------------------------- shortcuts */
 
-.qk-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.qk-chips { display: flex; flex-wrap: wrap; gap: 8px; }
 .qk-chip {
-  height: 30px;
+  height: 44px;
   display: flex;
   align-items: center;
-  gap: 6px;
-  padding: 0 12px 0 10px;
-  border-radius: 15px;
-  font-size: 12px;
-  font-weight: 500;
-  color: var(--s-ink);
+  gap: 9px;
+  padding: 0 16px 0 13px;
+  border-radius: 14px;
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: -0.005em;
+  color: #f3f4f7;
   cursor: pointer;
-  background: rgba(255, 255, 255, 0.07);
+  background: var(--qk-glass);
+  box-shadow: inset 0 0 0 1px var(--qk-edge);
   transition: background-color 0.15s ease, transform 0.3s var(--spring);
 }
-.qk-chip svg { color: var(--accent); }
-.qk-chip:hover { background: rgba(255, 255, 255, 0.13); }
-.qk-chip:active { transform: scale(0.94); }
+.qk-chip svg { color: #dfe1e6; }
+.qk-chip:hover { background: var(--qk-glass-hover); }
+.qk-chip:active { transform: scale(0.95); }
 
 /* ------------------------------------------------------------- footer */
 
-.qk-foot { display: flex; align-items: center; gap: 6px; padding: 0 2px; }
+.qk-foot { display: flex; align-items: center; gap: 10px; padding: 2px 2px 0; }
 .qk-battery {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
   padding: 4px 6px;
+  margin-left: -6px;
   border-radius: 8px;
-  font-size: 12.5px;
+  font-size: 14px;
   font-weight: 600;
   color: var(--s-ink);
   cursor: pointer;
@@ -236,18 +244,19 @@
 .qk-link {
   padding: 3px 6px;
   border-radius: 6px;
-  font-size: 12px;
+  font-size: 13px;
   color: var(--s-dim);
   cursor: pointer;
   transition: color 0.15s ease, background-color 0.15s ease;
 }
 .qk-link:hover { color: var(--s-ink); background: var(--s-panel-hover); }
 .qk-windows { margin-left: auto; }
-.qk-foot .qk-icon-btn { color: var(--accent); }
+.qk-foot-sep { width: 1px; height: 18px; background: var(--qk-edge); }
+.qk-gear { color: #f3f4f7; }
 
 .qk-icon-btn {
-  width: 30px;
-  height: 30px;
+  width: 32px;
+  height: 32px;
   flex: none;
   display: grid;
   place-items: center;
@@ -474,7 +483,6 @@
 @media (prefers-reduced-motion: reduce) {
   .qk-stack > *,
   .qk-row,
-  .qk-orb.is-on .qk-orb-glow,
   .qk-hero.is-on .qk-hero-orb > i { animation: none; }
   .qk-page { transition: none; }
 }

@@ -29,7 +29,7 @@ type BtDevice = {
 type Page = "main" | "bluetooth";
 
 /**
- * Quick panel (click the battery). Connections as orbs (tap to toggle, the
+ * Quick panel (click the battery). Connections as tiles (tap to toggle, the
  * label opens their page), brightness and volume as liquid capsules you drag
  * anywhere on, shortcuts as chips. Pages slide sideways at a fixed height.
  */
@@ -137,9 +137,9 @@ export default function Quick() {
         {/* ---------------------------------------------------- main page */}
         <section ref={mainRef} className="qk-page" aria-hidden={page !== "main"} inert={page !== "main"}>
           <div key={`play-${play}`} className="qk-stack">
-            <div className="qk-orbs" style={{ "--i": 0 } as React.CSSProperties}>
+            <div className="qk-conn" style={{ "--i": 0 } as React.CSSProperties}>
               {s.wifi !== null && (
-                <Orb
+                <Tile
                   icon={s.wifi ? I.Wifi : I.WifiOff}
                   label="Wi-Fi"
                   status={s.wifi ? (s.wifi_name ?? "Not connected") : "Off"}
@@ -149,7 +149,7 @@ export default function Quick() {
                 />
               )}
               {s.bluetooth !== null && (
-                <Orb
+                <Tile
                   icon={I.Bluetooth}
                   label="Bluetooth"
                   status={s.bluetooth ? "On" : "Off"}
@@ -158,9 +158,10 @@ export default function Quick() {
                   onOpen={() => setPage("bluetooth")}
                 />
               )}
-              <Orb
+              <Tile
                 icon={I.Plane}
                 label="Flight mode"
+                separated
                 status={s.flight ? "On" : "Off"}
                 on={s.flight}
                 onToggle={() => radio("all", s.flight)}
@@ -171,7 +172,7 @@ export default function Quick() {
               {s.brightness !== null && (
                 <Capsule
                   title="Brightness"
-                  icon={<I.Sun size={18} />}
+                  icon={<I.Sun size={22} />}
                   value={s.brightness}
                   onChange={(v) => {
                     setS((p) => p && { ...p, brightness: v });
@@ -182,7 +183,7 @@ export default function Quick() {
               {s.volume !== null && (
                 <Capsule
                   title="Volume"
-                  icon={<VolIcon size={18} />}
+                  icon={<VolIcon size={22} />}
                   iconTitle={s.muted ? "Unmute" : "Mute"}
                   onIcon={() => {
                     setS((p) => p && { ...p, muted: !p.muted });
@@ -208,15 +209,16 @@ export default function Quick() {
             <footer className="qk-foot" style={{ "--i": 3 } as React.CSSProperties}>
               {battery && battery.percent !== null && (
                 <button className="qk-battery" onClick={() => system("ms-settings:batterysaver")} title="Battery settings">
-                  <BatteryIcon pct={battery.percent} charging={battery.charging} scale={0.86} />
+                  <BatteryIcon pct={battery.percent} charging={battery.charging} scale={0.92} />
                   {battery.percent}%{battery.charging ? " · charging" : ""}
                 </button>
               )}
               <button className="qk-link qk-windows" onClick={() => invoke("system_panel", { kind: "quick" })}>
                 Windows panel
               </button>
-              <button className="qk-icon-btn" title="All settings" onClick={() => system("ms-settings:")}>
-                <I.Gear size={18} />
+              <span className="qk-foot-sep" aria-hidden />
+              <button className="qk-icon-btn qk-gear" title="All settings" onClick={() => system("ms-settings:")}>
+                <I.Gear size={20} />
               </button>
             </footer>
           </div>
@@ -237,15 +239,18 @@ export default function Quick() {
   );
 }
 
-/* ------------------------------------------------------------------ orbs */
+/* ------------------------------------------------------------------ connection tiles */
 
-function Orb({
-  icon: OrbIcon,
+/** A rounded-square toggle (tap to switch) with its name and status under
+ *  it; the name opens its details where there are any. */
+function Tile({
+  icon: TileIcon,
   label,
   status,
   on,
   onToggle,
   onOpen,
+  separated,
 }: {
   icon: Icon;
   label: string;
@@ -253,25 +258,26 @@ function Orb({
   on: boolean;
   onToggle: () => void;
   onOpen?: () => void;
+  /** Draw the faint divider before this column. */
+  separated?: boolean;
 }) {
   return (
-    <div className={`qk-orb${on ? " is-on" : ""}`}>
-      <button className="qk-orb-ball" onClick={onToggle} aria-pressed={on} title={`${label}: ${on ? "on" : "off"}`}>
-        <span className="qk-orb-glow" aria-hidden />
-        <OrbIcon size={22} />
+    <div className={`qk-tile${on ? " is-on" : ""}${separated ? " is-separated" : ""}`}>
+      <button className="qk-tile-btn" onClick={onToggle} aria-pressed={on} title={`${label}: ${on ? "on" : "off"}`}>
+        <TileIcon size={24} />
       </button>
       {onOpen ? (
-        <button className="qk-orb-label is-link" onClick={onOpen} title={`${label} details`}>
-          <span className="qk-orb-name">
+        <button className="qk-tile-label is-link" onClick={onOpen} title={`${label} details`}>
+          <span className="qk-tile-name">
             {label}
-            <I.ChevronRight size={12} />
+            <I.ChevronRight size={13} />
           </span>
-          <span className="qk-orb-status">{status}</span>
+          <span className="qk-tile-status">{status}</span>
         </button>
       ) : (
-        <span className="qk-orb-label">
-          <span className="qk-orb-name">{label}</span>
-          <span className="qk-orb-status">{status}</span>
+        <span className="qk-tile-label">
+          <span className="qk-tile-name">{label}</span>
+          <span className="qk-tile-status">{status}</span>
         </span>
       )}
     </div>
@@ -372,7 +378,7 @@ function Capsule({
 function Chip({ icon: ChipIcon, label, onClick }: { icon: Icon; label: string; onClick: () => void }) {
   return (
     <button className="qk-chip" onClick={onClick}>
-      <ChipIcon size={15} />
+      <ChipIcon size={20} />
       {label}
     </button>
   );
