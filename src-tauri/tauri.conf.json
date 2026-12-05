@@ -4,9 +4,9 @@
   "version": "0.1.0",
   "identifier": "com.ruvix.arcbar",
   "build": {
-    "beforeDevCommand": "cargo build --manifest-path src-tauri/Cargo.toml --bin arcbar-taskbar-recovery && npm run dev",
+    "beforeDevCommand": "node scripts/sidecar.mjs debug && npm run dev",
     "devUrl": "http://localhost:1420",
-    "beforeBuildCommand": "npm run build",
+    "beforeBuildCommand": "node scripts/sidecar.mjs release && npm run build",
     "frontendDist": "../dist"
   },
   "app": {
@@ -36,13 +36,18 @@
   },
   "bundle": {
     "active": true,
-    "targets": "all",
+    "targets": [
+      "nsis"
+    ],
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",
       "icons/128x128@2x.png",
       "icons/icon.icns",
       "icons/icon.ico"
+    ],
+    "externalBin": [
+      "binaries/arcbar-taskbar-recovery"
     ]
   }
 }
