@@ -34,21 +34,24 @@ export default function Preview() {
   const { edge } = useEdge();
   const [show, setShow] = useState<Show | null>(null);
   const [leaving, setLeaving] = useState(false);
+  const [snaps, setSnaps] = useState<{ seq: number; images: Record<number, string> } | null>(null);
   const root = useRef<HTMLDivElement>(null);
   const animate = useRef(true); // first layout of a new hover animates in
 
   useEvent<Show>("preview-show", (next) => {
     animate.current = true;
     setLeaving(false);
+    setSnaps({ seq: next.seq, images: {} });
     setShow(next);
   });
   useEvent("preview-hide", () => setLeaving(true));
 
   // Fresh last-seen pictures arrive just after the cards (preview.rs). Kept
   // apart from `show` so they never trigger a re-layout of the live pictures.
-  const [snaps, setSnaps] = useState<Record<number, string>>({});
   useEvent<{ seq: number; hwnd: number; url: string }>("preview-snapshot", ({ seq, hwnd, url }) => {
-    if (seq === show?.seq) setSnaps((m) => ({ ...m, [hwnd]: url }));
+    setSnaps((current) => current?.seq === seq
+      ? { seq, images: { ...current.images, [hwnd]: url } }
+      : current);
   });
 
   // Report the layout: window size and where each picture goes.
@@ -94,7 +97,9 @@ export default function Preview() {
       onPointerEnter={() => invoke("preview_pointer", { inside: true })}
       onPointerLeave={() => invoke("preview_pointer", { inside: false })}
     >
-      {show?.items.map((item, i) => (
+      {show?.items.map((item, i) => {
+        const snapshot = (snaps?.seq === show.seq ? snaps.images[item.hwnd] : undefined) ?? item.snapshot;
+        return (
         <div
           key={item.hwnd}
           className="pv-card"
@@ -122,12 +127,11 @@ export default function Preview() {
               snapshot; one that never could be captured shows its icon. */}
           <div className="pv-thumb" data-hwnd={item.hwnd} style={{ height: THUMB_H }}>
             {show.icon && <img className="pv-fallback" src={show.icon} alt="" draggable={false} />}
-            {(snaps[item.hwnd] ?? item.snapshot) && (
-              <img className="pv-snap" src={snaps[item.hwnd] ?? item.snapshot ?? ""} alt="" draggable={false} />
-            )}
+            {snapshot && <img className="pv-snap" src={snapshot} alt="" draggable={false} />}
           </div>
         </div>
-      ))}
+        );
+      })}
     </div>
   );
 }

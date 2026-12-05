@@ -1,6 +1,6 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
-import { ArrowDownSquare, ArrowUpSquare } from "reicon-react";
+import { ArrowDownSquare, ArrowUpSquare, Setting2 } from "reicon-react";
 import { BatteryIcon } from "./components/BatteryIcon";
 import { Duo } from "./lib/Duo";
 import {
@@ -68,11 +68,14 @@ export function AppsWidget() {
   const [drag, setDrag] = useState<Drag | null>(null);
   const dragRef = useRef<Drag | null>(null);
   const justDragged = useRef(false);
-  const [order, setOrder] = useState<RunningApp[] | null>(null);
+  const [placement, setPlacement] = useState<Placement | null>(null);
+  const [pinError, setPinError] = useState("");
+  const scroll = useRef<HTMLDivElement>(null);
   // Tile elements by app key, and where each was on screen just before a drop.
   const tiles = useRef(new Map<string, HTMLButtonElement>());
   const flipFrom = useRef<Map<string, number> | null>(null);
   useEvent("pinned-changed", () => setTick((t) => t + 1));
+  useEvent<string>("pin-error", setPinError);
 
   // Instant refresh on window events. Windows reports a new window before it
   // has its title or is visible, so look again a moment later too.
@@ -146,7 +149,9 @@ export function AppsWidget() {
     previewOpen.current = false;
   };
 
-  const list = order ?? items ?? [];
+  const current = items ?? [];
+  const list = placement ? placeTile(current, placement) : current;
+  const position = drag?.active ? dragPosition(list, drag) : null;
 
   const click = (app: RunningApp) => {
     if (justDragged.current) {
@@ -159,18 +164,31 @@ export function AppsWidget() {
       : invoke("launch_app", { path: app.path });
   };
 
-  // Keep the dropped order on screen until the app list itself shows it — an
-  // update that was already on its way with the old order must not flash it.
+  // Keep the placement visible while polling catches up. Use fresh tile data
+  // throughout so a pending save cannot resurrect a window or hide a new one.
   useEffect(() => {
-    if (!order || !items) return;
-    const want = order.map((a) => a.key).join("|");
-    if (items.map((a) => a.key).join("|") === want) setOrder(null);
-  }, [items, order]);
+    if (!placement || !items) return;
+    const pinned = items.filter((a) => a.pinned);
+    const index = pinned.findIndex((a) => a.key === placement.key);
+    if (index >= 0 && (pinned[index + 1]?.path ?? null) === placement.before) setPlacement(null);
+  }, [items, placement]);
   useEffect(() => {
-    if (!order) return;
-    const id = window.setTimeout(() => setOrder(null), 3000); // never get stuck on it
+    if (!placement) return;
+    const id = window.setTimeout(() => setPlacement(null), 3000);
     return () => window.clearTimeout(id);
-  }, [order]);
+  }, [placement]);
+  useEffect(() => {
+    if (!pinError) return;
+    const id = window.setTimeout(() => setPinError(""), 6500);
+    return () => window.clearTimeout(id);
+  }, [pinError]);
+  useLayoutEffect(() => {
+    const active = dragRef.current;
+    if (active && !items?.some((a) => a.key === active.key)) {
+      dragRef.current = null;
+      setDrag(null);
+    }
+  }, [items]);
 
   // FLIP: after a drop re-lays the row, move each tile from where it was on
   // screen to its new place with one animation. Neighbours are already where
@@ -191,17 +209,17 @@ export function AppsWidget() {
     }
   });
 
-  const startDrag = (e: React.PointerEvent<HTMLButtonElement>, app: RunningApp, i: number) => {
-    if (e.button !== 0 || !app.pinnable) return;
+  const startDrag = (e: React.PointerEvent<HTMLButtonElement>, app: RunningApp) => {
+    if (e.button !== 0 || !app.pinnable || dragRef.current || placement) return;
     const gap = parseFloat(getComputedStyle(e.currentTarget.parentElement!).columnGap) || 0;
+    const x = e.clientX + (scroll.current?.scrollLeft ?? 0);
     // Capture now, so a quick flick can't slip off the tile before the drag starts.
     e.currentTarget.setPointerCapture(e.pointerId);
     dragRef.current = {
       key: app.key,
-      from: i,
-      over: i,
-      startX: e.clientX,
-      dx: 0,
+      pointerId: e.pointerId,
+      startX: x,
+      x,
       slot: e.currentTarget.offsetWidth + gap,
       active: false,
     };
@@ -209,55 +227,61 @@ export function AppsWidget() {
 
   const moveDrag = (e: React.PointerEvent<HTMLButtonElement>) => {
     const d = dragRef.current;
-    if (!d) return;
-    const raw = e.clientX - d.startX;
+    if (!d || d.pointerId !== e.pointerId) return;
+    const x = e.clientX + (scroll.current?.scrollLeft ?? 0);
     if (!d.active) {
-      if (Math.abs(raw) < 5) return; // small wobble: still a click
-      d.active = true;
+      if (Math.abs(x - d.startX) < 5) return; // small wobble: still a click
       closePreview();
     }
-    const n = list.length;
-    // Stay within the row, with a little give at the ends.
-    const dx = Math.min((n - 1 - d.from) * d.slot + d.slot * 0.25, Math.max(-d.from * d.slot - d.slot * 0.25, raw));
-    const over = Math.min(n - 1, Math.max(0, d.from + Math.round(dx / d.slot)));
-    dragRef.current = { ...d, dx, over };
+    dragRef.current = { ...d, x, active: true };
     setDrag(dragRef.current);
   };
 
   const endDrag = (e: React.PointerEvent<HTMLButtonElement>, cancelled = false) => {
     const d = dragRef.current;
+    if (!d || d.pointerId !== e.pointerId) return;
     dragRef.current = null;
     if (e.currentTarget.hasPointerCapture(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId);
-    if (!d?.active) return;
+    if (!d.active) return;
     justDragged.current = !cancelled;
     window.setTimeout(() => (justDragged.current = false), 0);
 
     // Where everything is on screen right now (drag offsets included).
     flipFrom.current = new Map([...tiles.current].map(([k, el]) => [k, el.getBoundingClientRect().left]));
     setDrag(null);
-    if (cancelled || d.over === d.from) return; // glides back home via the FLIP
+    if (cancelled) return;
 
-    const next = [...list];
-    const [moved] = next.splice(d.from, 1);
-    next.splice(d.over, 0, moved);
-    setOrder(next);
-    // Everything already pinned, plus the app you just placed, in the new order.
-    const pinned = next.filter((a) => a.pinnable && (a.pinned || a.key === moved.key)).map((a) => a.path);
-    invoke("set_pinned", { pinned }).then(() => setTick((t) => t + 1));
+    const drop = dragPosition(list, { ...d, x: e.clientX + (scroll.current?.scrollLeft ?? 0) });
+    if (!drop || !drop.changed) return;
+    const moved = list[drop.from];
+    const pins = list.filter((a) => a.pinned && a.key !== moved.key);
+    const before = pins[drop.over]?.path ?? null;
+    const next = { key: moved.key, before };
+    setPlacement(next);
+    setPinError("");
+    invoke("place_pin", { path: moved.path, before })
+      .then(() => setTick((t) => t + 1))
+      .catch((error) => {
+        setPlacement((pending) => pending === next ? null : pending);
+        setPinError(String(error));
+      });
   };
 
   /** Where each tile sits during a drag: the dragged one under the pointer,
    *  the ones it passed shifted one slot towards where it came from. */
   const shift = (app: RunningApp, i: number) => {
-    if (!drag?.active) return 0;
-    if (app.key === drag.key) return drag.dx;
-    if (drag.from < drag.over && i > drag.from && i <= drag.over) return -drag.slot;
-    if (drag.from > drag.over && i >= drag.over && i < drag.from) return drag.slot;
+    if (!drag || !position) return 0;
+    const { from, over, dx } = position;
+    if (app.key === drag.key) return dx;
+    if (from < over && i > from && i <= over) return -drag.slot;
+    if (from > over && i >= over && i < from) return drag.slot;
     return 0;
   };
 
   return (
-    <div className="apps">
+    <div className="apps-scroll" ref={scroll}>
+      {pinError && <div className="app-error" role="alert" title={pinError}>{pinError}</div>}
+      <div className="apps">
       {list.map((app, i) => {
         const icon = icons[app.path];
         const cls = [
@@ -301,11 +325,11 @@ export function AppsWidget() {
               });
             }}
             draggable={false}
-            onPointerDown={(e) => startDrag(e, app, i)}
+            onPointerDown={(e) => startDrag(e, app)}
             onPointerMove={moveDrag}
             onPointerUp={(e) => endDrag(e)}
             onPointerCancel={(e) => endDrag(e, true)}
-            onLostPointerCapture={(e) => dragRef.current?.active && endDrag(e)}
+            onLostPointerCapture={(e) => endDrag(e, true)}
           >
             {icon ? (
               <img key={attention[app.key] ?? 0} src={icon} alt="" draggable={false} />
@@ -319,12 +343,33 @@ export function AppsWidget() {
           </button>
         );
       })}
+      </div>
     </div>
   );
 }
 
 /** A drag in progress on the app row (pixel offsets along the row). */
-type Drag = { key: string; from: number; over: number; startX: number; dx: number; slot: number; active: boolean };
+type Drag = { key: string; pointerId: number; startX: number; x: number; slot: number; active: boolean };
+type Placement = { key: string; before: string | null };
+
+function dragPosition(list: RunningApp[], drag: Drag) {
+  const from = list.findIndex((tile) => tile.key === drag.key);
+  if (from < 0) return null;
+  const dx = Math.min((list.length - 1 - from) * drag.slot, Math.max(-from * drag.slot, drag.x - drag.startX));
+  const requested = from + Math.round(dx / drag.slot);
+  const pinCount = list.filter((tile) => tile.pinned && tile.key !== drag.key).length;
+  const over = requested === from ? from : Math.min(requested, pinCount);
+  return { from, over, dx, changed: over !== from || (!list[from].pinned && requested !== from) };
+}
+
+function placeTile(list: RunningApp[], { key, before }: Placement) {
+  const moved = list.find((tile) => tile.key === key);
+  if (!moved) return list;
+  const pins = list.filter((tile) => tile.pinned && tile.key !== key);
+  const index = pins.findIndex((tile) => tile.path === before);
+  pins.splice(index < 0 ? pins.length : index, 0, { ...moved, pinned: true });
+  return [...pins, ...list.filter((tile) => !tile.pinned && tile.key !== key)];
+}
 
 /** Opens the app tray: background apps that live in the notification area.
  *  The arrow points the way the tray opens (away from the screen edge). */
@@ -362,23 +407,25 @@ export function ClockWidget() {
 
 /* ------------------------------------------------------------------ battery */
 
-/** Battery outline filled to the level, bolt while charging, then the
- *  percentage. Click: the Quick panel (Wi-Fi, volume, brightness…), or
- *  Windows' Quick Settings if that's chosen in Settings.
- *  Hidden on desktops without a battery. */
+/** Quick Settings entry point, with a battery indicator when available. */
 export function BatteryWidget() {
   const b = usePoll<Battery>("get_battery", 15_000);
   const [look] = useAppearance();
-  if (!b || b.percent === null) return null;
-  const pct = Math.min(100, Math.max(0, b.percent));
+  const pct = b?.percent ?? null;
+  const title = look.own_quick ? "Quick settings" : "Windows Quick Settings";
   return (
     <button
       className="cell battery is-button"
-      title={b.charging ? `${pct}% · charging` : `${pct}% remaining`}
+      aria-label={title}
+      title={pct === null ? title : `${title} · ${pct}% ${b?.charging ? "charging" : "remaining"}`}
       onClick={() => (look.own_quick ? invoke("toggle_quick") : invoke("system_panel", { kind: "quick" }))}
     >
-      <BatteryIcon pct={pct} charging={b.charging} />
-      <span className="battery-pct">{pct}%</span>
+      {pct === null ? <Duo icon={Setting2} size={22} /> : (
+        <>
+          <BatteryIcon pct={pct} charging={b?.charging} />
+          <span className="battery-pct">{pct}%</span>
+        </>
+      )}
     </button>
   );
 }
