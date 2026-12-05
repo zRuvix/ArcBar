@@ -29,9 +29,9 @@ type BtDevice = {
 type Page = "main" | "bluetooth";
 
 /**
- * Quick panel (click the battery). Connections as tiles (tap to toggle, the
- * label opens their page), brightness and volume as liquid capsules you drag
- * anywhere on, shortcuts as chips. Pages slide sideways at a fixed height.
+ * Quick panel (click the battery). Connections as glass cards (tap to toggle, the
+ * corner › opens their page), brightness and volume as capsules you drag
+ * anywhere on, shortcuts as tiles. Pages slide sideways at a fixed height.
  */
 export default function Quick() {
   const [look] = useAppearance();
@@ -161,7 +161,6 @@ export default function Quick() {
               <Tile
                 icon={I.Plane}
                 label="Flight mode"
-                separated
                 status={s.flight ? "On" : "Off"}
                 on={s.flight}
                 onToggle={() => radio("all", s.flight)}
@@ -199,11 +198,11 @@ export default function Quick() {
               )}
             </div>
 
-            <div className="qk-chips" style={{ "--i": 2 } as React.CSSProperties}>
-              <Chip icon={I.Moon} label="Night light" onClick={() => system("ms-settings:nightlight")} />
-              <Chip icon={I.Accessibility} label="Accessibility" onClick={() => system("ms-settings:easeofaccess")} />
-              <Chip icon={I.Cast} label="Project" onClick={() => system("project")} />
-              <Chip icon={I.Speaker} label="Sound" onClick={() => system("ms-settings:sound")} />
+            <div className="qk-shortcuts" style={{ "--i": 2 } as React.CSSProperties}>
+              <Shortcut icon={I.Moon} label="Night light" onClick={() => system("ms-settings:nightlight")} />
+              <Shortcut icon={I.Accessibility} label="Accessibility" onClick={() => system("ms-settings:easeofaccess")} />
+              <Shortcut icon={I.Cast} label="Project" onClick={() => system("project")} />
+              <Shortcut icon={I.Speaker} label="Sound" onClick={() => system("ms-settings:sound")} />
             </div>
 
             <footer className="qk-foot" style={{ "--i": 3 } as React.CSSProperties}>
@@ -239,10 +238,10 @@ export default function Quick() {
   );
 }
 
-/* ------------------------------------------------------------------ connection tiles */
+/* ------------------------------------------------------------------ connection cards */
 
-/** A rounded-square toggle (tap to switch) with its name and status under
- *  it; the name opens its details where there are any. */
+/** A liquid-glass card: tap to switch it on/off. Icon, name and status sit
+ *  inside; the corner › (where there is one) opens its details. */
 function Tile({
   icon: TileIcon,
   label,
@@ -250,7 +249,6 @@ function Tile({
   on,
   onToggle,
   onOpen,
-  separated,
 }: {
   icon: Icon;
   label: string;
@@ -258,27 +256,18 @@ function Tile({
   on: boolean;
   onToggle: () => void;
   onOpen?: () => void;
-  /** Draw the faint divider before this column. */
-  separated?: boolean;
 }) {
   return (
-    <div className={`qk-tile${on ? " is-on" : ""}${separated ? " is-separated" : ""}`}>
-      <button className="qk-tile-btn" onClick={onToggle} aria-pressed={on} title={`${label}: ${on ? "on" : "off"}`}>
+    <div className={`qk-card${on ? " is-on" : ""}`}>
+      <button className="qk-card-main" onClick={onToggle} aria-pressed={on} title={`${label}: ${on ? "on" : "off"}`}>
         <TileIcon size={24} />
+        <span className="qk-card-name">{label}</span>
+        <span className="qk-card-status">{status}</span>
       </button>
-      {onOpen ? (
-        <button className="qk-tile-label is-link" onClick={onOpen} title={`${label} details`}>
-          <span className="qk-tile-name">
-            {label}
-            <I.ChevronRight size={13} />
-          </span>
-          <span className="qk-tile-status">{status}</span>
+      {onOpen && (
+        <button className="qk-card-more" onClick={onOpen} title={`${label} details`}>
+          <I.ChevronRight size={13} />
         </button>
-      ) : (
-        <span className="qk-tile-label">
-          <span className="qk-tile-name">{label}</span>
-          <span className="qk-tile-status">{status}</span>
-        </span>
       )}
     </div>
   );
@@ -375,11 +364,12 @@ function Capsule({
   );
 }
 
-function Chip({ icon: ChipIcon, label, onClick }: { icon: Icon; label: string; onClick: () => void }) {
+/** A shortcut: a glass tile, icon above its label. */
+function Shortcut({ icon: ShortcutIcon, label, onClick }: { icon: Icon; label: string; onClick: () => void }) {
   return (
-    <button className="qk-chip" onClick={onClick}>
-      <ChipIcon size={20} />
-      {label}
+    <button className="qk-short" onClick={onClick}>
+      <ShortcutIcon size={22} />
+      <span>{label}</span>
     </button>
   );
 }

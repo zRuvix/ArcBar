@@ -48,77 +48,59 @@
 .qk-pages.is-bluetooth .qk-page:first-child { transform: translateX(-28%); opacity: 0; }
 .qk-pages.is-bluetooth .qk-page + .qk-page { transform: none; }
 
-/* ------------------------------------------------------------- connection tiles */
+/* ------------------------------------------------------------- liquid glass */
 
-.qk-conn { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
-.qk-tile {
+/* Shared by the connection cards and the shortcut tiles: frosted glass with a
+   bright top edge, a hairline rim and a soft inner shade at the bottom. */
+.qk-card,
+.qk-short {
   position: relative;
+  border-radius: 16px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.1), rgba(255, 255, 255, 0.04));
+  backdrop-filter: blur(14px) saturate(1.4);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.14),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.07),
+    inset 0 -10px 18px rgba(0, 0, 0, 0.12),
+    0 2px 8px rgba(0, 0, 0, 0.16);
+  transition: background 0.25s ease, box-shadow 0.25s ease, transform 0.35s var(--spring);
+}
+
+/* ------------------------------------------------------------- connection cards */
+
+.qk-conn { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.qk-card { min-width: 0; }
+.qk-card:hover { background: linear-gradient(180deg, rgba(255, 255, 255, 0.14), rgba(255, 255, 255, 0.06)); }
+.qk-card:has(.qk-card-main:active) { transform: scale(0.96); }
+
+/* On: the same glass, tinted with the accent. */
+.qk-card.is-on {
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.2), rgba(255, 255, 255, 0) 60%),
+    linear-gradient(180deg, color-mix(in srgb, var(--accent) 88%, white), var(--accent));
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.35),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.12),
+    inset 0 -10px 18px rgba(0, 0, 0, 0.1),
+    0 4px 14px color-mix(in srgb, var(--accent) 26%, transparent);
+}
+
+.qk-card-main {
+  width: 100%;
   display: flex;
   flex-direction: column;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
-  padding: 6px 6px 8px;
-  border-radius: 18px;
-  transition: background-color 0.2s ease;
-}
-/* Hovering a column lifts the whole column softly. */
-.qk-tile:hover { background: rgba(255, 255, 255, 0.035); }
-/* Faint divider before Flight mode. */
-.qk-tile.is-separated::before {
-  content: "";
-  position: absolute;
-  left: -2.5px;
-  top: 10px;
-  height: 52px;
-  width: 1px;
-  background: var(--qk-edge);
-}
-
-.qk-tile-btn {
-  width: 100%;
-  height: 56px;
-  display: grid;
-  place-items: center;
-  border-radius: 16px;
+  align-items: flex-start;
+  gap: 2px;
+  padding: 12px 12px 11px;
+  border-radius: inherit;
+  text-align: left;
   color: #f3f4f7;
   cursor: pointer;
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.09), rgba(255, 255, 255, 0.05));
-  box-shadow:
-    inset 0 0 0 1px var(--qk-edge),
-    inset 0 1px 0 rgba(255, 255, 255, 0.06);
-  transition: transform 0.35s var(--spring), background 0.25s ease, box-shadow 0.25s ease;
 }
-.qk-tile-btn:hover { background: linear-gradient(180deg, rgba(255, 255, 255, 0.13), rgba(255, 255, 255, 0.07)); }
-.qk-tile-btn:active { transform: scale(0.94); transition-duration: 0.12s; }
-.qk-tile.is-on .qk-tile-btn {
-  color: #fff;
-  background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 82%, white), var(--accent) 70%);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.28),
-    0 4px 14px color-mix(in srgb, var(--accent) 28%, transparent);
-}
-
-.qk-tile-label {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 2px;
-  max-width: 100%;
-  color: var(--s-ink);
-}
-.qk-tile-label.is-link { cursor: pointer; }
-.qk-tile-name {
-  display: flex;
-  align-items: center;
-  gap: 3px;
-  font-size: 13px;
-  font-weight: 600;
-  letter-spacing: -0.005em;
-}
-.qk-tile-name svg { opacity: 0.7; transition: transform 0.25s var(--spring), opacity 0.15s ease; }
-.qk-tile-label.is-link:hover .qk-tile-name svg { transform: translateX(2px); opacity: 1; }
-.qk-tile-status {
+.qk-card-main > svg { margin-bottom: 8px; }
+.qk-card.is-on .qk-card-main { color: #fff; }
+.qk-card-name { font-size: 13px; font-weight: 600; letter-spacing: -0.005em; }
+.qk-card-status {
   max-width: 100%;
   overflow: hidden;
   white-space: nowrap;
@@ -126,6 +108,25 @@
   font-size: 11.5px;
   color: var(--s-dim);
 }
+.qk-card.is-on .qk-card-status { color: rgba(255, 255, 255, 0.82); }
+
+/* Details: a small › in the top-right corner. */
+.qk-card-more {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  width: 24px;
+  height: 24px;
+  display: grid;
+  place-items: center;
+  border-radius: 8px;
+  color: rgba(243, 244, 247, 0.75);
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease, transform 0.3s var(--spring);
+}
+.qk-card.is-on .qk-card-more { color: rgba(255, 255, 255, 0.9); }
+.qk-card-more:hover { background: rgba(255, 255, 255, 0.14); color: #fff; }
+.qk-card-more:active { transform: scale(0.88); }
 
 /* ------------------------------------------------------------- sliders */
 
@@ -202,26 +203,27 @@
 
 /* ------------------------------------------------------------- shortcuts */
 
-.qk-chips { display: flex; flex-wrap: wrap; gap: 8px; }
-.qk-chip {
-  height: 44px;
+/* Four equal glass tiles in a row: icon above its label. */
+.qk-shortcuts { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.qk-short {
+  min-width: 0;
+  height: 76px;
   display: flex;
+  flex-direction: column;
   align-items: center;
+  justify-content: center;
   gap: 9px;
-  padding: 0 16px 0 13px;
-  border-radius: 14px;
-  font-size: 14px;
+  padding: 0 4px;
+  font-size: 12px;
   font-weight: 600;
-  letter-spacing: -0.005em;
+  letter-spacing: -0.01em;
   color: #f3f4f7;
   cursor: pointer;
-  background: var(--qk-glass);
-  box-shadow: inset 0 0 0 1px var(--qk-edge);
-  transition: background-color 0.15s ease, transform 0.3s var(--spring);
 }
-.qk-chip svg { color: #dfe1e6; }
-.qk-chip:hover { background: var(--qk-glass-hover); }
-.qk-chip:active { transform: scale(0.95); }
+.qk-short > svg { color: #dfe1e6; }
+.qk-short > span { max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.qk-short:hover { background: linear-gradient(180deg, rgba(255, 255, 255, 0.14), rgba(255, 255, 255, 0.06)); }
+.qk-short:active { transform: scale(0.95); }
 
 /* ------------------------------------------------------------- footer */
 
