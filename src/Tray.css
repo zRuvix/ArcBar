@@ -1,0 +1,113 @@
+/* App tray — same frosted panel as the menu (Menu.css), a compact icon row.
+   The panel is sized to its content; the window is fitted to the panel. */
+
+.tray {
+  width: max-content;
+  min-width: 0;
+  height: auto;
+  padding: 5px;
+  animation: none; /* the panel itself is the window; its icons do the motion */
+  /* Icons come out of the bar: up from below when the bar is at the bottom,
+     down from above when it is at the top. */
+  --rise: 12px;
+}
+.tray--from-top { --rise: -12px; }
+
+/* ------------------------------------------------------------- opening */
+
+/* Hidden until the window is on screen, so the animation is never half over. */
+.tray.is-armed .tray-app,
+.tray.is-armed .tray-empty { opacity: 0; }
+
+/* Each icon rises out of the bar and settles with a soft spring, one after
+   another (35ms apart), sharpening from a slight blur as it lands. */
+.tray-app,
+.tray-empty {
+  animation: tray-rise 0.5s cubic-bezier(0.22, 1.25, 0.36, 1) backwards;
+  animation-delay: calc(var(--i, 0) * 35ms);
+}
+@keyframes tray-rise {
+  0% {
+    opacity: 0;
+    transform: translateY(var(--rise)) scale(0.55);
+    filter: blur(3px);
+  }
+  60% { opacity: 1; filter: blur(0); }
+  100% { opacity: 1; transform: none; filter: none; }
+}
+
+/* Right-click view slides in from the side; going back, the grid rises again. */
+.tray-actions { animation: tray-slide 0.28s cubic-bezier(0.22, 1, 0.36, 1); }
+@keyframes tray-slide {
+  from { opacity: 0; transform: translateX(10px); }
+  to { opacity: 1; transform: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tray-app,
+  .tray-empty,
+  .tray-actions { animation: none; }
+}
+
+.tray-grid {
+  display: grid;
+  gap: 2px;
+}
+
+.tray-app {
+  width: 36px;
+  height: 36px;
+  display: grid;
+  place-items: center;
+  border-radius: 9px;
+  cursor: pointer;
+  transition: background-color 0.15s var(--ease), transform 0.15s var(--ease);
+}
+.tray-app img { transition: transform 0.25s var(--ease); }
+.tray-app:hover,
+.tray-app:focus-visible {
+  outline: none;
+  background: var(--s-panel-hover);
+}
+.tray-app:hover img { transform: scale(1.1); }
+.tray-app:active { transform: scale(0.92); }
+
+.tray-letter {
+  display: grid;
+  place-items: center;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.16);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.tray-empty {
+  padding: 8px 12px;
+  font-size: 12.5px;
+  white-space: nowrap;
+  color: var(--s-dim);
+}
+
+/* Right-click view: the app, then Open / Quit. */
+.tray-actions { display: flex; flex-direction: column; width: 180px; }
+.tray-actions .m-item { height: 34px; font-size: 13px; }
+.tray-head {
+  height: 34px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 10px;
+  border-radius: 9px;
+  color: var(--s-ink);
+  cursor: pointer;
+  transition: background-color 0.15s var(--ease);
+}
+.tray-head:hover { background: var(--s-panel-hover); }
+.tray-name {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 13px;
+  font-weight: 600;
+}

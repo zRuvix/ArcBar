@@ -1,0 +1,68 @@
+/*
+  Bar / tray menu — same dark frosted (acrylic) look as Settings:
+  soft glass rows, accent highlight, no outlines.
+*/
+
+.menu {
+  --s-ink: #f3f4f7;
+  --s-dim: rgba(243, 244, 247, 0.55);
+  --s-panel-hover: rgba(255, 255, 255, 0.1);
+
+  /* Sized by its content; the window is then fitted to it. */
+  width: max-content;
+  min-width: 200px;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  padding: 6px;
+  color: var(--s-ink);
+  text-shadow: none;
+  background: rgba(20, 21, 26, 0.55);
+  user-select: none;
+  animation: menu-in 0.18s var(--ease);
+}
+@keyframes menu-in {
+  from { opacity: 0; transform: scale(0.97); }
+  to { opacity: 1; transform: none; }
+}
+
+.m-item {
+  height: 36px;
+  white-space: nowrap;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 12px;
+  border-radius: 10px;
+  font-size: 14px;
+  font-weight: 500;
+  text-align: left;
+  color: var(--s-ink);
+  cursor: pointer;
+  transition: background-color 0.15s var(--ease), transform 0.15s var(--ease);
+}
+.m-icon { flex: none; color: var(--s-dim); transition: color 0.15s var(--ease); }
+.m-item:hover,
+.m-item:focus-visible {
+  outline: none;
+  background: var(--accent);
+  box-shadow: 0 4px 14px color-mix(in srgb, var(--accent) 40%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.2);
+}
+.m-item:hover .m-icon,
+.m-item:focus-visible .m-icon { color: #fff; }
+.m-item--danger:hover,
+.m-item--danger:focus-visible {
+  background: #ff453a;
+  box-shadow: 0 4px 14px rgba(255, 69, 58, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.2);
+}
+.m-item:active { transform: scale(0.98); }
+
+.m-sep {
+  height: 1px;
+  margin: 4px 10px;
+  background: rgba(255, 255, 255, 0.1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .menu { animation: none; }
+}

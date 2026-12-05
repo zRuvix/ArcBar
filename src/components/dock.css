@@ -1,0 +1,150 @@
+/* Ported from the site's components/dock.css. The three original
+   rules (.dock-shell, .liquid-ripple, .liquid-sweep) are unchanged;
+   Arcbar adds the IN/OUT states and the lg-* helpers at the end. */
+
+.dock-shell {
+  transition:
+    translate 1400ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 1400ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dock-shell {
+    transition: none;
+  }
+}
+
+/* The ripple keyframes carry the centring translate(-50%,-50%)
+   themselves, because ripples are positioned by their press point
+   and must grow outward from it. `backwards` keeps the delayed
+   second ring invisible during its 150ms delay. */
+@keyframes liquid-ripple {
+  0% {
+    transform: translate(-50%, -50%) scale(0);
+    opacity: 0.35;
+  }
+  70% {
+    opacity: 0.18;
+  }
+  100% {
+    transform: translate(-50%, -50%) scale(1);
+    opacity: 0;
+  }
+}
+
+.liquid-ripple {
+  animation: liquid-ripple 900ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+
+@keyframes liquid-sweep {
+  0% {
+    transform: translateX(-150%) skewX(-20deg);
+    opacity: 0;
+  }
+  20% {
+    opacity: 1;
+  }
+  100% {
+    transform: translateX(300%) skewX(-20deg);
+    opacity: 0;
+  }
+}
+
+.liquid-sweep {
+  animation: liquid-sweep 1400ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .liquid-ripple,
+  .liquid-sweep {
+    animation: none;
+  }
+}
+
+/* ---- Arcbar additions ---------------------------------------- */
+
+/* Dock slide IN/OUT from its screen edge (the site's translate-y-24). */
+.dock-shell.is-out { opacity: 0; }
+.dock-shell.is-out.from-bottom { translate: 0 96px; }
+.dock-shell.is-out.from-top { translate: 0 -96px; }
+
+/* Plain-CSS stand-ins for the Tailwind utilities in the original. */
+.lg-root {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+}
+/* Glass layers, back to front: refracted desktop, tint, glow, rim. */
+.lg-backdrop,
+.lg-tint,
+.lg-glow,
+.lg-rim {
+  position: absolute;
+  pointer-events: none;
+}
+.lg-backdrop { z-index: 0; }
+.lg-tint,
+.lg-glow,
+.lg-rim {
+  inset: 0;
+  border-radius: inherit;
+}
+.lg-tint { z-index: 1; }
+
+/* Soft light inside the bevel: brighter along the top, a faint
+   bounce along the bottom, and a little haze all round the edge. */
+.lg-glow {
+  z-index: 2;
+  box-shadow:
+    inset 0 1.5px 2px rgba(255, 255, 255, 0.28),
+    inset 0 -1px 2px rgba(255, 255, 255, 0.12),
+    inset 0 0 10px rgba(255, 255, 255, 0.07);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.07), transparent 55%);
+}
+
+/* The specular rim: a 1px edge, hottest at the top and at the two
+   rounded ends (top-left brightest, like a light up and to the left),
+   dim along the bottom. Masked to the border so it never fills. */
+.lg-rim {
+  z-index: 3;
+  padding: 1px;
+  background:
+    radial-gradient(90px 140% at 0% 0%, rgba(255, 255, 255, 0.85), transparent 70%),
+    radial-gradient(90px 140% at 100% 100%, rgba(255, 255, 255, 0.55), transparent 70%),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.5), rgba(255, 255, 255, 0.06) 50%, rgba(255, 255, 255, 0.2));
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+}
+
+.lg-shine {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  transition: opacity 300ms;
+}
+.lg-content {
+  position: relative;
+  z-index: 10;
+  height: 100%;
+}
+.lg-sweep {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 20;
+  width: 40%;
+  pointer-events: none;
+}
+.lg-ripple {
+  position: absolute;
+  z-index: 20;
+  width: 200%;
+  aspect-ratio: 1;
+  border-radius: 9999px;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  pointer-events: none;
+}

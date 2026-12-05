@@ -1,0 +1,665 @@
+mod appbar;
+mod apps;
+mod settings;
+mod shellhook;
+mod status;
+mod notifications;
+mod preview;
+mod taskbar;
+mod tray;
+mod wallpaper;
+
+use appbar::Edge;
+use tauri::{
+    tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
+    window::{Effect, EffectsBuilder},
+    AppHandle, Emitter, Manager, RunEvent, Theme, WebviewUrl, WebviewWindow,
+    WebviewWindowBuilder, WindowEvent,
+};
+
+#[tauri::command]
+fn get_edge() -> Edge {
+    appbar::current_edge()
+}
+
+#[tauri::command]
+fn set_edge(app: AppHandle, edge: Edge) {
+    change_edge(&app, edge);
+}
+
+#[tauri::command]
+fn get_battery() -> status::Battery {
+    status::battery()
+}
+
+/// Pinned apps (your order) then running apps (order they opened).
+#[tauri::command]
+fn taskbar_items(app: AppHandle) -> Vec<apps::AppEntry> {
+    apps::items(appbar::bar_hwnd(), &settings::load(&app).pinned)
+}
+
+/// Off the main thread: extraction can be slow (shell / COM for Store apps)
+/// and must not stall the UI while the bar first loads.
+#[tauri::command]
+async fn get_icon(path: String) -> Option<String> {
+    tauri::async_runtime::spawn_blocking(move || apps::icon(&path)).await.ok().flatten()
+}
+
+#[tauri::command]
+fn activate_app(hwnd: isize) {
+    apps::activate(hwnd);
+}
+
+#[tauri::command]
+fn launch_app(path: String) {
+    apps::launch(&path);
+}
+
+#[tauri::command]
+fn set_pinned(app: AppHandle, pinned: Vec<String>) {
+    settings::update(&app, |s| s.pinned = pinned);
+    let _ = app.emit("pinned-changed", ());
+}
+
+#[tauri::command]
+fn open_start() {
+    apps::toggle_start();
+}
+
+/// What a right-click on an app tile acts on.
+struct AppTarget {
+    path: String,
+    windows: Vec<isize>,
+}
+static APP_TARGET: std::sync::Mutex<Option<AppTarget>> = std::sync::Mutex::new(None);
+
+/// Right-click on an app: Pin/Unpin, New window, Close — in the same frosted
+/// popup as the bar menu.
+#[tauri::command]
+fn app_menu(app: AppHandle, path: String, windows: Vec<isize>, pinned: bool, pinnable: bool) {
+    let mut items = Vec::new();
+    if pinnable {
+        items.push(if pinned {
+            MenuEntry::item("app:unpin", "Unpin from taskbar", "unpin")
+        } else {
+            MenuEntry::item("app:pin", "Pin to taskbar", "pin")
+        });
+        items.push(MenuEntry::item("app:new", "New window", "new"));
+    }
+    if !windows.is_empty() {
+        if !items.is_empty() {
+            items.push(MenuEntry::separator());
+        }
+        let label = if windows.len() > 1 { "Close all windows" } else { "Close window" };
+        items.push(MenuEntry::danger("app:close", label, "close"));
+    }
+    *APP_TARGET.lock().unwrap() = Some(AppTarget { path, windows });
+    open_popup_menu(&app, items);
+}
+
+fn on_app_menu(app: &AppHandle, id: &str) {
+    let Some(t) = APP_TARGET.lock().unwrap().take() else { return };
+    match id {
+        "app:pin" => settings::update(app, |s| {
+            if !s.pinned.iter().any(|p| p.eq_ignore_ascii_case(&t.path)) {
+                s.pinned.push(t.path.clone());
+            }
+        }),
+        "app:unpin" => settings::update(app, |s| s.pinned.retain(|p| !p.eq_ignore_ascii_case(&t.path))),
+        "app:new" => apps::launch(&t.path),
+        "app:close" => apps::close_windows(&t.windows),
+        _ => {}
+    }
+    let _ = app.emit("pinned-changed", ());
+}
+
+// ------------------------------------------------------------- popup menu
+
+/// One row of the popup menu. `icon` names a reicon glyph on the page side;
+/// an empty `id` is a separator.
+#[derive(serde::Serialize, Clone)]
+struct MenuEntry {
+    id: String,
+    label: String,
+    icon: String,
+    danger: bool,
+}
+
+impl MenuEntry {
+    fn item(id: &str, label: &str, icon: &str) -> Self {
+        MenuEntry { id: id.into(), label: label.into(), icon: icon.into(), danger: false }
+    }
+    fn danger(id: &str, label: &str, icon: &str) -> Self {
+        MenuEntry { danger: true, ..Self::item(id, label, icon) }
+    }
+    fn separator() -> Self {
+        Self::item("", "", "")
+    }
+}
+
+/// Right-click on the bar opens the same menu as the tray icon
+/// (the tray is gone while the Windows taskbar is hidden).
+#[tauri::command]
+fn show_menu(app: AppHandle) {
+    open_bar_menu(&app);
+}
+
+fn open_bar_menu(app: &AppHandle) {
+    open_popup_menu(
+        app,
+        vec![
+            MenuEntry::item("settings", "Settings", "settings"),
+            MenuEntry::separator(),
+            MenuEntry::danger("quit", "Quit Arcbar", "quit"),
+        ],
+    );
+}
+
+/// Async on purpose: creating a window (Settings) from a synchronous command
+/// deadlocks WebView2 on Windows and leaves a blank white window.
+#[tauri::command]
+async fn menu_action(app: AppHandle, id: String) {
+    if let Some(w) = app.get_webview_window("menu") {
+        let _ = w.hide();
+    }
+    match id.as_str() {
+        "settings" => open_settings(&app),
+        "quit" => app.exit(0),
+        id if id.starts_with("app:") => on_app_menu(&app, id),
+        _ => {} // "dismiss"
+    }
+}
+
+/// The menu is a small frosted webview (styled like Settings), made once at
+/// startup and hidden; it hides itself again as soon as it loses focus.
+fn create_popup_menu(app: &AppHandle) -> tauri::Result<()> {
+    let w = WebviewWindowBuilder::new(app, "menu", WebviewUrl::App("index.html".into()))
+        .title("Arcbar menu")
+        .inner_size(220.0, 100.0)
+        .visible(false)
+        .decorations(false)
+        .transparent(true)
+        .shadow(true) // Windows 11: rounded corners + soft shadow
+        .resizable(false)
+        .skip_taskbar(true)
+        .always_on_top(true)
+        .focused(false)
+        .theme(Some(Theme::Dark))
+        .effects(EffectsBuilder::new().effect(Effect::Acrylic).build())
+        .disable_drag_drop_handler()
+        .build()?;
+    let handle = w.clone();
+    w.on_window_event(move |e| {
+        if let WindowEvent::Focused(false) = e {
+            let _ = handle.hide();
+        }
+    });
+    Ok(())
+}
+
+/// Where the menu was opened from (physical px).
+static MENU_ANCHOR: std::sync::Mutex<(f64, f64)> = std::sync::Mutex::new((0.0, 0.0));
+
+/// Send the items to the menu page; it renders them, measures itself and
+/// calls `fit_menu`, which sizes, places and shows the window.
+fn open_popup_menu(app: &AppHandle, items: Vec<MenuEntry>) {
+    let Ok(cursor) = app.cursor_position() else { return };
+    *MENU_ANCHOR.lock().unwrap() = (cursor.x, cursor.y);
+    let _ = app.emit_to("menu", "menu-opened", items);
+}
+
+#[tauri::command]
+async fn fit_menu(app: AppHandle, width: f64, height: f64) {
+    let Some(w) = app.get_webview_window("menu") else { return };
+    let anchor = *MENU_ANCHOR.lock().unwrap();
+    place_popup(&app, &w, anchor, width.clamp(120.0, 360.0), height.clamp(40.0, 480.0));
+    show_popup(&w);
+}
+
+/// Size a popup (logical px) and put it next to `anchor` (physical px), kept
+/// on screen. Opened from the bar, it sits fully outside the bar — just above
+/// it when docked at the bottom, just below it when docked at the top — so the
+/// two never overlap. From anywhere else it opens at the anchor.
+fn popup_origin(app: &AppHandle, w: &WebviewWindow, anchor: (f64, f64), width: f64, height: f64) -> (i32, i32) {
+    let scale = w.scale_factor().unwrap_or(1.0);
+    let (pw, ph) = (width * scale, height * scale);
+    let gap = 6.0 * scale;
+    let (ax, ay) = anchor;
+
+    // The bar's rect on screen (physical px), if the anchor is on it.
+    let bar = app.get_webview_window("bar").and_then(|b| {
+        let (p, s) = (b.outer_position().ok()?, b.outer_size().ok()?);
+        let (l, t) = (p.x as f64, p.y as f64);
+        let (r, btm) = (l + s.width as f64, t + s.height as f64);
+        (ax >= l && ax <= r && ay >= t && ay <= btm).then_some((t, btm))
+    });
+
+    let (mut x, mut y) = (ax - pw / 2.0, ay + gap);
+    if let Ok(Some(m)) = app.monitor_from_point(ax, ay) {
+        let (pos, size) = (m.position(), m.size());
+        let (left, top) = (pos.x as f64, pos.y as f64);
+        let (right, bottom) = (left + size.width as f64, top + size.height as f64);
+        let lower_half = ay > top + size.height as f64 / 2.0;
+        y = match (bar, lower_half) {
+            (Some((bar_top, _)), true) => bar_top - ph - gap,
+            (Some((_, bar_bottom)), false) => bar_bottom + gap,
+            (None, true) => ay - ph - gap,
+            (None, false) => ay + gap,
+        };
+        x = x.min(right - pw - gap).max(left + gap);
+        y = y.min(bottom - ph - gap).max(top + gap);
+    }
+    (x.round() as i32, y.round() as i32)
+}
+
+fn place_popup(app: &AppHandle, w: &WebviewWindow, anchor: (f64, f64), width: f64, height: f64) {
+    let (x, y) = popup_origin(app, w, anchor, width, height);
+    let _ = w.set_size(tauri::LogicalSize::new(width, height));
+    let _ = w.set_position(tauri::PhysicalPosition::new(x, y));
+}
+
+/// Show a popup above everything, the bar included. Both are "always on top",
+/// and among topmost windows the one raised last wins — the bar re-raises
+/// itself whenever it repositions, so the popup must be raised explicitly.
+fn show_popup(w: &WebviewWindow) {
+    let _ = w.show();
+    appbar::raise_topmost(w);
+    let _ = w.set_focus();
+}
+
+// ------------------------------------------------------------- window previews
+
+#[tauri::command]
+async fn preview_open(app: AppHandle, windows: Vec<isize>, path: String) {
+    preview::open(&app, windows, path);
+}
+
+#[tauri::command]
+async fn preview_fit(
+    app: AppHandle,
+    seq: u64,
+    width: f64,
+    height: f64,
+    thumbs: Vec<preview::ThumbRect>,
+    animate: bool,
+    dir: i8,
+) {
+    preview::fit(&app, seq, width, height, thumbs, animate, dir);
+}
+
+#[tauri::command]
+fn preview_leave(app: AppHandle) {
+    preview::leave(&app);
+}
+
+#[tauri::command]
+fn preview_pointer(app: AppHandle, inside: bool) {
+    preview::pointer(&app, inside);
+}
+
+#[tauri::command]
+fn preview_hide(app: AppHandle) {
+    preview::hide(&app, false);
+}
+
+/// Clicked a window's picture: close the preview and bring that window up.
+#[tauri::command]
+fn preview_activate(app: AppHandle, hwnd: isize) {
+    preview::hide(&app, false);
+    apps::activate(hwnd);
+}
+
+#[tauri::command]
+fn preview_close_window(hwnd: isize) {
+    apps::close_windows(&[hwnd]);
+}
+
+// ------------------------------------------------------------- flyouts
+
+/// Flyouts are the popups opened from a bar button (app tray, Today panel):
+/// a frosted window made once at startup and hidden; the page measures its
+/// content and calls `fit_*`, which sizes, places and shows it; it hides when
+/// it loses focus.
+///
+/// Per flyout: where it was opened from (physical px), and when it last
+/// closed — a click on its button while it is open first takes focus from it
+/// (closing it), so that click must not reopen it.
+static FLYOUTS: std::sync::Mutex<Vec<(&'static str, (f64, f64), Option<std::time::Instant>)>> =
+    std::sync::Mutex::new(Vec::new());
+
+fn flyout_state<R>(label: &'static str, f: impl FnOnce(&mut (f64, f64), &mut Option<std::time::Instant>) -> R) -> R {
+    let mut all = FLYOUTS.lock().unwrap();
+    if !all.iter().any(|e| e.0 == label) {
+        all.push((label, (0.0, 0.0), None));
+    }
+    let e = all.iter_mut().find(|e| e.0 == label).unwrap();
+    f(&mut e.1, &mut e.2)
+}
+
+fn create_flyout(app: &AppHandle, label: &'static str, title: &str) -> tauri::Result<()> {
+    let w = WebviewWindowBuilder::new(app, label, WebviewUrl::App("index.html".into()))
+        .title(title)
+        .inner_size(200.0, 60.0)
+        .visible(false)
+        .decorations(false)
+        .transparent(true)
+        .shadow(true)
+        .resizable(false)
+        .skip_taskbar(true)
+        .always_on_top(true)
+        .focused(false)
+        .theme(Some(Theme::Dark))
+        .effects(EffectsBuilder::new().effect(Effect::Acrylic).build())
+        .disable_drag_drop_handler()
+        .build()?;
+    let handle = w.clone();
+    w.on_window_event(move |e| {
+        if let WindowEvent::Focused(false) = e {
+            if handle.is_visible().unwrap_or(false) {
+                flyout_state(label, |_, closed| *closed = Some(std::time::Instant::now()));
+            }
+            let _ = handle.hide();
+        }
+    });
+    Ok(())
+}
+
+/// Bar button: open the flyout (it shows itself once measured), or close it.
+fn toggle_flyout(app: &AppHandle, label: &'static str, opened_event: &str) {
+    let Some(w) = app.get_webview_window(label) else { return };
+    if w.is_visible().unwrap_or(false) {
+        let _ = w.hide();
+        return;
+    }
+    let just_closed = flyout_state(label, |_, closed| {
+        closed.take().is_some_and(|t| t.elapsed() < std::time::Duration::from_millis(400))
+    });
+    if just_closed {
+        return;
+    }
+    let Ok(cursor) = app.cursor_position() else { return };
+    flyout_state(label, |anchor, _| *anchor = (cursor.x, cursor.y));
+    let _ = app.emit_to(label, opened_event, ());
+}
+
+fn fit_flyout(app: &AppHandle, label: &'static str, width: f64, height: f64, show: bool) {
+    let Some(w) = app.get_webview_window(label) else { return };
+    let anchor = flyout_state(label, |anchor, _| *anchor);
+    place_popup(app, &w, anchor, width.clamp(48.0, 520.0), height.clamp(40.0, 720.0));
+    if show {
+        show_popup(&w);
+    }
+}
+
+// ------------------------------------------------------------- app tray
+
+#[tauri::command]
+async fn toggle_tray(app: AppHandle) {
+    toggle_flyout(&app, "tray", "tray-opened");
+}
+
+/// The tray page reports its content size; size, place and show it.
+#[tauri::command]
+async fn fit_tray(app: AppHandle, width: f64, height: f64, show: bool) {
+    fit_flyout(&app, "tray", width, height, show);
+}
+
+// ------------------------------------------------------------- Today panel
+
+#[tauri::command]
+async fn toggle_today(app: AppHandle) {
+    toggle_flyout(&app, "today", "today-opened");
+}
+
+#[tauri::command]
+async fn fit_today(app: AppHandle, width: f64, height: f64, show: bool) {
+    fit_flyout(&app, "today", width, height, show);
+}
+
+#[tauri::command]
+async fn get_notes() -> Vec<notifications::Note> {
+    tauri::async_runtime::spawn_blocking(|| notifications::recent(40)).await.unwrap_or_default()
+}
+
+/// Clicked a notification: close the panel and bring up its app.
+#[tauri::command]
+async fn open_note(app: AppHandle, aumid: String) {
+    if let Some(w) = app.get_webview_window("today") {
+        let _ = w.hide();
+    }
+    let own = appbar::bar_hwnd();
+    let _ = tauri::async_runtime::spawn_blocking(move || {
+        notifications::open_app(&aumid, &apps::windows_with_aumid(own));
+    })
+    .await;
+}
+
+/// Windows' own panels: "notifications" (Win+N: notification centre and
+/// calendar) or "quick" (Win+A: Wi-Fi, volume, brightness…).
+#[tauri::command]
+async fn system_panel(app: AppHandle, kind: String) {
+    if let Some(w) = app.get_webview_window("today") {
+        let _ = w.hide();
+    }
+    apps::press_win(if kind == "quick" { 0x41 } else { 0x4E });
+}
+
+#[tauri::command]
+async fn get_tray_apps() -> Vec<tray::TrayApp> {
+    tauri::async_runtime::spawn_blocking(tray::list).await.unwrap_or_default()
+}
+
+#[tauri::command]
+async fn tray_open(app: AppHandle, path: String) {
+    if let Some(w) = app.get_webview_window("tray") {
+        let _ = w.hide();
+    }
+    let _ = tauri::async_runtime::spawn_blocking(move || tray::open(&path)).await;
+}
+
+#[tauri::command]
+async fn tray_quit(path: String) {
+    let _ = tauri::async_runtime::spawn_blocking(move || tray::quit(&path)).await;
+}
+
+#[tauri::command]
+fn close_panel(app: AppHandle, label: String) {
+    if let Some(w) = app.get_webview_window(&label) {
+        let _ = w.close();
+    }
+}
+
+/// A frosted (acrylic) panel window (settings).
+fn open_panel(app: &AppHandle, label: &str, title: &str, theme: Theme, w: f64, h: f64) -> Option<WebviewWindow> {
+    if let Some(win) = app.get_webview_window(label) {
+        let _ = win.set_focus();
+        return None;
+    }
+    WebviewWindowBuilder::new(app, label, WebviewUrl::App("index.html".into()))
+        .title(title)
+        .inner_size(w, h)
+        .center()
+        .decorations(false)
+        .transparent(true)
+        .shadow(true) // Windows 11: rounded corners + soft shadow
+        .resizable(false)
+        .skip_taskbar(true)
+        .focused(true)
+        .theme(Some(theme))
+        .effects(EffectsBuilder::new().effect(Effect::Acrylic).build())
+        .disable_drag_drop_handler()
+        .build()
+        .ok()
+}
+
+/// Settings behaves like a flyout: it closes when you click into another app.
+fn open_settings(app: &AppHandle) {
+    let Some(w) = open_panel(app, "settings", "Arcbar settings", Theme::Dark, 820.0, 520.0) else {
+        return;
+    };
+    let _ = w.set_focus();
+    let handle = w.clone();
+    w.on_window_event(move |e| {
+        if let WindowEvent::Focused(false) = e {
+            let _ = handle.close();
+        }
+    });
+}
+
+#[tauri::command]
+async fn open_settings_window(app: AppHandle) {
+    open_settings(&app);
+}
+
+// ------------------------------------------------------------- appearance & dock
+
+#[tauri::command]
+fn get_appearance(app: AppHandle) -> settings::Appearance {
+    settings::load(&app).appearance
+}
+
+#[tauri::command]
+fn set_appearance(app: AppHandle, appearance: settings::Appearance) {
+    settings::update(&app, |s| s.appearance = appearance.clone());
+    let _ = app.emit("appearance-changed", appearance);
+}
+
+#[derive(serde::Serialize)]
+struct Dock {
+    edge: Edge,
+    hide_taskbar: bool,
+}
+
+#[tauri::command]
+fn get_dock() -> Dock {
+    Dock { edge: appbar::current_edge(), hide_taskbar: taskbar::is_hidden() }
+}
+
+#[tauri::command]
+fn set_hide_taskbar(app: AppHandle, hide: bool) {
+    set_taskbar_hidden(&app, hide);
+}
+
+
+fn change_edge(app: &AppHandle, edge: Edge) {
+    appbar::set_edge(edge);
+    settings::update(app, |s| s.edge = edge);
+    let _ = app.emit("edge-changed", edge);
+    let _ = app.emit("dock-changed", ());
+}
+
+fn set_taskbar_hidden(app: &AppHandle, hide: bool) {
+    if hide {
+        taskbar::hide();
+    } else {
+        taskbar::show();
+    }
+    settings::update(app, |s| s.hide_taskbar = hide);
+    let _ = app.emit("dock-changed", ());
+}
+
+fn restore_desktop() {
+    appbar::unregister();
+    taskbar::show();
+}
+
+#[cfg_attr(mobile, tauri::mobile_entry_point)]
+pub fn run() {
+    // If we crash, don't leave the user without a taskbar.
+    let default_hook = std::panic::take_hook();
+    std::panic::set_hook(Box::new(move |info| {
+        restore_desktop();
+        default_hook(info);
+    }));
+
+    tauri::Builder::default()
+        .plugin(tauri_plugin_opener::init())
+        .invoke_handler(tauri::generate_handler![
+            get_edge,
+            set_edge,
+            get_battery,
+            taskbar_items,
+            get_icon,
+            activate_app,
+            launch_app,
+            set_pinned,
+            app_menu,
+            open_start,
+            show_menu,
+            menu_action,
+            fit_menu,
+            preview_open,
+            preview_fit,
+            preview_leave,
+            preview_pointer,
+            preview_hide,
+            preview_activate,
+            preview_close_window,
+            toggle_tray,
+            toggle_today,
+            fit_today,
+            get_notes,
+            open_note,
+            system_panel,
+            fit_tray,
+            get_tray_apps,
+            tray_open,
+            tray_quit,
+            close_panel,
+            open_settings_window,
+            get_appearance,
+            set_appearance,
+            get_dock,
+            set_hide_taskbar,
+            wallpaper::wallpaper_info,
+            wallpaper::wallpaper_image
+        ])
+        .setup(|app| {
+            apps::install_foreground_hook(); // for the Start button toggle
+            let cfg = settings::load(app.handle());
+
+            // Hide the native taskbar first, so our bar takes its edge.
+            if cfg.hide_taskbar {
+                taskbar::hide();
+            }
+
+            let bar = app.get_webview_window("bar").expect("bar window missing");
+            appbar::register(&bar, cfg.edge)?;
+            if let Some(h) = appbar::bar_hwnd() {
+                shellhook::install(app.handle(), h); // live window / attention events
+            }
+            notifications::start(app.handle()); // toasts and badges → red dot on the app
+            bar.show()?;
+
+            create_popup_menu(app.handle())?;
+            create_flyout(app.handle(), "tray", "Arcbar tray")?;
+            create_flyout(app.handle(), "today", "Arcbar today")?;
+            preview::create(app.handle())?;
+
+            // Pin / unpin / close on app tiles still use the native context menu.
+            TrayIconBuilder::new()
+                .icon(app.default_window_icon().unwrap().clone())
+                .tooltip("Arcbar")
+                .on_tray_icon_event(|tray, event| {
+                    if let TrayIconEvent::Click {
+                        button: MouseButton::Left | MouseButton::Right,
+                        button_state: MouseButtonState::Up,
+                        ..
+                    } = event
+                    {
+                        open_bar_menu(tray.app_handle());
+                    }
+                })
+                .build(app)?;
+
+            Ok(())
+        })
+        .build(tauri::generate_context!())
+        .expect("error while building tauri application")
+        .run(|_app, event| {
+            // Give the screen space and the Windows taskbar back.
+            if let RunEvent::Exit = event {
+                restore_desktop();
+            }
+        });
+}

@@ -1,0 +1,220 @@
+/*
+  Settings — dark frosted (acrylic) panel. No outlines: rows are soft glass
+  slabs, selection is shown with the accent colour and a glow.
+*/
+
+.settings {
+  --s-ink: #f3f4f7;
+  --s-dim: rgba(243, 244, 247, 0.55);
+  --s-panel: rgba(255, 255, 255, 0.06);
+  --s-panel-hover: rgba(255, 255, 255, 0.1);
+
+  height: 100vh;
+  display: grid;
+  grid-template-columns: 210px 1fr;
+  color: var(--s-ink);
+  text-shadow: none;
+  background: rgba(20, 21, 26, 0.55);
+}
+.settings button { cursor: pointer; }
+
+/* ------------------------------------------------------------- sidebar */
+
+.s-side {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 22px 12px;
+  background: rgba(255, 255, 255, 0.03);
+}
+.s-side h1 { margin: 0 10px 4px; font-size: 22px; font-weight: 700; letter-spacing: -0.01em; }
+.s-side nav { display: flex; flex-direction: column; gap: 2px; }
+
+.s-nav {
+  height: 38px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 12px;
+  border-radius: 10px;
+  font-size: 14px;
+  font-weight: 500;
+  text-align: left;
+  color: var(--s-ink);
+  transition: background-color 0.15s var(--ease), transform 0.15s var(--ease);
+}
+.s-nav .duo-line { filter: none; }
+.s-nav:hover { background: var(--s-panel-hover); }
+.s-nav:active { transform: scale(0.98); }
+.s-nav.is-on {
+  background: var(--accent);
+  box-shadow: 0 4px 14px color-mix(in srgb, var(--accent) 40%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.2);
+}
+
+/* ------------------------------------------------------------- main */
+
+.s-main { display: flex; flex-direction: column; min-width: 0; }
+.s-head { display: flex; align-items: center; padding: 20px 20px 6px 28px; }
+.s-head h2 { margin: 0; font-size: 20px; font-weight: 700; }
+.s-close {
+  margin-left: auto;
+  width: 32px;
+  height: 32px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  color: var(--s-ink);
+  background: var(--s-panel);
+  transition: background-color 0.15s var(--ease), transform 0.15s var(--ease);
+}
+.s-close:hover { background: var(--s-panel-hover); }
+.s-close:active { transform: scale(0.92); }
+
+.s-body { padding: 4px 28px 28px; overflow-y: auto; }
+.s-body h3 { margin: 18px 0 10px; font-size: 13px; font-weight: 600; color: var(--s-dim); }
+
+.s-row {
+  width: 100%;
+  min-height: 52px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 8px 16px;
+  box-sizing: border-box;
+  border-radius: 12px;
+  text-align: left;
+  color: var(--s-ink);
+  background: var(--s-panel);
+}
+.s-row + .s-row { margin-top: 8px; }
+.s-label { font-size: 14px; font-weight: 500; }
+.s-hint { margin: 8px 2px 0; font-size: 12px; color: var(--s-dim); }
+.s-text { display: flex; flex-direction: column; }
+.s-text .s-hint { margin: 3px 0 0; }
+
+/* ------------------------------------------------------------- dock styles */
+
+.styles { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+.style-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 8px 10px;
+  border-radius: 14px;
+  color: var(--s-dim);
+  background: var(--s-panel);
+  transition: transform 0.18s var(--ease), background-color 0.18s var(--ease), box-shadow 0.18s var(--ease);
+}
+.style-card:hover { transform: translateY(-2px); background: var(--s-panel-hover); }
+.style-card:active { transform: translateY(0) scale(0.98); }
+.style-card.is-on {
+  color: var(--s-ink);
+  box-shadow: 0 0 0 2px var(--accent), 0 6px 18px color-mix(in srgb, var(--accent) 30%, transparent);
+}
+.style-name { font-size: 13px; font-weight: 600; }
+
+/* A tiny dock in each style, on a slice of wallpaper. */
+.mini {
+  width: 100%;
+  height: 58px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  border-radius: 10px;
+  background:
+    radial-gradient(120% 140% at 0% 0%, #2a6f97 0%, transparent 60%),
+    radial-gradient(120% 140% at 100% 100%, #e0a458 0%, transparent 60%),
+    #16324f;
+  box-shadow: inset 0 0 0 999px var(--mini-slab);
+}
+.mini i {
+  width: 14px;
+  height: 14px;
+  border-radius: 4px;
+  background: var(--mini-tile);
+  box-shadow: inset 0 3px 4px -3px rgba(255, 255, 255, 0.7);
+}
+.mini--black { --mini-slab: rgba(8, 8, 10, 0.88); --mini-tile: rgba(255, 255, 255, 0.14); }
+.mini--liquid { --mini-slab: rgba(255, 255, 255, 0.06); --mini-tile: rgba(255, 255, 255, 0.22); }
+
+/* ------------------------------------------------------------- accent */
+
+.swatches { display: flex; gap: 8px; }
+.swatch {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  box-shadow: inset 0 1px 2px rgba(255, 255, 255, 0.35);
+  transition: transform 0.15s var(--ease), box-shadow 0.15s var(--ease);
+}
+.swatch:hover { transform: scale(1.15); }
+.swatch.is-on {
+  box-shadow: 0 0 0 2px rgba(20, 21, 26, 0.9), 0 0 0 4px #fff;
+}
+
+/* ------------------------------------------------------------- controls */
+
+.s-toggle { transition: background-color 0.15s var(--ease); }
+.s-toggle:hover { background: var(--s-panel-hover); }
+
+.switch {
+  position: relative;
+  width: 44px;
+  height: 26px;
+  flex: none;
+  border-radius: 13px;
+  background: rgba(255, 255, 255, 0.16);
+  transition: background-color 0.2s var(--ease);
+}
+.switch.is-on { background: var(--accent); }
+.knob {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.3);
+  transition: transform 0.22s var(--ease);
+}
+.switch.is-on .knob { transform: translateX(18px); }
+
+.segmented {
+  display: flex;
+  padding: 3px;
+  border-radius: 10px;
+  background: rgba(0, 0, 0, 0.25);
+}
+.segmented button {
+  min-width: 76px;
+  height: 30px;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--s-dim);
+  transition: background-color 0.15s var(--ease), color 0.15s var(--ease);
+}
+.segmented button:hover { color: var(--s-ink); }
+.segmented button.is-on { color: #fff; background: var(--accent); }
+
+.s-button {
+  height: 34px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 14px;
+  border-radius: 10px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #fff;
+  background: var(--accent);
+  transition: transform 0.15s var(--ease), filter 0.15s var(--ease);
+}
+.s-button .duo-line { filter: none; }
+.s-button:hover { filter: brightness(1.08); transform: translateY(-1px); }
+.s-button:active { transform: translateY(0) scale(0.97); }
+.s-button--quiet { color: var(--s-ink); background: rgba(255, 255, 255, 0.1); }

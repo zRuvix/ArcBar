@@ -1,0 +1,442 @@
+/*
+  Arcbar — liquid glass.
+  No borders or outlines anywhere: every edge is shaped by soft inner light
+  (top sheen, bottom shade) so corners stay smooth at any DPI.
+*/
+
+:root {
+  /* glass */
+  --slab: rgba(255, 255, 255, 0.05);
+  --pane: rgba(255, 255, 255, 0.08);
+  --pane-hover: rgba(255, 255, 255, 0.16);
+  --pane-active: rgba(255, 255, 255, 0.24);
+
+  /* ink */
+  --ink: #ffffff;
+  --ink-dim: rgba(255, 255, 255, 0.74);
+
+  /* signal colours */
+  --day: rgba(255, 255, 255, 0.82);
+  --ok: #30d158;
+  --warm: #ffd60a;
+  --hot: #ff453a;
+  --focus: #64b5ff;
+
+  /* one radius scale */
+  --r-slab: 24px;
+  --r-tile: 16px;
+  --r-small: 10px;
+
+  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+
+  font-family: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  font-size: 13.5px;
+  color: var(--ink);
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.45); /* legible on any wallpaper */
+  -webkit-font-smoothing: antialiased;
+  user-select: none;
+  cursor: default;
+}
+
+html,
+body,
+#root {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  background: transparent; /* the window is see-through; only glass is painted */
+}
+
+button {
+  font: inherit;
+  color: inherit;
+  border: 0;
+  padding: 0;
+  background: none;
+  outline: none;
+}
+
+/* ------------------------------------------------------------- stage */
+
+.stage {
+  height: 100%;
+  box-sizing: border-box;
+  padding: 10px 4px;
+}
+.stage--top { padding-bottom: 4px; }
+.stage--bottom { padding-top: 4px; }
+
+/* ------------------------------------------------------------- glass */
+
+/* Flat, clean glass: one even tint and a soft drop shadow. No white rim
+   lights, sheens or fades. */
+.glass {
+  position: relative;
+  isolation: isolate;
+  background: var(--slab);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.18);
+}
+
+.bar {
+  height: 100%;
+  border-radius: var(--r-slab);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 0 12px;
+}
+
+.bar { justify-content: flex-start; gap: 8px; border-radius: 0; }
+
+/* The LiquidGlass pill (components/LiquidGlass.tsx) fills the strip. */
+.bar-glass { height: 100%; }
+
+/* Each widget sits in a slot; the spacer takes the free width. */
+.slot {
+  position: relative;
+  display: flex;
+  flex: none;
+  min-width: 0;
+  transition: transform 0.2s var(--ease), opacity 0.2s var(--ease);
+}
+.slot:has(.apps) { flex: 0 1 auto; overflow: visible; }
+.spacer { flex: 1 1 0; min-width: 8px; align-self: stretch; display: grid; place-items: center; }
+
+.apps { display: flex; gap: 8px; min-width: 0; overflow: hidden; }
+
+/* ------------------------------------------------------------- duotone icons */
+
+.duo { position: relative; display: inline-grid; flex: none; }
+.duo > svg { grid-area: 1 / 1; width: 100%; height: 100%; }
+.duo-base { opacity: 0.32; }
+.duo-line { filter: drop-shadow(0 1px 1.5px rgba(0, 0, 0, 0.35)); }
+
+/* ------------------------------------------------------------- tiles */
+
+.tile,
+.cell {
+  position: relative;
+  height: 56px;
+  border-radius: var(--r-tile);
+  background: var(--pane);
+  flex: none;
+}
+
+.tile {
+  width: 56px;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  transition:
+    transform 0.18s var(--ease),
+    background-color 0.18s var(--ease),
+    box-shadow 0.18s var(--ease);
+}
+/* Hover only tints; nothing moves. */
+.tile:hover {
+  background-color: var(--pane-hover);
+}
+.tile:active {
+  transform: translateY(0) scale(0.93);
+  transition-duration: 0.08s;
+}
+/* Keyboard focus: a soft glow, not an outline. */
+.tile:focus-visible {
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--focus) 45%, transparent);
+}
+
+.tile--small { width: 40px; color: var(--ink-dim); }
+.tile--small:hover { color: var(--ink); }
+
+/* Tray button: just the duotone arrow on the glass, no tile behind it. */
+.tile.tray-button {
+  align-self: center;
+  width: 40px;
+  height: 46px;
+  border-radius: 14px;
+  color: var(--ink);
+  background: none;
+}
+.tile.tray-button:hover { background: var(--pane); }
+.tray-button .duo-base { opacity: 0.4; }
+
+.start svg { filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.4)); }
+
+/* ------------------------------------------------------------- app tiles */
+
+.app img {
+  width: 36px;
+  height: 36px;
+  filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.35));
+  transition: transform 0.18s var(--ease);
+}
+
+.letter {
+  width: 36px;
+  height: 36px;
+  display: grid;
+  place-items: center;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.18);
+  font-weight: 600;
+  font-size: 17px;
+}
+
+/* Icon still being fetched: a soft shimmering square instead of a letter. */
+.icon-loading {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.14);
+  animation: icon-pulse 1.1s ease-in-out infinite alternate;
+}
+.bare-apps .app .icon-loading { width: 44px; height: 44px; }
+@keyframes icon-pulse { to { opacity: 0.45; } }
+
+/* Each app wears its own colour (--app, picked from its icon).
+   Running: a small dot in that colour under the icon; two for several windows.
+   Focused: the dot stretches into a short pill of that colour. The switch is
+   instant — focus is state, not a show — only the pill's growth is eased. */
+.app .dot {
+  position: absolute;
+  left: 50%;
+  bottom: 3px;
+  width: 5px;
+  height: 5px;
+  border-radius: 3px;
+  background: var(--app);
+  box-shadow: 0 0 5px color-mix(in srgb, var(--app) 70%, transparent);
+  translate: -50% 0;
+  transition: width 0.18s var(--ease), translate 0.18s var(--ease);
+}
+.app.is-multi .dot {
+  translate: calc(-50% - 4px) 0;
+  box-shadow:
+    8px 0 0 var(--app),
+    0 0 5px color-mix(in srgb, var(--app) 70%, transparent);
+}
+.app.is-active .dot,
+.app.is-active.is-multi .dot {
+  width: 15px;
+  translate: -50% 0;
+  box-shadow: 0 0 8px color-mix(in srgb, var(--app) 80%, transparent);
+}
+
+/* Attention: the icon blinks twice when the app flashes, then a red dot
+   stays on its corner until you open the app. */
+.app.has-attention img { animation: attn-blink 0.38s ease-in-out 2; }
+@keyframes attn-blink {
+  50% { opacity: 0.25; scale: 0.9; }
+}
+.badge-attn {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #ff3b30;
+  box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.28), 0 0 8px rgba(255, 59, 48, 0.7);
+  pointer-events: none;
+  animation: badge-in 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+@keyframes badge-in {
+  from { scale: 0; }
+}
+.bare-apps .badge-attn { top: 1px; right: 3px; }
+
+/* ------------------------------------------------------------- cells */
+
+.cell {
+  display: flex;
+  align-items: center;
+  align-self: center;
+  height: 46px;
+  padding: 0 16px;
+  border-radius: 14px;
+}
+
+/* Battery and clock sit on small pills of liquid glass: the wallpaper behind
+   them frosted and lifted, a soft sheen from the top and a thin light rim. */
+.battery,
+.clock {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.18), rgba(255, 255, 255, 0.06));
+  backdrop-filter: blur(10px) saturate(1.5) brightness(1.04);
+  box-shadow:
+    inset 0 1px 0.5px rgba(255, 255, 255, 0.35),
+    inset 0 -1px 1px rgba(255, 255, 255, 0.08),
+    inset 0 0 0 0.5px rgba(255, 255, 255, 0.16),
+    0 2px 8px rgba(0, 0, 0, 0.12);
+}
+/* Clock and battery open panels: a gentle brighten on hover, no movement. */
+.cell.is-button {
+  cursor: pointer;
+  transition: filter 0.15s var(--ease);
+}
+.cell.is-button:hover { filter: brightness(1.12); }
+.cell.is-button:active { filter: brightness(0.95); }
+
+.stage[data-style="black"] .battery,
+.stage[data-style="black"] .clock {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.1), rgba(255, 255, 255, 0.04));
+  backdrop-filter: none;
+}
+
+.eyebrow {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: var(--day);
+  line-height: 1;
+}
+
+/* clock: short weekday over the date, time beside it */
+.clock {
+  gap: 14px;
+  padding: 0 14px;
+}
+.clock-date {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 3px;
+}
+.clock-date .eyebrow { font-size: 10.5px; letter-spacing: 0.06em; }
+.clock-md {
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1;
+}
+.clock-time {
+  font-family: "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
+  font-size: 19px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ------------------------------------------------------------- motion off */
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before {
+    transition: none !important;
+    animation: none !important;
+  }
+}
+
+/* ------------------------------------------------------------- dock styles */
+/* "liquid" is the default clear glass defined in :root. */
+
+.stage[data-style="black"] {
+  --slab: rgba(8, 8, 10, 0.9);
+  --pane: rgba(255, 255, 255, 0.07);
+  --pane-hover: rgba(255, 255, 255, 0.13);
+  --pane-active: rgba(255, 255, 255, 0.2);
+}
+
+/* Solid styles hide the wallpaper, so drop the rim-light gradient's sparkle. */
+.stage[data-style="black"] .glass { background: var(--slab); }
+
+/* ------------------------------------------------------------- bare app icons */
+/* No tile behind app icons: bigger icons standing on the glass. */
+
+.bare-apps .app {
+  width: 52px;
+  background: none;
+  box-shadow: none;
+}
+.bare-apps .app img,
+.bare-apps .app .letter { width: 44px; height: 44px; }
+.bare-apps .app:hover { background: none; }
+
+.bare-apps .app .dot { bottom: 0; }
+
+/* ------------------------------------------------------------- battery */
+
+.battery { gap: 8px; padding: 0 12px; }
+.battery-icon {
+  position: relative;
+  width: 28px;
+  height: 14px;
+  box-sizing: border-box;
+  border: 1.5px solid currentColor;
+  border-radius: 4.5px;
+  padding: 1.5px;
+  margin-right: 3px; /* room for the cap */
+  opacity: 0.92;
+}
+.battery-icon::after {
+  content: "";
+  position: absolute;
+  right: -4.5px;
+  top: 50%;
+  width: 2.5px;
+  height: 5px;
+  translate: 0 -50%;
+  border-radius: 0 1.5px 1.5px 0;
+  background: currentColor;
+}
+.battery-fill {
+  display: block;
+  height: 100%;
+  border-radius: 2px;
+  background: currentColor;
+  transition: width 0.7s var(--ease);
+}
+.battery--warm .battery-fill { background: var(--warm); }
+.battery--hot .battery-fill { background: var(--hot); }
+.battery--charging .battery-fill { background: var(--ok); }
+.battery-bolt {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  color: #fff;
+  filter: drop-shadow(0 0 1px rgba(0, 0, 0, 0.6));
+}
+.battery-pct {
+  font-size: 13.5px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ------------------------------------------------------------- start tile */
+
+.tile.start {
+  background: linear-gradient(180deg, #34373e, #18191d);
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.35);
+}
+.tile.start:hover { background: linear-gradient(180deg, #3d4048, #1d1e23); }
+.win-logo { filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.45)); }
+.tile.start:active .win-logo { transform: scale(0.92); }
+.win-logo { transition: transform 0.15s var(--ease); }
+
+/* ------------------------------------------------------------- app motion */
+
+:root { --spring: cubic-bezier(0.34, 1.56, 0.64, 1); }
+
+/* Room for the open animation without a scrollbar. */
+.apps { overflow: clip; overflow-clip-margin: 16px; }
+
+.app {
+  transition:
+    transform 0.2s var(--ease),
+    background-color 0.15s var(--ease);
+  /* A newly opened app appears at once and settles in a quarter second. */
+  animation: app-in 0.24s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+/* No hover motion on apps: hover only tints the tile; a press still gives. */
+.app.tile:hover { transform: none; }
+.app:active { transform: scale(0.94); transition-duration: 0.12s; }
+
+/* New app opened: grows into place from slightly smaller. */
+@keyframes app-in {
+  from { opacity: 0.2; transform: scale(0.82); }
+  to { opacity: 1; transform: none; }
+}
+
+/* Pinned but not running: no indicator. */
+.app.is-closed .dot { opacity: 0; }
+.app.is-dragging { opacity: 0.4; }
