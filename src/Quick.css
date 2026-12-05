@@ -59,8 +59,8 @@
   padding: 2px 0;
   text-align: left;
   color: var(--s-ink);
-  cursor: pointer;
 }
+button.qk-head-text { cursor: pointer; }
 .qk-eyebrow {
   font-size: 11.5px;
   font-weight: 700;
@@ -412,7 +412,6 @@
 
 @media (prefers-reduced-motion: reduce) {
   .qk-stack > *,
-  .qk-row,
   .qk-row { animation: none; }
   .qk-page { transition: none; }
 }
