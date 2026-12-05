@@ -172,7 +172,6 @@ fn open_bar_menu(app: &AppHandle) {
 /// deadlocks WebView2 on Windows and leaves a blank white window.
 #[tauri::command]
 async fn menu_action(app: AppHandle, id: String) {
-    eprintln!("[arcbar] menu action: {id}");
     if let Some(w) = app.get_webview_window("menu") {
         let _ = w.hide();
     }
@@ -549,51 +548,40 @@ fn close_panel(app: AppHandle, label: String) {
     }
 }
 
-/// A frosted (acrylic) panel window (settings).
-fn open_panel(app: &AppHandle, label: &str, title: &str, theme: Theme, w: f64, h: f64) -> Option<WebviewWindow> {
-    eprintln!("[arcbar] open {label}: exists already = {}", app.get_webview_window(label).is_some());
-    if let Some(win) = app.get_webview_window(label) {
+/// Title of the Settings window. It's a normal app window, so the bar lists
+/// it (apps.rs lets this one Arcbar window through).
+pub(crate) const SETTINGS_TITLE: &str = "Arcbar Settings";
+
+/// Settings is a normal app window: it stays open until you close it, goes
+/// behind other windows like any app, and shows on the taskbar. Opening it
+/// again brings the existing window forward (restored if minimized).
+fn open_settings(app: &AppHandle) {
+    if let Some(win) = app.get_webview_window("settings") {
+        let _ = win.unminimize();
+        let _ = win.show();
         let _ = win.set_focus();
-        return None;
+        return;
     }
-    WebviewWindowBuilder::new(app, label, WebviewUrl::App("index.html".into()))
+    let built = WebviewWindowBuilder::new(app, "settings", WebviewUrl::App("index.html".into()))
         .additional_browser_args(BROWSER_ARGS)
-        .title(title)
-        .inner_size(w, h)
+        .title(SETTINGS_TITLE)
+        .inner_size(820.0, 520.0)
         .center()
         .decorations(false)
         .transparent(true)
         .shadow(true) // Windows 11: rounded corners + soft shadow
         .resizable(false)
-        .skip_taskbar(true)
         .focused(true)
-        .theme(Some(theme))
+        .theme(Some(Theme::Dark))
         .effects(EffectsBuilder::new().effect(Effect::Acrylic).build())
         .disable_drag_drop_handler()
-        .build()
-        .map_err(|e| eprintln!("[arcbar] couldn't open the {label} window: {e}"))
-        .ok()
-        .inspect(|_| eprintln!("[arcbar] {label} window created"))
-}
-
-/// Settings behaves like a flyout: it closes when you click into another app.
-fn open_settings(app: &AppHandle) {
-    let Some(w) = open_panel(app, "settings", "Arcbar settings", Theme::Dark, 820.0, 520.0) else {
-        return;
-    };
-    let _ = w.set_focus();
-    let handle = w.clone();
-    // Only close on blur once it has actually had focus: a new window that
-    // Windows didn't hand focus to would otherwise close before it's seen.
-    let had_focus = std::sync::atomic::AtomicBool::new(false);
-    w.on_window_event(move |e| match e {
-        WindowEvent::Focused(true) => had_focus.store(true, std::sync::atomic::Ordering::SeqCst),
-        WindowEvent::Focused(false) if had_focus.load(std::sync::atomic::Ordering::SeqCst) => {
-            let _ = handle.close();
+        .build();
+    match built {
+        Ok(w) => {
+            let _ = w.set_focus();
         }
-        WindowEvent::Focused(false) => eprintln!("[arcbar] settings lost focus before it had it; keeping it open"),
-        _ => {}
-    });
+        Err(e) => eprintln!("[arcbar] couldn't open Settings: {e}"),
+    }
 }
 
 #[tauri::command]

@@ -190,7 +190,8 @@ pub(crate) fn wide(s: &str) -> Vec<u16> {
 
 pub fn list(own: Option<isize>) -> Vec<AppEntry> {
     let fg = unsafe { GetForegroundWindow().0 as isize };
-    if fg != 0 && Some(fg) != own && !is_own_window(HWND(fg as *mut c_void)) {
+    let fg_hwnd = HWND(fg as *mut c_void);
+    if fg != 0 && Some(fg) != own && (!is_own_window(fg_hwnd) || is_settings(fg_hwnd)) {
         *LAST_FOREGROUND.lock().unwrap() = fg;
     }
     let active = *LAST_FOREGROUND.lock().unwrap();
@@ -203,8 +204,9 @@ pub fn list(own: Option<isize>) -> Vec<AppEntry> {
     let mut apps: Vec<AppEntry> = Vec::new();
     for hwnd in hwnds {
         let id = hwnd.0 as isize;
-        // Never list Arcbar's own windows (bar, menu, tray, settings).
-        if Some(id) == own || is_own_window(hwnd) || !is_taskbar_window(hwnd) {
+        // Never list Arcbar's own popups (bar, menu, tray…); Settings is a
+        // normal app window, so it is listed.
+        if Some(id) == own || (is_own_window(hwnd) && !is_settings(hwnd)) || !is_taskbar_window(hwnd) {
             continue;
         }
         let Some(exe) = process_path(hwnd) else { continue };
@@ -248,6 +250,11 @@ pub fn list(own: Option<isize>) -> Vec<AppEntry> {
         }
     }
     apps
+}
+
+/// Arcbar's Settings window (a normal app window, unlike its popups).
+fn is_settings(hwnd: HWND) -> bool {
+    is_own_window(hwnd) && window_title(hwnd) == crate::SETTINGS_TITLE
 }
 
 fn is_own_window(hwnd: HWND) -> bool {
