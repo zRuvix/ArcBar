@@ -28,11 +28,14 @@ pub struct Appearance {
     /// Clicking the clock opens Arcbar's Today panel (calendar + notifications);
     /// off = Windows' own notification centre.
     pub own_panel: bool,
+    /// Clicking the battery opens Arcbar's Quick panel (volume, brightness,
+    /// Wi-Fi…); off = Windows' Quick Settings.
+    pub own_quick: bool,
 }
 
 impl Default for Appearance {
     fn default() -> Self {
-        Appearance { style: "liquid".into(), accent: "#0a84ff".into(), app_tiles: true, own_panel: true }
+        Appearance { style: "liquid".into(), accent: "#0a84ff".into(), app_tiles: true, own_panel: true, own_quick: true }
     }
 }
 

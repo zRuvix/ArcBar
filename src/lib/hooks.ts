@@ -73,8 +73,8 @@ export function useEdge() {
 }
 
 export type DockStyle = "liquid" | "black";
-export type Appearance = { style: DockStyle; accent: string; app_tiles: boolean; own_panel: boolean };
-export const DEFAULT_APPEARANCE: Appearance = { style: "liquid", accent: "#0a84ff", app_tiles: true, own_panel: true };
+export type Appearance = { style: DockStyle; accent: string; app_tiles: boolean; own_panel: boolean; own_quick: boolean };
+export const DEFAULT_APPEARANCE: Appearance = { style: "liquid", accent: "#0a84ff", app_tiles: true, own_panel: true, own_quick: true };
 
 /** Dock style, accent and icon tiles, synced across windows. */
 export function useAppearance() {

@@ -1,0 +1,198 @@
+/* Quick panel — the frosted popup of the menu (Menu.css). Toggle tiles fill
+   with the accent colour when on; sliders show the accent up to their value.
+   Sections rise out of the bar one after another on open. */
+
+.quick {
+  width: 360px;
+  min-width: 0;
+  height: auto;
+  padding: 14px;
+  animation: none;
+  --rise: 10px;
+}
+.quick--from-top { --rise: -10px; }
+
+.qk-stack { display: flex; flex-direction: column; gap: 14px; }
+
+.quick.is-armed .qk-stack > * { opacity: 0; }
+.qk-stack > * {
+  animation: qk-rise 0.42s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  animation-delay: calc(var(--i, 0) * 50ms);
+}
+@keyframes qk-rise {
+  from { opacity: 0; transform: translateY(var(--rise)); filter: blur(2px); }
+  to { opacity: 1; transform: none; filter: none; }
+}
+
+/* ------------------------------------------------------------- tiles */
+
+.qk-tiles {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+.qk-tile {
+  display: flex;
+  min-width: 0;
+  height: 58px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.07);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  transition: background-color 0.2s var(--ease), box-shadow 0.2s var(--ease);
+}
+.qk-tile.is-on {
+  background: var(--accent);
+  box-shadow:
+    0 4px 14px color-mix(in srgb, var(--accent) 35%, transparent),
+    inset 0 1px 0 rgba(255, 255, 255, 0.25);
+}
+.qk-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 5px;
+  padding: 0 10px;
+  border-radius: 14px;
+  text-align: left;
+  color: var(--s-ink);
+  cursor: pointer;
+  transition: background-color 0.15s var(--ease);
+}
+.qk-main:hover { background: rgba(255, 255, 255, 0.06); }
+.qk-main:active { background: rgba(255, 255, 255, 0.1); }
+.qk-main .duo-line { filter: none; }
+.qk-text { display: flex; flex-direction: column; min-width: 0; }
+.qk-label { font-size: 12px; font-weight: 600; line-height: 1.2; }
+.qk-sub {
+  font-size: 11px;
+  line-height: 1.2;
+  color: var(--s-dim);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.qk-tile.is-on .qk-sub { color: rgba(255, 255, 255, 0.82); }
+
+.qk-more {
+  width: 24px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border-left: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 0 14px 14px 0;
+  color: var(--s-ink);
+  cursor: pointer;
+  transition: background-color 0.15s var(--ease);
+}
+.qk-more:hover { background: rgba(255, 255, 255, 0.08); }
+.qk-tile.is-on .qk-more { border-left-color: rgba(255, 255, 255, 0.22); }
+.qk-more--flat {
+  height: 28px;
+  border: 0;
+  border-radius: 8px;
+}
+
+/* ------------------------------------------------------------- sliders */
+
+.qk-sliders {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 10px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.05);
+}
+.qk-slider { display: flex; align-items: center; gap: 10px; height: 36px; }
+.qk-slider-icon { width: 28px; display: grid; place-items: center; flex: none; color: var(--s-ink); }
+.qk-slider-icon .duo-line { filter: none; }
+.qk-value {
+  width: 26px;
+  flex: none;
+  text-align: right;
+  font-size: 12px;
+  color: var(--s-dim);
+  font-variant-numeric: tabular-nums;
+}
+
+.qk-slider input {
+  flex: 1;
+  height: 6px;
+  margin: 0;
+  appearance: none;
+  border-radius: 3px;
+  cursor: pointer;
+  background: linear-gradient(90deg, var(--accent) var(--v), rgba(255, 255, 255, 0.16) var(--v));
+  outline: none;
+}
+.qk-slider.is-dim input {
+  background: linear-gradient(90deg, rgba(255, 255, 255, 0.35) var(--v), rgba(255, 255, 255, 0.16) var(--v));
+}
+.qk-slider input::-webkit-slider-thumb {
+  appearance: none;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #fff;
+  border: 4px solid var(--accent);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
+  transition: transform 0.15s var(--ease);
+}
+.qk-slider input:hover::-webkit-slider-thumb { transform: scale(1.12); }
+.qk-slider input:active::-webkit-slider-thumb { transform: scale(0.95); }
+.qk-slider.is-dim input::-webkit-slider-thumb { border-color: rgba(255, 255, 255, 0.5); }
+
+.qk-icon-btn {
+  width: 28px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+  border-radius: 8px;
+  color: var(--s-ink);
+  cursor: pointer;
+  transition: background-color 0.15s var(--ease);
+}
+.qk-icon-btn:hover { background: var(--s-panel-hover); }
+
+/* ------------------------------------------------------------- footer */
+
+.qk-foot { display: flex; align-items: center; gap: 6px; padding: 0 2px; }
+.qk-battery {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 6px;
+  border-radius: 8px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--s-ink);
+  cursor: pointer;
+  font-variant-numeric: tabular-nums;
+  transition: background-color 0.15s var(--ease);
+}
+.qk-battery:hover { background: var(--s-panel-hover); }
+.qk-batt {
+  width: 22px;
+  height: 11px;
+  padding: 1.5px;
+  box-sizing: border-box;
+  border: 1.5px solid currentColor;
+  border-radius: 3.5px;
+}
+.qk-batt > span { display: block; height: 100%; border-radius: 1.5px; background: currentColor; }
+.qk-batt.is-charging > span { background: var(--ok, #30d158); }
+.qk-link {
+  padding: 3px 6px;
+  border-radius: 6px;
+  font-size: 12px;
+  color: var(--s-dim);
+  cursor: pointer;
+  transition: color 0.15s var(--ease), background-color 0.15s var(--ease);
+}
+.qk-link:hover { color: var(--s-ink); background: var(--s-panel-hover); }
+.qk-windows { margin-left: auto; }
+
+@media (prefers-reduced-motion: reduce) {
+  .qk-stack > * { animation: none; }
+}

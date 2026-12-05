@@ -5,6 +5,7 @@ mod shellhook;
 mod status;
 mod notifications;
 mod preview;
+mod quick;
 mod taskbar;
 mod tray;
 mod wallpaper;
@@ -438,10 +439,63 @@ async fn open_note(app: AppHandle, aumid: String) {
 /// calendar) or "quick" (Win+A: Wi-Fi, volume, brightness…).
 #[tauri::command]
 async fn system_panel(app: AppHandle, kind: String) {
-    if let Some(w) = app.get_webview_window("today") {
-        let _ = w.hide();
+    for label in ["today", "quick"] {
+        if let Some(w) = app.get_webview_window(label) {
+            let _ = w.hide();
+        }
     }
     apps::press_win(if kind == "quick" { 0x41 } else { 0x4E });
+}
+
+// ------------------------------------------------------------- Quick panel
+
+#[tauri::command]
+async fn toggle_quick(app: AppHandle) {
+    toggle_flyout(&app, "quick", "quick-opened");
+}
+
+#[tauri::command]
+async fn fit_quick(app: AppHandle, width: f64, height: f64, show: bool) {
+    fit_flyout(&app, "quick", width, height, show);
+}
+
+#[tauri::command]
+async fn quick_state() -> quick::State {
+    tauri::async_runtime::spawn_blocking(quick::state).await.unwrap_or_default()
+}
+
+#[tauri::command]
+async fn set_volume(level: f32) {
+    let _ = tauri::async_runtime::spawn_blocking(move || quick::set_volume(level)).await;
+}
+
+#[tauri::command]
+async fn set_mute(muted: bool) {
+    let _ = tauri::async_runtime::spawn_blocking(move || quick::set_mute(muted)).await;
+}
+
+#[tauri::command]
+async fn set_brightness(level: u8) {
+    let _ = tauri::async_runtime::spawn_blocking(move || quick::set_brightness(level)).await;
+}
+
+#[tauri::command]
+async fn set_radio(kind: String, on: bool) {
+    let _ = tauri::async_runtime::spawn_blocking(move || quick::set_radio(&kind, on)).await;
+}
+
+/// Open a Windows Settings page (`ms-settings:…`) or Win+P (`project`), and
+/// close the panel.
+#[tauri::command]
+async fn open_system(app: AppHandle, target: String) {
+    if let Some(w) = app.get_webview_window("quick") {
+        let _ = w.hide();
+    }
+    match target.as_str() {
+        "project" => apps::press_win(0x50),
+        t if t.starts_with("ms-settings:") => apps::launch(t),
+        _ => {}
+    }
 }
 
 #[tauri::command]
@@ -597,6 +651,14 @@ pub fn run() {
             preview_close_window,
             toggle_tray,
             toggle_today,
+            toggle_quick,
+            fit_quick,
+            quick_state,
+            set_volume,
+            set_mute,
+            set_brightness,
+            set_radio,
+            open_system,
             fit_today,
             get_notes,
             open_note,
@@ -634,6 +696,7 @@ pub fn run() {
             create_popup_menu(app.handle())?;
             create_flyout(app.handle(), "tray", "Arcbar tray")?;
             create_flyout(app.handle(), "today", "Arcbar today")?;
+            create_flyout(app.handle(), "quick", "Arcbar quick settings")?;
             preview::create(app.handle())?;
 
             // Pin / unpin / close on app tiles still use the native context menu.

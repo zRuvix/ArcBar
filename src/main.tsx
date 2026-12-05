@@ -7,8 +7,9 @@ import Menu from "./Menu";
 import Tray from "./Tray";
 import Preview from "./Preview";
 import Today from "./Today";
+import Quick from "./Quick";
 
-// One bundle, six windows: the bar, its menu, the app tray, the Today panel, window previews and settings.
+// One bundle, seven windows: the bar, its menu, the app tray, the Today and Quick panels, window previews and settings.
 let label = "bar";
 try {
   label = getCurrentWindow().label;
@@ -23,6 +24,7 @@ const ROOTS: Record<string, () => React.JSX.Element> = {
   menu: Menu,
   tray: Tray,
   today: Today,
+  quick: Quick,
   preview: Preview,
 };
 const Root = ROOTS[label] ?? App;

@@ -139,6 +139,14 @@ export default function Settings() {
               onChange={(v) => setLook({ own_panel: v })}
             />
 
+            <h3>Battery</h3>
+            <Toggle
+              label="Use Arcbar's Quick panel"
+              hint="Wi-Fi, Bluetooth, brightness and volume in Arcbar's style. Off opens Windows' Quick Settings."
+              on={look.own_quick}
+              onChange={(v) => setLook({ own_quick: v })}
+            />
+
             <h3>Windows taskbar</h3>
             <Toggle
               label="Hide the Windows taskbar"

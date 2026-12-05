@@ -261,10 +261,12 @@ export function ClockWidget() {
 /* ------------------------------------------------------------------ battery */
 
 /** Battery outline filled to the level, bolt while charging, then the
- *  percentage. Click: Windows' Quick Settings (Wi-Fi, volume, brightness).
+ *  percentage. Click: the Quick panel (Wi-Fi, volume, brightness…), or
+ *  Windows' Quick Settings if that's chosen in Settings.
  *  Hidden on desktops without a battery. */
 export function BatteryWidget() {
   const b = usePoll<Battery>("get_battery", 15_000);
+  const [look] = useAppearance();
   if (!b || b.percent === null) return null;
   const pct = Math.min(100, Math.max(0, b.percent));
   const tone = b.charging ? "charging" : pct <= 15 ? "hot" : pct <= 30 ? "warm" : "ok";
@@ -272,7 +274,7 @@ export function BatteryWidget() {
     <button
       className={`cell battery battery--${tone} is-button`}
       title={b.charging ? `${pct}% · charging` : `${pct}% remaining`}
-      onClick={() => invoke("system_panel", { kind: "quick" })}
+      onClick={() => (look.own_quick ? invoke("toggle_quick") : invoke("system_panel", { kind: "quick" }))}
     >
       <span className="battery-icon" aria-hidden>
         <span className="battery-fill" style={{ width: `${pct}%` }} />
