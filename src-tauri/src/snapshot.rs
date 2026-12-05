@@ -45,7 +45,7 @@ pub fn get(hwnd: isize) -> Option<String> {
 /// Take a snapshot now (blocking) and cache it.
 pub fn grab_now(hwnd: isize) -> Option<String> {
     let url = grab(hwnd)?;
-    cache().lock().unwrap().insert(hwnd, url.clone());
+    remember(hwnd, url.clone());
     Some(url)
 }
 
@@ -54,19 +54,21 @@ pub fn grab_now(hwnd: isize) -> Option<String> {
 pub fn capture(hwnd: isize) {
     thread::spawn(move || {
         if let Some(url) = grab(hwnd) {
-            let mut c = cache().lock().unwrap();
-            if c.len() >= MAX && !c.contains_key(&hwnd) {
-                // Drop windows that no longer exist first, else any one.
-                c.retain(|&h, _| unsafe { IsWindow(Some(HWND(h as *mut c_void))).as_bool() });
-                if c.len() >= MAX {
-                    if let Some(&k) = c.keys().next() {
-                        c.remove(&k);
-                    }
-                }
-            }
-            c.insert(hwnd, url);
+            remember(hwnd, url);
         }
     });
+}
+
+fn remember(hwnd: isize, url: String) {
+    let mut c = cache().lock().unwrap();
+    if c.len() >= MAX && !c.contains_key(&hwnd) {
+        // Prefer evicting windows that no longer exist.
+        c.retain(|&h, _| unsafe { IsWindow(Some(HWND(h as *mut c_void))).as_bool() });
+        if c.len() >= MAX && let Some(&key) = c.keys().next() {
+            c.remove(&key);
+        }
+    }
+    c.insert(hwnd, url);
 }
 
 fn grab(raw: isize) -> Option<String> {
