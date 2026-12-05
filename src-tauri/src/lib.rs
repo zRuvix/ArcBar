@@ -3,6 +3,7 @@ mod bluetooth;
 mod apps;
 mod settings;
 mod shellhook;
+mod snapshot;
 mod status;
 mod notifications;
 mod preview;

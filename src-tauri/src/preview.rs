@@ -54,6 +54,8 @@ pub struct Item {
     title: String,
     /// Width / height of the window, for the picture's box.
     aspect: f64,
+    /// Last-seen picture, shown under the live one (snapshot.rs).
+    snapshot: Option<String>,
 }
 
 #[derive(Serialize, Clone)]
@@ -65,6 +67,14 @@ struct Show {
     switching: bool,
     /// Direction of the slide: 1 = to the right, -1 = to the left.
     dir: i8,
+}
+
+/// A fresh snapshot for a card that is already showing.
+#[derive(Serialize, Clone)]
+struct Snap {
+    seq: u64,
+    hwnd: isize,
+    url: String,
 }
 
 /// Where the page put a window's picture (CSS px, page coordinates).
@@ -186,7 +196,7 @@ pub fn open(app: &AppHandle, windows: Vec<isize>, path: String) {
     let items: Vec<Item> = windows
         .into_iter()
         .filter(|&h| unsafe { IsWindow(Some(hwnd(h))).as_bool() })
-        .map(|h| Item { hwnd: h, title: title(h), aspect: aspect(h) })
+        .map(|h| Item { hwnd: h, title: title(h), aspect: aspect(h), snapshot: crate::snapshot::get(h) })
         .collect();
     if items.is_empty() {
         return;
@@ -204,7 +214,22 @@ pub fn open(app: &AppHandle, windows: Vec<isize>, path: String) {
     // time the preview appears.
     signal(true);
     let icon = apps::icon(&path);
+    let hwnds: Vec<isize> = items.iter().map(|i| i.hwnd).collect();
     let _ = app.emit_to(LABEL, "preview-show", Show { seq, icon, items, switching, dir });
+
+    // Refresh the snapshots now (they may be from when you last left the app)
+    // and hand each to the page as it's ready.
+    let app = app.clone();
+    std::thread::spawn(move || {
+        for h in hwnds {
+            if STATE.lock().unwrap().seq != seq {
+                return; // moved on to another app
+            }
+            if let Some(url) = crate::snapshot::grab_now(h) {
+                let _ = app.emit_to(LABEL, "preview-snapshot", Snap { seq, hwnd: h, url });
+            }
+        }
+    });
 }
 
 /// The page laid out `seq`: size and place the window, then put the live

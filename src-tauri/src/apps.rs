@@ -635,7 +635,28 @@ unsafe extern "system" fn on_foreground(
     if START_OPEN.swap(is_start, Ordering::SeqCst) && !is_start {
         *START_CLOSED_AT.lock().unwrap() = Some(Instant::now());
     }
+
+    // Snapshots for window previews (snapshot.rs): the window you just left,
+    // right now while it's still fully drawn; and the one you switched to, a
+    // moment later, so it has one even if you leave it by minimizing.
+    let id = hwnd.0 as isize;
+    if id == 0 || is_own_window(hwnd) || !is_taskbar_window(hwnd) {
+        return;
+    }
+    let prev = LAST_APP_FOREGROUND.swap(id, Ordering::SeqCst);
+    if prev != 0 && prev != id {
+        crate::snapshot::capture(prev);
+    }
+    std::thread::spawn(move || {
+        std::thread::sleep(Duration::from_millis(800));
+        if LAST_APP_FOREGROUND.load(Ordering::SeqCst) == id {
+            crate::snapshot::capture(id);
+        }
+    });
 }
+
+/// The last app window that had the foreground (for snapshots).
+static LAST_APP_FOREGROUND: std::sync::atomic::AtomicIsize = std::sync::atomic::AtomicIsize::new(0);
 
 /// Watch foreground changes. Call once on the main thread (it needs a message loop).
 pub fn install_foreground_hook() {

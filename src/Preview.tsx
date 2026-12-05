@@ -6,7 +6,7 @@ import "./App.css";
 import "./Menu.css";
 import "./Preview.css";
 
-type Item = { hwnd: number; title: string; aspect: number };
+type Item = { hwnd: number; title: string; aspect: number; snapshot: string | null };
 type Show = { seq: number; icon: string | null; items: Item[]; switching: boolean; dir: number };
 
 /** Position of `el` inside `root` from layout offsets (ignores transforms). */
@@ -43,6 +43,13 @@ export default function Preview() {
     setShow(next);
   });
   useEvent("preview-hide", () => setLeaving(true));
+
+  // Fresh last-seen pictures arrive just after the cards (preview.rs). Kept
+  // apart from `show` so they never trigger a re-layout of the live pictures.
+  const [snaps, setSnaps] = useState<Record<number, string>>({});
+  useEvent<{ seq: number; hwnd: number; url: string }>("preview-snapshot", ({ seq, hwnd, url }) => {
+    if (seq === show?.seq) setSnaps((m) => ({ ...m, [hwnd]: url }));
+  });
 
   // Report the layout: window size and where each picture goes.
   useLayoutEffect(() => {
@@ -109,10 +116,15 @@ export default function Preview() {
               <X size={14} />
             </button>
           </div>
-          {/* Windows draws the live window here, over the app icon — which only
-              shows if the window can't be pictured (or while it fades in). */}
+          {/* Layers, bottom to top: the app icon, the last-seen snapshot of the
+              window, then the live picture Windows draws over both. An app
+              that stopped drawing (covered Spotify, Chromium apps…) shows its
+              snapshot; one that never could be captured shows its icon. */}
           <div className="pv-thumb" data-hwnd={item.hwnd} style={{ height: THUMB_H }}>
             {show.icon && <img className="pv-fallback" src={show.icon} alt="" draggable={false} />}
+            {(snaps[item.hwnd] ?? item.snapshot) && (
+              <img className="pv-snap" src={snaps[item.hwnd] ?? item.snapshot ?? ""} alt="" draggable={false} />
+            )}
           </div>
         </div>
       ))}
