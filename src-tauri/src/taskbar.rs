@@ -1,126 +1,60 @@
-//! Hides the native Windows taskbar while Arcbar runs, and restores it on exit.
-//!
-//! Plain auto-hide isn't enough: the taskbar slides back up whenever the mouse
-//! touches the screen edge — exactly where our bar sits. So we:
-//!   1. switch the taskbar to auto-hide (so it stops reserving screen space),
-//!   2. hide its window outright,
-//!   3. keep re-hiding it, because Windows sometimes shows it again
-//!      (Start menu, explorer restart, display changes).
+//! Owns the lifetime of the separate Windows taskbar recovery process.
 
 use std::{
-    sync::{
-        atomic::{AtomicBool, Ordering},
-        Mutex,
-    },
-    thread,
-    time::Duration,
+    io::{Read, Write},
+    os::windows::process::CommandExt,
+    process::{Child, Command, Stdio},
+    sync::Mutex,
 };
 
-use windows::{
-    core::w,
-    Win32::{
-        Foundation::{HWND, LPARAM},
-        UI::{
-            Shell::{SHAppBarMessage, ABM_GETSTATE, ABM_SETSTATE, ABS_AUTOHIDE, APPBARDATA},
-            WindowsAndMessaging::{FindWindowExW, FindWindowW, IsWindowVisible, ShowWindow, SW_HIDE, SW_SHOW},
-        },
-    },
-};
+use windows::Win32::System::Threading::CREATE_NO_WINDOW;
 
-static HIDDEN: AtomicBool = AtomicBool::new(false);
-static WATCHDOG: AtomicBool = AtomicBool::new(false);
-/// Taskbar state (auto-hide etc.) from before we touched it.
-static ORIGINAL_STATE: Mutex<Option<u32>> = Mutex::new(None);
-
-/// Primary taskbar plus the ones on other monitors.
-fn taskbars() -> Vec<HWND> {
-    let mut out = Vec::new();
-    unsafe {
-        if let Ok(h) = FindWindowW(w!("Shell_TrayWnd"), None) {
-            out.push(h);
-        }
-        let mut prev: Option<HWND> = None;
-        while let Ok(h) = FindWindowExW(None, prev, w!("Shell_SecondaryTrayWnd"), None) {
-            if h.is_invalid() {
-                break;
-            }
-            out.push(h);
-            prev = Some(h);
-        }
-    }
-    out
-}
-
-fn abd(hwnd: HWND) -> APPBARDATA {
-    APPBARDATA {
-        cbSize: std::mem::size_of::<APPBARDATA>() as u32,
-        hWnd: hwnd,
-        ..Default::default()
-    }
-}
-
-fn set_state(primary: HWND, state: u32) {
-    unsafe {
-        let mut data = abd(primary);
-        data.lParam = LPARAM(state as isize);
-        SHAppBarMessage(ABM_SETSTATE, &mut data);
-    }
-}
+static RECOVERY: Mutex<Option<Child>> = Mutex::new(None);
 
 pub fn is_hidden() -> bool {
-    HIDDEN.load(Ordering::SeqCst)
+    RECOVERY.lock().unwrap().as_mut().is_some_and(|child| matches!(child.try_wait(), Ok(None)))
 }
 
-pub fn hide() {
-    let bars = taskbars();
-    let Some(&primary) = bars.first() else { return };
-
-    {
-        let mut orig = ORIGINAL_STATE.lock().unwrap();
-        if orig.is_none() {
-            let state = unsafe { SHAppBarMessage(ABM_GETSTATE, &mut abd(primary)) } as u32;
-            *orig = Some(state);
-        }
-        set_state(primary, orig.unwrap() | ABS_AUTOHIDE);
+pub fn hide() -> Result<(), String> {
+    let mut recovery = RECOVERY.lock().unwrap();
+    if recovery.as_mut().is_some_and(|child| matches!(child.try_wait(), Ok(None))) {
+        return Ok(());
     }
 
-    for h in &bars {
-        unsafe {
-            let _ = ShowWindow(*h, SW_HIDE);
-        }
+    let exe = std::env::current_exe().map_err(|error| error.to_string())?
+        .with_file_name("arcbar-taskbar-recovery.exe");
+    let mut child = Command::new(exe)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .creation_flags(CREATE_NO_WINDOW.0)
+        .spawn().map_err(|error| format!("Couldn't start Windows taskbar recovery. {error}"))?;
+
+    let mut status = [0];
+    let ready = child.stdin.as_mut().unwrap().write_all(b"H")
+        .and_then(|()| child.stdout.take().unwrap().read_exact(&mut status));
+    if ready.is_err() || status != *b"H" {
+        let _ = child.wait();
+        return Err(match status[0] {
+            b'B' => "Another Arcbar instance is managing the Windows taskbar.",
+            b'M' => "Arcbar couldn't find the primary Windows taskbar.",
+            _ => "Arcbar couldn't hide the Windows taskbar.",
+        }.into());
     }
-    HIDDEN.store(true, Ordering::SeqCst);
-    start_watchdog();
+
+    *recovery = Some(child);
+    Ok(())
 }
 
-pub fn show() {
-    HIDDEN.store(false, Ordering::SeqCst);
-    let bars = taskbars();
-    if let (Some(&primary), Some(state)) = (bars.first(), ORIGINAL_STATE.lock().unwrap().take()) {
-        set_state(primary, state);
-    }
-    for h in bars {
-        unsafe {
-            let _ = ShowWindow(h, SW_SHOW);
+pub fn show() -> Result<(), String> {
+    let mut recovery = RECOVERY.lock().unwrap();
+    if let Some(child) = recovery.as_mut() {
+        // wait closes the child's stdin. A forced exit also closes the pipe.
+        let status = child.wait().map_err(|error| format!("Couldn't restore the Windows taskbar. {error}"))?;
+        *recovery = None;
+        if !status.success() {
+            return Err("Couldn't restore the Windows taskbar.".into());
         }
     }
-}
-
-fn start_watchdog() {
-    if WATCHDOG.swap(true, Ordering::SeqCst) {
-        return;
-    }
-    thread::spawn(|| loop {
-        thread::sleep(Duration::from_millis(250));
-        if !HIDDEN.load(Ordering::SeqCst) {
-            continue;
-        }
-        for h in taskbars() {
-            unsafe {
-                if IsWindowVisible(h).as_bool() {
-                    let _ = ShowWindow(h, SW_HIDE);
-                }
-            }
-        }
-    });
+    Ok(())
 }
