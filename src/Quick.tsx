@@ -47,6 +47,7 @@ export default function Quick() {
   const open = useRef(false);
   const [armed, setArmed] = useState(false);
   const [play, setPlay] = useState(0);
+  const [opens, setOpens] = useState(0); // each open re-measures, which shows the window
 
   const load = () => invoke<State>("quick_state").then(setS).catch(() => {});
   useEffect(() => {
@@ -58,6 +59,7 @@ export default function Quick() {
     open.current = true;
     setArmed(true);
     showNext.current = true;
+    setOpens((n) => n + 1);
     load();
   });
 
@@ -89,7 +91,7 @@ export default function Quick() {
     const ro = new ResizeObserver(fit);
     ro.observe(el);
     return () => ro.disconnect();
-  }, [s === null]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [s === null, opens]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && invoke("toggle_quick");

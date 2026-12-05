@@ -32,6 +32,7 @@ export default function Today() {
   const [month, setMonth] = useState(() => startOfMonth(new Date()));
   const root = useRef<HTMLDivElement>(null);
   const showNext = useRef(false);
+  const [opens, setOpens] = useState(0); // each open re-measures, which shows the window
   const [armed, setArmed] = useState(false);
   const [play, setPlay] = useState(0);
 
@@ -46,6 +47,7 @@ export default function Today() {
     setMonth(startOfMonth(new Date()));
     setArmed(true);
     showNext.current = true;
+    setOpens((n) => n + 1);
     load();
   });
   // A new notification while the panel is open: show it.
@@ -72,7 +74,7 @@ export default function Today() {
     const ro = new ResizeObserver(fit);
     ro.observe(el);
     return () => ro.disconnect();
-  }, [notes, cleared, month]);
+  }, [notes, cleared, month, opens]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && invoke("toggle_today");

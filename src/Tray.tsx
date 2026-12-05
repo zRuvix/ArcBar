@@ -18,6 +18,7 @@ export default function Tray() {
   const [focus, setFocus] = useState<TrayApp | null>(null); // right-clicked app
   const root = useRef<HTMLDivElement>(null);
   const showNext = useRef(false); // show the window after the next measure
+  const [opens, setOpens] = useState(0); // each open re-measures, which shows the window
   const { edge } = useEdge();
   // Opening animation: icons stay hidden ("armed") until the window is really
   // on screen, then `play` restarts the staggered rise so none of it is missed.
@@ -38,6 +39,7 @@ export default function Tray() {
     setFocus(null);
     setArmed(true);
     showNext.current = true;
+    setOpens((n) => n + 1);
     load();
   });
 
@@ -60,7 +62,7 @@ export default function Tray() {
     const ro = new ResizeObserver(fit);
     ro.observe(el);
     return () => ro.disconnect();
-  }, [apps, focus]);
+  }, [apps, focus, opens]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
