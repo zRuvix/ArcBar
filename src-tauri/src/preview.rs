@@ -119,6 +119,7 @@ const SWITCH_STAGGER_MS: f64 = 25.0;
 pub fn create(app: &AppHandle) -> tauri::Result<()> {
     use tauri::window::{Effect, EffectsBuilder};
     let w = tauri::WebviewWindowBuilder::new(app, LABEL, tauri::WebviewUrl::App("index.html".into()))
+        .additional_browser_args(crate::BROWSER_ARGS)
         .title("Arcbar preview")
         .inner_size(240.0, 160.0)
         .visible(false)

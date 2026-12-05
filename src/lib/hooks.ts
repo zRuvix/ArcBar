@@ -26,9 +26,16 @@ export function usePoll<T>(cmd: string | null, ms: number, refresh = 0) {
   useEffect(() => {
     if (!cmd) return;
     let alive = true;
+    // Only re-render when the answer actually changed.
+    let last = "";
     const tick = () =>
       invoke<T>(cmd)
-        .then((d) => alive && setData(d))
+        .then((d) => {
+          const key = JSON.stringify(d);
+          if (!alive || key === last) return;
+          last = key;
+          setData(d);
+        })
         .catch(() => {});
     tick();
     const id = setInterval(tick, ms);
@@ -52,11 +59,27 @@ export function useEvent<T>(name: string, cb: (payload: T) => void) {
   }, [name]);
 }
 
+/** The current time, updated exactly when the minute changes (nothing here
+ *  shows seconds, so ticking every second would only repaint for nothing). */
 export function useClock() {
   const [now, setNow] = useState(() => new Date());
   useEffect(() => {
-    const id = setInterval(() => setNow(new Date()), 1000);
-    return () => clearInterval(id);
+    let id: number;
+    const schedule = () => {
+      const ms = 60_000 - (Date.now() % 60_000) + 20;
+      id = window.setTimeout(() => {
+        setNow(new Date());
+        schedule();
+      }, ms);
+    };
+    schedule();
+    // Waking from sleep: catch up at once.
+    const onVisible = () => setNow(new Date());
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      window.clearTimeout(id);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
   }, []);
   return now;
 }

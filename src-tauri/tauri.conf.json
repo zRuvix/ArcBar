@@ -13,6 +13,7 @@
     "windows": [
       {
         "label": "bar",
+        "additionalBrowserArgs": "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --process-per-site --renderer-process-limit=1",
         "title": "Arcbar",
         "width": 1280,
         "height": 40,

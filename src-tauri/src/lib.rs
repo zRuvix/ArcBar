@@ -20,6 +20,16 @@ use tauri::{
     WebviewWindowBuilder, WindowEvent,
 };
 
+/// WebView2 arguments for every Arcbar window (the bar's are in
+/// tauri.conf.json and must match exactly — WebView2 only lets windows share
+/// one engine when they start it the same way).
+///
+/// By default each window gets its own renderer process (~120 MB each). All
+/// our windows are the same site, so `--process-per-site` (and a limit of one
+/// renderer) runs them all in a single process. The first flag repeats
+/// Tauri's defaults, which custom arguments replace.
+pub(crate) const BROWSER_ARGS: &str = "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --process-per-site --renderer-process-limit=1";
+
 #[tauri::command]
 fn get_edge() -> Edge {
     appbar::current_edge()
@@ -177,6 +187,7 @@ async fn menu_action(app: AppHandle, id: String) {
 /// startup and hidden; it hides itself again as soon as it loses focus.
 fn create_popup_menu(app: &AppHandle) -> tauri::Result<()> {
     let w = WebviewWindowBuilder::new(app, "menu", WebviewUrl::App("index.html".into()))
+        .additional_browser_args(BROWSER_ARGS)
         .title("Arcbar menu")
         .inner_size(220.0, 100.0)
         .visible(false)
@@ -341,6 +352,7 @@ fn flyout_state<R>(label: &'static str, f: impl FnOnce(&mut (f64, f64), &mut Opt
 
 fn create_flyout(app: &AppHandle, label: &'static str, title: &str) -> tauri::Result<()> {
     let w = WebviewWindowBuilder::new(app, label, WebviewUrl::App("index.html".into()))
+        .additional_browser_args(BROWSER_ARGS)
         .title(title)
         .inner_size(200.0, 60.0)
         .visible(false)
@@ -543,6 +555,7 @@ fn open_panel(app: &AppHandle, label: &str, title: &str, theme: Theme, w: f64, h
         return None;
     }
     WebviewWindowBuilder::new(app, label, WebviewUrl::App("index.html".into()))
+        .additional_browser_args(BROWSER_ARGS)
         .title(title)
         .inner_size(w, h)
         .center()
