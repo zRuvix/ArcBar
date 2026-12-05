@@ -1,0 +1,79 @@
+/* Dock IN/OUT slide + fade (1.4s, site easing). This must be a
+   plain (unlayered) class, NOT a Tailwind transition utility:
+   the global div rule above is also unlayered, and unlayered
+   styles beat Tailwind's layered utilities regardless of
+   specificity — so the dock's old `transition-all` was silently
+   replaced by background/color/border only, and its translate
+   + opacity changes happened instantly, with no IN/OUT
+   animation at all. This class beats the div rule by specificity
+   (class > element, both unlayered) and transitions exactly
+   what the dock animates: Tailwind v4's translate-y-* uses the
+   standalone `translate` property, not `transform`, so that is
+   what must be listed here. Reduced-motion users get no
+   transition, same as the old motion-reduce utility intended. */
+.dock-shell {
+  transition:
+    translate 1400ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 1400ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dock-shell {
+    transition: none;
+  }
+}
+
+/* PRO liquid animations for LiquidGlass (see
+   shuding-liquid-glass.tsx). Plain (unlayered) classes, like
+   .dock-shell, so the global div transition rule above cannot
+   override them. The ripple keyframes carry the centring
+   translate(-50%,-50%) themselves, because the ripple spans are
+   positioned by their press point (left/top in %) and must grow
+   outward from that point, not from their top-left corner.
+   `backwards` fill mode matters for the delayed second ring:
+   during its 150ms delay it must stay at the 0% keyframe
+   (scale 0, invisible), not flash at full size. */
+@keyframes liquid-ripple {
+  0% {
+    transform: translate(-50%, -50%) scale(0);
+    opacity: 0.35;
+  }
+  70% {
+    opacity: 0.18;
+  }
+  100% {
+    transform: translate(-50%, -50%) scale(1);
+    opacity: 0;
+  }
+}
+
+.liquid-ripple {
+  animation: liquid-ripple 900ms cubic-bezier(0.22, 1, 0.36, 1)
+    backwards;
+}
+
+@keyframes liquid-sweep {
+  0% {
+    transform: translateX(-150%) skewX(-20deg);
+    opacity: 0;
+  }
+  20% {
+    opacity: 1;
+  }
+  100% {
+    transform: translateX(300%) skewX(-20deg);
+    opacity: 0;
+  }
+}
+
+.liquid-sweep {
+  animation: liquid-sweep 1400ms cubic-bezier(0.22, 1, 0.36, 1)
+    forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .liquid-ripple,
+  .liquid-sweep {
+    animation: none;
+  }
+}
