@@ -19,6 +19,7 @@
 /* ------------------------------------------------------------- opening */
 
 .qk-stack { display: flex; flex-direction: column; gap: 14px; }
+.qk-error { margin-top: 8px; }
 .quick.is-armed .qk-stack > * { opacity: 0; }
 .qk-stack > * {
   animation: qk-rise 0.44s cubic-bezier(0.22, 1, 0.36, 1) backwards;

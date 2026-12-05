@@ -16,6 +16,8 @@ type State = {
   wifi_name: string | null;
   bluetooth: boolean | null;
   flight: boolean;
+  system_flight: boolean;
+  flight_restore_pending: boolean;
 };
 /** bluetooth.rs `Device`. */
 type BtDevice = {
@@ -49,8 +51,16 @@ export default function Quick() {
   const [armed, setArmed] = useState(false);
   const [play, setPlay] = useState(0);
   const [opens, setOpens] = useState(0);
+  const [radioError, setRadioError] = useState("");
+  const radioBusy = useRef(false);
+  const requestId = useRef(0);
 
-  const load = () => invoke<State>("quick_state").then(setS).catch(() => {});
+  const load = () => {
+    const request = ++requestId.current;
+    return invoke<State>("quick_state").then((state) => {
+      if (request === requestId.current) setS(state);
+    }).catch(() => {});
+  };
   useEffect(() => {
     load();
   }, []);
@@ -59,6 +69,7 @@ export default function Quick() {
     (document.activeElement as HTMLElement | null)?.blur();
     open.current = true;
     setPage("main");
+    setRadioError("");
     setArmed(true);
     showNext.current = true;
     setOpens((n) => n + 1);
@@ -98,7 +109,7 @@ export default function Quick() {
         setArmed(false);
         setPlay((n) => n + 1);
       });
-  }, [s === null, mainH, opens]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [s === null, mainH, opens, radioError]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -110,17 +121,18 @@ export default function Quick() {
     return () => window.removeEventListener("keydown", onKey);
   }, [page]);
 
-  const radio = (kind: "wifi" | "bluetooth" | "all", on: boolean) => {
-    // Show the change at once; confirm with the real state afterwards.
-    setS((p) =>
-      p &&
-      (kind === "wifi"
-        ? { ...p, wifi: on, flight: on ? false : p.flight }
-        : kind === "bluetooth"
-          ? { ...p, bluetooth: on, flight: on ? false : p.flight }
-          : { ...p, flight: !on, wifi: p.wifi === null ? null : on, bluetooth: p.bluetooth === null ? null : on }),
-    );
-    invoke("set_radio", { kind, on }).finally(() => window.setTimeout(load, 300));
+  const radio = async (kind: "wifi" | "bluetooth" | "all", on: boolean) => {
+    if (radioBusy.current) return;
+    radioBusy.current = true;
+    setRadioError("");
+    try {
+      await invoke("set_radio", { kind, on });
+    } catch (error) {
+      setRadioError(String(error));
+    } finally {
+      await load();
+      radioBusy.current = false;
+    }
   };
   const system = (target: string) => invoke("open_system", { target });
 
@@ -187,9 +199,11 @@ export default function Quick() {
                 <ConnRow
                   icon={I.Plane}
                   label="Flight mode"
-                  status={s.flight ? "On · radios off" : "Off"}
+                  status={s.flight_restore_pending ? "Restore pending" : s.flight ? "On" : "Off"}
                   on={s.flight}
-                  onToggle={() => radio("all", s.flight)}
+                  onToggle={() => s.system_flight && !s.flight_restore_pending
+                    ? system("ms-settings:network-airplanemode")
+                    : radio("all", s.flight)}
                 />
               </div>
             </section>
@@ -261,6 +275,7 @@ export default function Quick() {
           />
         </section>
       </div>
+      {radioError && <div className="action-error qk-error" role="alert">{radioError}</div>}
     </div>
   );
 }

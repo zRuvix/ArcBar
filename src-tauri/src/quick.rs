@@ -54,6 +54,7 @@ pub struct State {
     bluetooth: Option<bool>,
     flight: bool,
     system_flight: bool,
+    flight_restore_pending: bool,
 }
 
 fn com() {
@@ -65,13 +66,13 @@ fn com() {
 pub fn state() -> State {
     com();
     let (volume, muted) = volume().map(|(v, m)| (Some(v), m)).unwrap_or((None, false));
-    let (wifi, bluetooth, arcbar_flight) = {
+    let (wifi, bluetooth, flight) = {
         let flight = FLIGHT.lock().unwrap();
         let radios = radios();
         let radio_on = |kind| {
             radios.iter().filter(|(k, _)| *k == kind).map(|(_, on)| *on).reduce(|any, on| any || on)
         };
-        (radio_on(RadioKind::WiFi), radio_on(RadioKind::Bluetooth), flight.active)
+        (radio_on(RadioKind::WiFi), radio_on(RadioKind::Bluetooth), flight.status)
     };
     let system_flight = system_flight_mode();
     State {
@@ -81,17 +82,21 @@ pub fn state() -> State {
         wifi,
         wifi_name: if wifi == Some(true) { wifi_name() } else { None },
         bluetooth,
-        flight: system_flight || arcbar_flight,
+        flight: system_flight || flight != FlightStatus::Off,
         system_flight,
+        flight_restore_pending: flight == FlightStatus::RestorePending,
     }
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum FlightStatus { Off, On, RestorePending }
+
 struct Flight {
-    active: bool,
+    status: FlightStatus,
     paused: Vec<Radio>,
 }
 
-static FLIGHT: Mutex<Flight> = Mutex::new(Flight { active: false, paused: Vec::new() });
+static FLIGHT: Mutex<Flight> = Mutex::new(Flight { status: FlightStatus::Off, paused: Vec::new() });
 
 /// Windows' own flight mode (set from its Quick Settings), read from the
 /// registry value its radio manager keeps.
@@ -246,7 +251,7 @@ pub fn set_radio(kind: &str, on: bool) -> Result<(), String> {
     if kind == "all" && on {
         return flight.restore();
     }
-    if kind == "all" && flight.active {
+    if kind == "all" && flight.status != FlightStatus::Off {
         return Ok(());
     }
 
@@ -268,7 +273,7 @@ pub fn set_radio(kind: &str, on: bool) -> Result<(), String> {
         return flight.pause(radios);
     }
 
-    if on && flight.active {
+    if on && flight.status != FlightStatus::Off {
         flight.restore()?;
     }
     let state = if on { RadioState::On } else { RadioState::Off };
@@ -295,7 +300,7 @@ impl Flight {
         let expected = enabled.len();
         self.paused = enabled.into_iter().filter(|r| request_state(r, RadioState::Off)).collect();
         if self.paused.len() == expected && self.paused.iter().all(|r| confirm_state(r, RadioState::Off)) {
-            self.active = true;
+            self.status = FlightStatus::On;
             return Ok(());
         }
 
@@ -306,8 +311,13 @@ impl Flight {
     fn restore(&mut self) -> Result<(), String> {
         // Keep failed restorations available for the next attempt.
         self.paused.retain(|r| !(request_state(r, RadioState::On) && confirm_state(r, RadioState::On)));
-        self.active = !self.paused.is_empty();
-        if self.active { Err("Some radios couldn't be restored. Turn Flight mode off to retry.".into()) } else { Ok(()) }
+        if self.paused.is_empty() {
+            self.status = FlightStatus::Off;
+            Ok(())
+        } else {
+            self.status = FlightStatus::RestorePending;
+            Err("Some radios couldn't be restored. Turn Flight mode off to retry.".into())
+        }
     }
 }
 
