@@ -37,8 +37,11 @@ export default function Preview() {
   const [snaps, setSnaps] = useState<{ seq: number; images: Record<number, string> } | null>(null);
   const root = useRef<HTMLDivElement>(null);
   const animate = useRef(true); // first layout of a new hover animates in
+  const latest = useRef(0);
 
   useEvent<Show>("preview-show", (next) => {
+    if (next.seq <= latest.current) return;
+    latest.current = next.seq;
     animate.current = true;
     setLeaving(false);
     setSnaps({ seq: next.seq, images: {} });
@@ -100,36 +103,36 @@ export default function Preview() {
       {show?.items.map((item, i) => {
         const snapshot = (snaps?.seq === show.seq ? snaps.images[item.hwnd] : undefined) ?? item.snapshot;
         return (
-        <div
-          key={item.hwnd}
-          className="pv-card"
-          style={{ "--i": i, width: thumbWidth(item.aspect) } as React.CSSProperties}
-          onClick={() => invoke("preview_activate", { hwnd: item.hwnd })}
-          title={item.title}
-        >
-          <div className="pv-head">
-            {show.icon && <img className="pv-icon" src={show.icon} alt="" draggable={false} />}
-            <span className="pv-title">{item.title}</span>
-            <button
-              className="pv-close"
-              title="Close window"
-              onClick={(e) => {
-                e.stopPropagation();
-                closeWindow(item.hwnd);
-              }}
-            >
-              <I.Close size={14} />
-            </button>
+          <div
+            key={item.hwnd}
+            className="pv-card"
+            style={{ "--i": i, width: thumbWidth(item.aspect) } as React.CSSProperties}
+            onClick={() => invoke("preview_activate", { hwnd: item.hwnd })}
+            title={item.title}
+          >
+            <div className="pv-head">
+              {show.icon && <img className="pv-icon" src={show.icon} alt="" draggable={false} />}
+              <span className="pv-title">{item.title}</span>
+              <button
+                className="pv-close"
+                title="Close window"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  closeWindow(item.hwnd);
+                }}
+              >
+                <I.Close size={14} />
+              </button>
+            </div>
+            {/* Layers, bottom to top: the app icon, the last-seen snapshot of the
+                window, then the live picture Windows draws over both. An app
+                that stopped drawing (covered Spotify, Chromium apps…) shows its
+                snapshot; one that never could be captured shows its icon. */}
+            <div className="pv-thumb" data-hwnd={item.hwnd} style={{ height: THUMB_H }}>
+              {show.icon && <img className="pv-fallback" src={show.icon} alt="" draggable={false} />}
+              {snapshot && <img className="pv-snap" src={snapshot} alt="" draggable={false} />}
+            </div>
           </div>
-          {/* Layers, bottom to top: the app icon, the last-seen snapshot of the
-              window, then the live picture Windows draws over both. An app
-              that stopped drawing (covered Spotify, Chromium apps…) shows its
-              snapshot; one that never could be captured shows its icon. */}
-          <div className="pv-thumb" data-hwnd={item.hwnd} style={{ height: THUMB_H }}>
-            {show.icon && <img className="pv-fallback" src={show.icon} alt="" draggable={false} />}
-            {snapshot && <img className="pv-snap" src={snapshot} alt="" draggable={false} />}
-          </div>
-        </div>
         );
       })}
     </div>

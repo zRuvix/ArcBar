@@ -76,6 +76,19 @@ export function AppsWidget() {
   const flipFrom = useRef<Map<string, number> | null>(null);
   useEvent("pinned-changed", () => setTick((t) => t + 1));
   useEvent<string>("pin-error", setPinError);
+  useEffect(() => {
+    const viewport = scroll.current;
+    if (!viewport) return;
+    const onWheel = (event: WheelEvent) => {
+      if (event.ctrlKey || event.shiftKey || event.deltaX || !event.deltaY || dragRef.current?.active) return;
+      if (viewport.scrollWidth <= viewport.clientWidth) return;
+      const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? viewport.clientWidth : 1;
+      viewport.scrollLeft += event.deltaY * unit;
+      event.preventDefault();
+    };
+    viewport.addEventListener("wheel", onWheel, { passive: false });
+    return () => viewport.removeEventListener("wheel", onWheel);
+  }, []);
 
   // Instant refresh on window events. Windows reports a new window before it
   // has its title or is visible, so look again a moment later too.
@@ -282,67 +295,67 @@ export function AppsWidget() {
     <div className="apps-scroll" ref={scroll}>
       {pinError && <div className="app-error" role="alert" title={pinError}>{pinError}</div>}
       <div className="apps">
-      {list.map((app, i) => {
-        const icon = icons[app.path];
-        const cls = [
-          "tile app",
-          app.active && "is-active",
-          app.windows.length > 1 && "is-multi",
-          app.windows.length === 0 && "is-closed",
-          attention[app.key] && "has-attention",
-          drag?.active && drag.key === app.key && "is-dragging",
-          drag?.active && "is-reordering",
-        ]
-          .filter(Boolean)
-          .join(" ");
-        return (
-          <button
-            key={app.key}
-            ref={(el) => {
-              if (el) tiles.current.set(app.key, el);
-              else tiles.current.delete(app.key);
-            }}
-            className={cls}
-            style={
-              {
-                "--app": colors[app.path] ?? "rgba(255, 255, 255, 0.9)",
-                translate: `${shift(app, i)}px 0`,
-              } as React.CSSProperties
-            }
-            title={app.pinned ? `${app.name} (pinned)` : app.name}
-            onClick={() => click(app)}
-            onPointerEnter={() => hoverIn(app)}
-            onPointerLeave={hoverOut}
-            onContextMenu={(e) => {
-              e.preventDefault();
-              e.stopPropagation();
-              closePreview();
-              invoke("app_menu", {
-                path: app.path,
-                windows: app.windows,
-                pinned: app.pinned,
-                pinnable: app.pinnable,
-              });
-            }}
-            draggable={false}
-            onPointerDown={(e) => startDrag(e, app)}
-            onPointerMove={moveDrag}
-            onPointerUp={(e) => endDrag(e)}
-            onPointerCancel={(e) => endDrag(e, true)}
-            onLostPointerCapture={(e) => endDrag(e, true)}
-          >
-            {icon ? (
-              <img key={attention[app.key] ?? 0} src={icon} alt="" draggable={false} />
-            ) : icon === null ? (
-              <span className="letter">{app.name.charAt(0).toUpperCase()}</span>
-            ) : (
-              <span className="icon-loading" aria-hidden />
-            )}
-            <span className="dot" aria-hidden />
-            {attention[app.key] && <span className="badge-attn" aria-label="Wants attention" />}
-          </button>
-        );
-      })}
+        {list.map((app, i) => {
+          const icon = icons[app.path];
+          const cls = [
+            "tile app",
+            app.active && "is-active",
+            app.windows.length > 1 && "is-multi",
+            app.windows.length === 0 && "is-closed",
+            attention[app.key] && "has-attention",
+            drag?.active && drag.key === app.key && "is-dragging",
+            drag?.active && "is-reordering",
+          ]
+            .filter(Boolean)
+            .join(" ");
+          return (
+            <button
+              key={app.key}
+              ref={(el) => {
+                if (el) tiles.current.set(app.key, el);
+                else tiles.current.delete(app.key);
+              }}
+              className={cls}
+              style={
+                {
+                  "--app": colors[app.path] ?? "rgba(255, 255, 255, 0.9)",
+                  translate: `${shift(app, i)}px 0`,
+                } as React.CSSProperties
+              }
+              title={app.pinned ? `${app.name} (pinned)` : app.name}
+              onClick={() => click(app)}
+              onPointerEnter={() => hoverIn(app)}
+              onPointerLeave={hoverOut}
+              onContextMenu={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                closePreview();
+                invoke("app_menu", {
+                  path: app.path,
+                  windows: app.windows,
+                  pinned: app.pinned,
+                  pinnable: app.pinnable,
+                });
+              }}
+              draggable={false}
+              onPointerDown={(e) => startDrag(e, app)}
+              onPointerMove={moveDrag}
+              onPointerUp={(e) => endDrag(e)}
+              onPointerCancel={(e) => endDrag(e, true)}
+              onLostPointerCapture={(e) => endDrag(e, true)}
+            >
+              {icon ? (
+                <img key={attention[app.key] ?? 0} src={icon} alt="" draggable={false} />
+              ) : icon === null ? (
+                <span className="letter">{app.name.charAt(0).toUpperCase()}</span>
+              ) : (
+                <span className="icon-loading" aria-hidden />
+              )}
+              <span className="dot" aria-hidden />
+              {attention[app.key] && <span className="badge-attn" aria-label="Wants attention" />}
+            </button>
+          );
+        })}
       </div>
     </div>
   );
