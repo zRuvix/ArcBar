@@ -172,43 +172,22 @@ pub fn items(own: Option<isize>, pinned: &[String]) -> Vec<AppEntry> {
     out.extend(running);
     let mut out = arrange(out);
     out.iter_mut().for_each(fill_aumid);
+    // Discord's pings, read from its server sidebar (discord.rs).
     for a in out.iter_mut().filter(|a| is_discord(&a.path)) {
-        a.mentions = title_mentions(&a.path);
+        a.mentions = crate::discord::mentions(&a.path);
     }
     out
 }
 
 /// Discord, its PTB or Canary build.
-fn is_discord(path: &str) -> bool {
+pub(crate) fn is_discord(path: &str) -> bool {
     let file = path.rsplit(['\\', '/']).next().unwrap_or("").to_ascii_lowercase();
     matches!(file.as_str(), "discord.exe" | "discordptb.exe" | "discordcanary.exe")
 }
 
-/// The count at the start of a window title: "(3) #general | Server - Discord" → 3.
-fn title_count(title: &str) -> Option<u32> {
-    let rest = title.trim_start().strip_prefix('(')?;
-    let digits: String = rest.chars().take_while(|c| c.is_ascii_digit()).collect();
-    let after = &rest[digits.len()..];
-    if digits.is_empty() || !(after.starts_with(')') || after.starts_with("+)")) {
-        return None;
-    }
-    digits.parse().ok().filter(|&n| n > 0)
-}
-
-/// Unread mentions an app shows in the title of any of its windows, hidden
-/// ones included (Discord keeps its window when closed to the tray).
-fn title_mentions(path: &str) -> Option<u32> {
-    let mut hwnds: Vec<HWND> = Vec::new();
-    unsafe {
-        let _ = EnumWindows(Some(collect), LPARAM(&mut hwnds as *mut _ as isize));
-    }
-    hwnds
-        .into_iter()
-        // The title check is cheap; only then look up whose window it is.
-        .filter_map(|h| title_count(&window_title(h)).map(|n| (h, n)))
-        .filter(|&(h, _)| process_path(h).is_some_and(|p| p.eq_ignore_ascii_case(path)))
-        .map(|(_, n)| n)
-        .max()
+/// A window's title, by handle number.
+pub(crate) fn window_title_of(h: isize) -> String {
+    window_title(HWND(h as *mut c_void))
 }
 
 fn fill_aumid(a: &mut AppEntry) {
@@ -385,7 +364,7 @@ fn window_title(hwnd: HWND) -> String {
     }
 }
 
-fn process_path(hwnd: HWND) -> Option<String> {
+pub(crate) fn process_path(hwnd: HWND) -> Option<String> {
     unsafe {
         let mut pid = 0u32;
         GetWindowThreadProcessId(hwnd, Some(&mut pid));
@@ -899,13 +878,9 @@ mod tests {
     }
 
     #[test]
-    fn reads_the_count_at_the_start_of_a_title() {
-        assert_eq!(title_count("(3) #general | Server - Discord"), Some(3));
-        assert_eq!(title_count("(99+) Friends - Discord"), Some(99));
-        assert_eq!(title_count("😗<3 | The Upside Down - Discord"), None);
-        assert_eq!(title_count("(0) Discord"), None);
-        assert_eq!(title_count("(beta) notes"), None);
+    fn knows_discord_builds() {
         assert!(is_discord(r"C:\Users\x\AppData\Local\Discord\app-1.0.9271\Discord.exe"));
+        assert!(is_discord(r"C:\Users\x\AppData\Local\DiscordPTB\app-1.0.1230\DiscordPTB.exe"));
         assert!(!is_discord(r"C:\Program Files\Brave\brave.exe"));
     }
 

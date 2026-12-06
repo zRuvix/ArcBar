@@ -1,5 +1,6 @@
 mod appbar;
 mod bluetooth;
+mod discord;
 mod media;
 mod apps;
 mod settings;
@@ -840,6 +841,7 @@ pub fn run() {
                 shellhook::install(app.handle(), h); // live window / attention events
             }
             notifications::start(app.handle()); // toasts and badges → red dot on the app
+            discord::start(); // Discord's unread mentions → red count on its icon
             bar.show()?;
 
             create_popup_menu(app.handle())?;
