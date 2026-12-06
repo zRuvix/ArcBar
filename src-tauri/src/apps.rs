@@ -89,18 +89,47 @@ static LAST_FOREGROUND: Mutex<isize> = Mutex::new(0);
 /// an app never moves it. Apps drop out when they close; relaunching appends.
 static ORDER: Mutex<Vec<String>> = Mutex::new(Vec::new());
 
-/// Drag a running (unpinned) app: move it before `before` (another app's key),
-/// or to the end. Reordering never pins it; the order lasts while it runs.
-pub fn place_running(key: &str, before: Option<&str>) {
-    let mut order = ORDER.lock().unwrap();
-    let Some(from) = order.iter().position(|k| k == key) else { return };
-    let moved = order.remove(from);
-    let to = before.and_then(|b| order.iter().position(|k| k == b)).unwrap_or(order.len());
-    order.insert(to, moved);
+/// The whole row as you last arranged it by dragging (tile keys, lowercase).
+/// Any tile, pinned or not, can sit anywhere; dragging never pins or unpins.
+/// Kept while Arcbar runs; pins also save their order to settings.
+static ROW: Mutex<Vec<String>> = Mutex::new(Vec::new());
+
+/// A drop on the bar: remember the row in its new order.
+pub fn set_row(keys: Vec<String>) {
+    *ROW.lock().unwrap() = keys.into_iter().map(|k| k.to_lowercase()).collect();
+}
+
+/// Lay `base` (pins, then running apps) out in your dragged order. Tiles you
+/// haven't arranged go where they would anyway: an app that just opened at
+/// the end, a new pin after the last pin.
+fn arrange(base: Vec<AppEntry>) -> Vec<AppEntry> {
+    let mut row = ROW.lock().unwrap();
+    if row.is_empty() {
+        return base;
+    }
+    let key = |a: &AppEntry| a.key.to_lowercase();
+    // Forget closed apps, so reopening one starts fresh at the end.
+    row.retain(|k| base.iter().any(|a| &key(a) == k));
+    let rank = |a: &AppEntry| row.iter().position(|k| *k == key(a));
+
+    let mut out: Vec<AppEntry> = Vec::with_capacity(base.len());
+    let mut placed: Vec<AppEntry> = base.iter().filter(|a| rank(a).is_some()).cloned().collect();
+    placed.sort_by_key(|a| rank(a));
+    out.extend(placed);
+    for a in base.iter().filter(|a| rank(a).is_none()) {
+        if a.pinned {
+            // A new pin: after the last pin.
+            let last_pin = out.iter().rposition(|o| o.pinned);
+            out.insert(last_pin.map_or(0, |j| j + 1), a.clone());
+        } else {
+            out.push(a.clone()); // a newly opened app: at the end
+        }
+    }
+    out
 }
 
 /// Pinned apps first (in your order, running or not), then other running apps
-/// in the order they opened (or where you dragged them).
+/// in the order they opened — then rearranged as you dragged them.
 pub fn items(own: Option<isize>, pinned: &[String]) -> Vec<AppEntry> {
     let mut running = list(own);
 
@@ -137,6 +166,7 @@ pub fn items(own: Option<isize>, pinned: &[String]) -> Vec<AppEntry> {
         }
     }
     out.extend(running);
+    let mut out = arrange(out);
     out.iter_mut().for_each(fill_aumid);
     out
 }
@@ -807,3 +837,32 @@ fn send_keys(keys: &[(VIRTUAL_KEY, bool)]) {
     }
 }
 
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn tile(key: &str, pinned: bool) -> AppEntry {
+        AppEntry {
+            key: key.into(),
+            path: key.into(),
+            name: key.into(),
+            windows: vec![],
+            active: false,
+            pinned,
+            pinnable: true,
+            aumid: None,
+        }
+    }
+
+    #[test]
+    fn dragged_order_wins_and_new_tiles_slot_in() {
+        // An unpinned app dragged between two pins stays there and stays unpinned.
+        set_row(vec!["a".into(), "t3".into(), "b".into()]);
+        let base = vec![tile("A", true), tile("B", true), tile("t3", false), tile("new", false)];
+        let out = arrange(base);
+        let keys: Vec<_> = out.iter().map(|a| a.key.as_str()).collect();
+        assert_eq!(keys, ["A", "t3", "B", "new"]);
+        assert!(!out[1].pinned);
+    }
+}

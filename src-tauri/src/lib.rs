@@ -81,10 +81,10 @@ fn place_pin(app: AppHandle, path: String, before: Option<String>) -> Result<(),
     Ok(())
 }
 
-/// Reorder an unpinned running app among the other unpinned ones.
+/// A tile was dropped: the row's new order (tile keys), pinned or not.
 #[tauri::command]
-fn place_running(key: String, before: Option<String>) {
-    apps::place_running(&key, before.as_deref());
+fn set_row(keys: Vec<String>) {
+    apps::set_row(keys);
 }
 
 #[tauri::command]
@@ -756,7 +756,7 @@ pub fn run() {
             activate_app,
             launch_app,
             place_pin,
-            place_running,
+            set_row,
             app_menu,
             open_start,
             show_menu,
