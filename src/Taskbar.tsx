@@ -449,23 +449,31 @@ export function BatteryWidget() {
   );
 }
 
-/** The bar's battery: an upright cell with a cap on top, filled from the
- *  bottom to the level, the percentage written inside. */
+/** One wave crest repeated, twice as wide as the tile so it can slide. */
+const WAVE = "M0 6 Q 10 0 20 6 T 40 6 T 60 6 T 80 6 V 12 H 0 Z";
+
+/** The bar's battery: a smooth rounded tile that fills from the bottom like
+ *  a gauge, its surface a soft double wave, with the level (and a bolt while
+ *  charging) written across it. The waves roll while charging. */
 function TallBattery({ pct, charging }: { pct: number; charging: boolean }) {
   const level = Math.min(100, Math.max(0, pct));
   return (
-    <span className={`battery-tall battery--${batteryTone(level, charging)}`} aria-hidden>
-      <span className="battery-tall-fill" style={{ height: `${level}%` }} />
+    <span className={`battery-tall battery--${batteryTone(level, charging)}${charging ? " is-charging" : ""}`} aria-hidden>
+      <span className="battery-tall-fill" style={{ height: `${level}%` }}>
+        <svg className="battery-tall-wave battery-tall-wave--back" viewBox="0 0 80 12" preserveAspectRatio="none">
+          <path d={WAVE} />
+        </svg>
+        <svg className="battery-tall-wave" viewBox="0 0 80 12" preserveAspectRatio="none">
+          <path d={WAVE} />
+        </svg>
+      </span>
       <span className="battery-tall-pct">
         {charging && (
-          <svg className="battery-tall-bolt" viewBox="0 0 10 14" width="7" height="10">
+          <svg viewBox="0 0 10 14" width="7" height="10">
             <path d="M6 0 0 8h4l-1 6 7-9H6l1-5z" fill="currentColor" />
           </svg>
         )}
-        <span>
-          {level}
-          <small>%</small>
-        </span>
+        {level}
       </span>
     </span>
   );
