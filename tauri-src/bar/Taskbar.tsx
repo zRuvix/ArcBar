@@ -13,6 +13,9 @@ import {
 
 /* ------------------------------------------------------------------ taskbar */
 
+/** Fired on window once the app row has its apps and icons (first open). */
+export const APPS_READY = "arcbar-apps-ready";
+
 /** Start button: click opens Start, click again closes it (handled in Rust).
  *  Its artwork is picked in Settings › Appearance (StartIcons.tsx). */
 export function StartWidget() {
@@ -37,6 +40,21 @@ export function AppsWidget() {
   const [tick, setTick] = useState(0);
   const items = usePoll<RunningApp[]>("taskbar_items", 800, tick);
   const icons = useIcons(items);
+  // First open: tell the bar once the apps and their icons are here, so it
+  // slides in complete instead of filling in on screen (Bar.tsx).
+  const announced = useRef(false);
+  useEffect(() => {
+    if (announced.current || !items) return;
+    const announce = () => {
+      if (announced.current) return;
+      announced.current = true;
+      window.dispatchEvent(new Event(APPS_READY));
+    };
+    if (items.every((a) => icons[a.path] !== undefined)) return announce();
+    // Some icons are slow: don't hold the bar back for long.
+    const id = window.setTimeout(announce, 500);
+    return () => window.clearTimeout(id);
+  }, [items, icons]);
   const colors = useIconColors(icons);
   // Reordering is a pointer-driven drag (not the browser's drag-and-drop, which
   // drags a ghost image and swaps tiles erratically): the real tile follows
@@ -345,6 +363,7 @@ export function AppsWidget() {
               style={
                 {
                   "--app": colors[app.path] ?? "rgba(255, 255, 255, 0.9)",
+                  "--i": i,
                   translate: `${shift(app, i)}px 0`,
                 } as React.CSSProperties
               }

@@ -67,6 +67,12 @@
 .dock-shell.is-out { opacity: 0; }
 .dock-shell.is-out.from-bottom { translate: 0 96px; }
 .dock-shell.is-out.from-top { translate: 0 -96px; }
+/* First open (Bar.tsx): a quicker glide in, so the apps that follow aren't kept waiting. */
+.dock-shell.is-intro {
+  transition:
+    translate 900ms cubic-bezier(0.16, 1, 0.3, 1),
+    opacity 600ms cubic-bezier(0.22, 1, 0.36, 1);
+}
 
 /* Plain-CSS stand-ins for the Tailwind utilities in the original. */
 .lg-root {

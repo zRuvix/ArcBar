@@ -580,3 +580,42 @@
 }
 .resize-grip:hover::after,
 .resize-grip:active::after { opacity: 1; }
+
+/* ------------------------------------------------------------- first open */
+/* Bar.tsx adds .is-intro until the opening has played. While the bar glides
+   in, the apps settle in one after another (--i is each tile's place), moving
+   the same way as the bar, and the widgets follow. Nothing moves until the
+   bar is on its way (.is-out holds them). */
+
+.is-intro .app:not(.is-vanishing) {
+  animation: app-intro 520ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  animation-delay: calc(160ms + min(var(--i, 0), 14) * 38ms);
+}
+.is-intro [data-zone] > *,
+.is-intro .start {
+  animation: item-intro 560ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+.is-intro .start { animation-delay: 90ms; }
+.is-intro [data-zone] > * { animation-delay: 380ms; }
+.is-intro [data-zone] > :nth-child(2) { animation-delay: 430ms; }
+.is-intro [data-zone] > :nth-child(3) { animation-delay: 480ms; }
+.is-intro [data-zone] > :nth-child(4) { animation-delay: 530ms; }
+.is-intro [data-zone] > :nth-child(n + 5) { animation-delay: 580ms; }
+.is-out .app,
+.is-out [data-zone] > *,
+.is-out .start { animation-play-state: paused; }
+
+@keyframes app-intro {
+  from { opacity: 0; transform: translateY(var(--intro-y, -10px)) scale(0.86); }
+}
+@keyframes item-intro {
+  from { opacity: 0; transform: translateY(var(--intro-y, -10px)); }
+}
+/* Docked at the bottom, things rise into place instead. */
+.stage--bottom { --intro-y: 10px; }
+
+/* An icon that arrives after its tile is showing fades in, not pops. */
+.app img { animation: icon-in 260ms ease-out; }
+@keyframes icon-in {
+  from { opacity: 0; }
+}
