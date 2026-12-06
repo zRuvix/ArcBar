@@ -1,7 +1,7 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { ArrowDownSquare, ArrowUpSquare, Setting2 } from "reicon-react";
-import { BatteryIcon } from "./components/BatteryIcon";
+import { batteryTone } from "./components/BatteryIcon";
 import { Duo } from "./lib/Duo";
 import {
   useAppearance,
@@ -444,12 +444,28 @@ export function BatteryWidget() {
       title={pct === null ? title : `${title} · ${pct}% ${b?.charging ? "charging" : "remaining"}`}
       onClick={() => (look.own_quick ? invoke("toggle_quick") : invoke("system_panel", { kind: "quick" }))}
     >
-      {pct === null ? <Duo icon={Setting2} size={22} /> : (
-        <>
-          <BatteryIcon pct={pct} charging={b?.charging} />
-          <span className="battery-pct">{pct}%</span>
-        </>
-      )}
+      {pct === null ? <Duo icon={Setting2} size={22} /> : <TallBattery pct={pct} charging={!!b?.charging} />}
     </button>
+  );
+}
+
+/** The bar's battery: an upright cell with a cap on top, filled from the
+ *  bottom to the level, the percentage written inside. */
+function TallBattery({ pct, charging }: { pct: number; charging: boolean }) {
+  const level = Math.min(100, Math.max(0, pct));
+  return (
+    <span className={`battery-tall battery--${batteryTone(level, charging)}`} aria-hidden>
+      <span className="battery-tall-fill" style={{ height: `${level}%` }} />
+      <span className="battery-tall-pct">
+        {level}
+        {charging ? (
+          <svg viewBox="0 0 10 14" width="6" height="9">
+            <path d="M6 0 0 8h4l-1 6 7-9H6l1-5z" fill="currentColor" />
+          </svg>
+        ) : (
+          <small>%</small>
+        )}
+      </span>
+    </span>
   );
 }
