@@ -80,6 +80,9 @@ pub struct AppEntry {
     /// AppUserModelID: how Windows names the app in notifications, so a toast
     /// or badge can be matched to its icon here.
     aumid: Option<String>,
+    /// Unread mentions and DMs the app reports, shown as a red badge with the
+    /// count. Discord only for now: it writes the count into its window title.
+    mentions: Option<u32>,
 }
 
 /// Last foreground window that wasn't the bar (clicking the bar steals focus).
@@ -161,6 +164,7 @@ pub fn items(own: Option<isize>, pinned: &[String]) -> Vec<AppEntry> {
                 pinned: true,
                 pinnable: true,
                 aumid: None,
+                mentions: None,
             }),
             None => {} // uninstalled: skip quietly
         }
@@ -168,7 +172,43 @@ pub fn items(own: Option<isize>, pinned: &[String]) -> Vec<AppEntry> {
     out.extend(running);
     let mut out = arrange(out);
     out.iter_mut().for_each(fill_aumid);
+    for a in out.iter_mut().filter(|a| is_discord(&a.path)) {
+        a.mentions = title_mentions(&a.path);
+    }
     out
+}
+
+/// Discord, its PTB or Canary build.
+fn is_discord(path: &str) -> bool {
+    let file = path.rsplit(['\\', '/']).next().unwrap_or("").to_ascii_lowercase();
+    matches!(file.as_str(), "discord.exe" | "discordptb.exe" | "discordcanary.exe")
+}
+
+/// The count at the start of a window title: "(3) #general | Server - Discord" → 3.
+fn title_count(title: &str) -> Option<u32> {
+    let rest = title.trim_start().strip_prefix('(')?;
+    let digits: String = rest.chars().take_while(|c| c.is_ascii_digit()).collect();
+    let after = &rest[digits.len()..];
+    if digits.is_empty() || !(after.starts_with(')') || after.starts_with("+)")) {
+        return None;
+    }
+    digits.parse().ok().filter(|&n| n > 0)
+}
+
+/// Unread mentions an app shows in the title of any of its windows, hidden
+/// ones included (Discord keeps its window when closed to the tray).
+fn title_mentions(path: &str) -> Option<u32> {
+    let mut hwnds: Vec<HWND> = Vec::new();
+    unsafe {
+        let _ = EnumWindows(Some(collect), LPARAM(&mut hwnds as *mut _ as isize));
+    }
+    hwnds
+        .into_iter()
+        // The title check is cheap; only then look up whose window it is.
+        .filter_map(|h| title_count(&window_title(h)).map(|n| (h, n)))
+        .filter(|&(h, _)| process_path(h).is_some_and(|p| p.eq_ignore_ascii_case(path)))
+        .map(|(_, n)| n)
+        .max()
 }
 
 fn fill_aumid(a: &mut AppEntry) {
@@ -269,6 +309,7 @@ pub fn list(own: Option<isize>) -> Vec<AppEntry> {
                 pinned: false,
                 pinnable: false,
                 aumid: None,
+                mentions: None,
             });
             continue;
         }
@@ -286,6 +327,7 @@ pub fn list(own: Option<isize>) -> Vec<AppEntry> {
                 pinned: false,
                 pinnable: true,
                 aumid: None,
+                mentions: None,
             }),
         }
     }
@@ -852,7 +894,19 @@ mod tests {
             pinned,
             pinnable: true,
             aumid: None,
+            mentions: None,
         }
+    }
+
+    #[test]
+    fn reads_the_count_at_the_start_of_a_title() {
+        assert_eq!(title_count("(3) #general | Server - Discord"), Some(3));
+        assert_eq!(title_count("(99+) Friends - Discord"), Some(99));
+        assert_eq!(title_count("😗<3 | The Upside Down - Discord"), None);
+        assert_eq!(title_count("(0) Discord"), None);
+        assert_eq!(title_count("(beta) notes"), None);
+        assert!(is_discord(r"C:\Users\x\AppData\Local\Discord\app-1.0.9271\Discord.exe"));
+        assert!(!is_discord(r"C:\Program Files\Brave\brave.exe"));
     }
 
     #[test]

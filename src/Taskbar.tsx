@@ -357,7 +357,14 @@ export function AppsWidget() {
                 <span className="icon-loading" aria-hidden />
               )}
               <span className="dot" aria-hidden />
-              {attention[app.key] && <span className="badge-attn" aria-label="Wants attention" />}
+              {app.mentions ? (
+                // The count stays until you read them in the app; it replaces the plain dot.
+                <span key={app.mentions} className="badge-count" aria-label={`${app.mentions} unread mentions`}>
+                  {app.mentions > 99 ? "99+" : app.mentions}
+                </span>
+              ) : (
+                attention[app.key] && <span className="badge-attn" aria-label="Wants attention" />
+              )}
             </button>
           );
         })}

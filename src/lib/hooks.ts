@@ -17,6 +17,8 @@ export type RunningApp = {
   pinnable: boolean;
   /** AppUserModelID: how notifications name this app. */
   aumid: string | null;
+  /** Unread mentions and DMs (Discord), shown as a red badge with the count. */
+  mentions: number | null;
 };
 
 /** Call a Rust command now and every `ms`. Pass `null` as cmd to skip.
