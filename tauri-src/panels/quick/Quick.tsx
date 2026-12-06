@@ -28,7 +28,7 @@ type BtDevice = {
   battery: number | null;
   can_connect: boolean;
 };
-type Page = "main" | "bluetooth" | "app" | "sound";
+type Page = "main" | "bluetooth" | "sound";
 
 /** An output device (sound.rs `Output`). */
 type SoundOutput = { id: string; name: string; default: boolean };
@@ -65,7 +65,8 @@ export default function Quick() {
 
   // Background apps (what the bar's app tray used to show).
   const [bgApps, setBgApps] = useState<TrayApp[]>([]);
-  const [bgFocus, setBgFocus] = useState<TrayApp | null>(null); // right-clicked
+  // Right-clicked app: its Open / Quit popover, placed in panel px.
+  const [bgMenu, setBgMenu] = useState<{ app: TrayApp; x: number; y: number } | null>(null);
   const [bgError, setBgError] = useState("");
   const [bgQuitting, setBgQuitting] = useState(false);
   const loadBg = () => invoke<TrayApp[]>("get_tray_apps").then(setBgApps).catch(() => {});
@@ -89,7 +90,7 @@ export default function Quick() {
     setArmed(true);
     showNext.current = true;
     setOpens((n) => n + 1);
-    setBgFocus(null);
+    setBgMenu(null);
     setBgError("");
     load();
     loadBg();
@@ -133,12 +134,23 @@ export default function Quick() {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== "Escape") return;
-      if (page !== "main") setPage("main");
+      if (bgMenu) setBgMenu(null);
+      else if (page !== "main") setPage("main");
       else invoke("toggle_quick");
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [page]);
+  }, [page, bgMenu]);
+
+  // A click anywhere outside the popover closes it.
+  useEffect(() => {
+    if (!bgMenu) return;
+    const onDown = (e: PointerEvent) => {
+      if (!(e.target as HTMLElement).closest(".qk-pop")) setBgMenu(null);
+    };
+    window.addEventListener("pointerdown", onDown, true);
+    return () => window.removeEventListener("pointerdown", onDown, true);
+  }, [bgMenu]);
 
   const radio = async (kind: "wifi" | "bluetooth" | "all", on: boolean) => {
     if (radioBusy.current) return;
@@ -160,7 +172,7 @@ export default function Quick() {
     setBgError("");
     try {
       await invoke("tray_quit", { path: app.path });
-      setPage("main");
+      setBgMenu(null);
     } catch (error) {
       setBgError(String(error));
     } finally {
@@ -297,13 +309,16 @@ export default function Quick() {
                     <button
                       key={app.path}
                       className="qk-bg-app"
-                      title={`${app.name}\nRight-click to quit`}
+                      title={`${app.name}\nRight-click for Open and Quit`}
                       onClick={() => openBg(app)}
                       onContextMenu={(e) => {
                         e.preventDefault();
+                        // Centred over the icon, kept inside the panel.
+                        const panel = root.current!.getBoundingClientRect();
+                        const icon = e.currentTarget.getBoundingClientRect();
+                        const x = Math.min(Math.max(icon.left + icon.width / 2 - panel.left, 112), panel.width - 112);
                         setBgError("");
-                        setBgFocus(app);
-                        setPage("app");
+                        setBgMenu({ app, x, y: icon.top - panel.top - 6 });
                       }}
                     >
                       <BgIcon app={app} size={22} />
@@ -343,47 +358,39 @@ export default function Quick() {
             onOutputChanged={load}
           />
         </section>
-
-        {/* ---------------------------------------------------- background app page */}
-        <section className="qk-page qk-page--app" aria-hidden={page !== "app"} inert={page !== "app"}>
-          {bgFocus && (
-            <div className="qk-sub">
-              <header className="qk-head qk-sub-head">
-                <button className="qk-icon-btn qk-back" onClick={() => setPage("main")} title="Back">
-                  <I.ChevronLeft size={18} />
-                </button>
-                <span className="qk-head-text">
-                  <span className="qk-eyebrow">Background app</span>
-                  <span className="qk-title qk-bg-title">
-                    <BgIcon app={bgFocus} size={24} />
-                    <span>{bgFocus.name}</span>
-                  </span>
-                </span>
-              </header>
-              <div className="qk-list">
-                <button className="qk-row qk-bg-action" onClick={() => openBg(bgFocus)}>
-                  <span className="qk-row-icon">
-                    <I.Open size={17} />
-                  </span>
-                  <span className="qk-row-name">Open</span>
-                </button>
-                <button
-                  className="qk-row qk-bg-action is-danger"
-                  disabled={bgQuitting}
-                  onClick={() => quitBg(bgFocus)}
-                >
-                  <span className="qk-row-icon">
-                    <I.Power size={17} />
-                  </span>
-                  <span className="qk-row-name">{bgQuitting ? "Quitting…" : "Quit"}</span>
-                </button>
-              </div>
-              {bgError && <div className="action-error" role="alert">{bgError}</div>}
-            </div>
-          )}
-        </section>
       </div>
       {radioError && <div className="action-error qk-error" role="alert">{radioError}</div>}
+
+      {/* Background app popover: Open / Quit, just above the right-clicked icon. */}
+      {bgMenu && (
+        <div className="qk-pop" role="menu" style={{ left: bgMenu.x, top: bgMenu.y }}>
+          <div className="qk-pop-head">
+            <BgIcon app={bgMenu.app} size={20} />
+            <span>{bgMenu.app.name}</span>
+          </div>
+          <button
+            className="qk-pop-item"
+            role="menuitem"
+            onClick={() => {
+              setBgMenu(null);
+              openBg(bgMenu.app);
+            }}
+          >
+            <I.Open size={16} />
+            Open
+          </button>
+          <button
+            className="qk-pop-item is-danger"
+            role="menuitem"
+            disabled={bgQuitting}
+            onClick={() => quitBg(bgMenu.app)}
+          >
+            <I.Power size={16} />
+            {bgQuitting ? "Quitting…" : "Quit"}
+          </button>
+          {bgError && <div className="qk-pop-error" role="alert">{bgError}</div>}
+        </div>
+      )}
     </div>
   );
 }
