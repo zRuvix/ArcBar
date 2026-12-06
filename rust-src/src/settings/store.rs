@@ -33,6 +33,9 @@ fn read(path: &Path) -> io::Result<Settings> {
     let a = &mut s.appearance;
     let gap = a.app_gap.unwrap_or(if a.app_spacing == "compact" { 2 } else { super::DEFAULT_APP_GAP });
     a.app_gap = Some(gap.min(super::MAX_APP_GAP));
+    if !super::START_ICONS.contains(&a.start_icon.as_str()) {
+        a.start_icon = "classic".into();
+    }
     layout::normalize(&mut s);
     Ok(s)
 }

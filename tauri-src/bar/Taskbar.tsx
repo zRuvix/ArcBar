@@ -1,7 +1,9 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
+import { StartIcon } from "./StartIcons";
 import { disintegrate } from "./disintegrate";
 import {
+  useAppearance,
   useEvent,
   useIconColors,
   useIcons,
@@ -11,33 +13,14 @@ import {
 
 /* ------------------------------------------------------------------ taskbar */
 
-/** Start button: click opens Start, click again closes it (handled in Rust). */
+/** Start button: click opens Start, click again closes it (handled in Rust).
+ *  Its artwork is picked in Settings › Appearance (StartIcons.tsx). */
 export function StartWidget() {
+  const [look] = useAppearance();
   return (
     <button className="tile start" title="Start" onClick={() => invoke("open_start")}>
-      <WindowsLogo />
+      <StartIcon id={look.start_icon} size={56} />
     </button>
-  );
-}
-
-/** The Windows mark as four soft silver panes. */
-function WindowsLogo() {
-  const pane = (x: number, y: number) => (
-    <rect x={x} y={y} width="9.2" height="9.2" rx="1.6" fill="url(#arcbar-win)" />
-  );
-  return (
-    <svg className="win-logo" viewBox="0 0 24 24" width="26" height="26" aria-hidden>
-      <defs>
-        <linearGradient id="arcbar-win" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor="#ffffff" />
-          <stop offset="1" stopColor="#c4c9d2" />
-        </linearGradient>
-      </defs>
-      {pane(2.2, 2.2)}
-      {pane(12.6, 2.2)}
-      {pane(2.2, 12.6)}
-      {pane(12.6, 12.6)}
-    </svg>
   );
 }
 

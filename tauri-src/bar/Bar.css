@@ -51,7 +51,7 @@
   overflow-x: auto;
 }
 /* --app-gap: Settings › Appearance › Spacing (Bar.tsx). */
-.apps { display: flex; gap: var(--app-gap, 8px); width: max-content; padding: 3px; }
+.apps { display: flex; gap: var(--app-gap, 8px); width: max-content; padding: 5px 3px; }
 .app-error {
   position: fixed;
   z-index: 5;
@@ -84,17 +84,19 @@
 
 /* ------------------------------------------------------------- tiles */
 
+:root { --bar-item-size: 56px; }
+
 .tile,
 .cell {
   position: relative;
-  height: 56px;
+  height: var(--bar-item-size);
   border-radius: var(--r-tile);
   background: var(--pane);
   flex: none;
 }
 
 .tile {
-  width: 56px;
+  width: var(--bar-item-size);
   display: grid;
   place-items: center;
   cursor: pointer;
@@ -119,17 +121,13 @@
 .tile--small { width: 40px; color: var(--ink-dim); }
 .tile--small:hover { color: var(--ink); }
 
-/* Control panel button: two switches straight on the glass, the top one on
-   (accent), the bottom one off. On hover the knobs slide across. */
+/* Control panel button: two switches, the top one on (accent) and the bottom
+   one off. On hover the knobs slide across. */
 .tile.control-button {
   align-self: center;
-  width: 40px;
-  height: 46px;
   border-radius: 14px;
   color: var(--ink);
-  background: none;
 }
-.tile.control-button:hover { background: var(--pane); }
 .control-button .cc-track { fill: currentColor; opacity: 0.28; }
 .control-button .cc-track.is-on { fill: var(--focus, #0a84ff); opacity: 1; }
 .control-button .cc-knob { fill: #fff; transition: translate 0.35s cubic-bezier(0.34, 1.4, 0.5, 1); }
@@ -137,20 +135,21 @@
 .control-button:hover .cc-knob { translate: -2px 0; }
 .control-button:hover .cc-knob.is-off { translate: 2px 0; }
 
-.start svg { filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.4)); }
 
 /* ------------------------------------------------------------- app tiles */
 
+.app > :is(img, .letter, .icon-loading) {
+  width: var(--bar-item-size);
+  height: var(--bar-item-size);
+}
+
 .app img {
-  width: 36px;
-  height: 36px;
+  object-fit: contain;
   filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.35));
   transition: transform 0.18s var(--ease);
 }
 
 .letter {
-  width: 36px;
-  height: 36px;
   display: grid;
   place-items: center;
   border-radius: 10px;
@@ -161,13 +160,10 @@
 
 /* Icon still being fetched: a soft shimmering square instead of a letter. */
 .icon-loading {
-  width: 36px;
-  height: 36px;
   border-radius: 10px;
   background: rgba(255, 255, 255, 0.14);
   animation: icon-pulse 1.1s ease-in-out infinite alternate;
 }
-.bare-apps .app .icon-loading { width: 44px; height: 44px; }
 @keyframes icon-pulse { to { opacity: 0.45; } }
 
 /* Each app wears its own colour (--app, picked from its icon).
@@ -177,9 +173,9 @@
 .app .dot {
   position: absolute;
   left: 50%;
-  bottom: 3px;
-  width: 5px;
-  height: 5px;
+  bottom: -5px;
+  width: 4px;
+  height: 4px;
   border-radius: 3px;
   background: var(--app);
   box-shadow: 0 0 5px color-mix(in srgb, var(--app) 70%, transparent);
@@ -253,7 +249,6 @@
   display: flex;
   align-items: center;
   align-self: center;
-  height: 46px;
   padding: 0 16px;
   border-radius: 14px;
 }
@@ -331,18 +326,12 @@
 /* Themes (the glass tint and tile shades) live in themes.css. */
 
 /* ------------------------------------------------------------- bare app icons */
-/* No tile behind app icons: bigger icons standing on the glass. */
 
 .bare-apps .app {
-  width: 52px;
   background: none;
   box-shadow: none;
 }
-.bare-apps .app img,
-.bare-apps .app .letter { width: 44px; height: 44px; }
 .bare-apps .app:hover { background: none; }
-
-.bare-apps .app .dot { bottom: 0; }
 
 /* ------------------------------------------------------------- battery */
 
@@ -397,7 +386,7 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* The bar's own battery (Taskbar.tsx): a smooth rounded tile, no outline,
+/* The bar's own battery: a smooth rounded tile, no outline,
    that fills from the bottom like a gauge under a soft double wave, with the
    level written across it. No glass pill behind it: it stands on the bar. */
 .battery:has(.battery-tall),
@@ -413,7 +402,7 @@
   position: relative;
   flex: none;
   width: 38px;
-  height: 38px;
+  height: 100%;
   border-radius: 12px;
   overflow: hidden;
   display: grid;
@@ -476,14 +465,16 @@
 
 /* ------------------------------------------------------------- start tile */
 
+/* The Start tile is its artwork, edge to edge (start-icons/*.svg), rounded
+   once here so the corners stay smooth. No rim or outline. */
 .tile.start {
-  background: linear-gradient(180deg, #34373e, #18191d);
+  overflow: hidden;
+  background: none;
   box-shadow: 0 3px 10px rgba(0, 0, 0, 0.35);
+  transition: filter 0.15s var(--ease), transform 0.18s var(--ease);
 }
-.tile.start:hover { background: linear-gradient(180deg, #3d4048, #1d1e23); }
-.win-logo { filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.45)); }
-.tile.start:active .win-logo { transform: scale(0.92); }
-.win-logo { transition: transform 0.15s var(--ease); }
+.tile.start:hover { background: none; filter: brightness(1.1); }
+.start-art { display: block; width: 100%; height: 100%; }
 
 /* ------------------------------------------------------------- app motion */
 
@@ -533,12 +524,6 @@
   filter: drop-shadow(0 6px 10px rgba(0, 0, 0, 0.35));
   cursor: grabbing;
 }
-
-/* ------------------------------------------------------------- app spacing */
-
-/* Spacing between app icons is --app-gap (Settings › Appearance › Spacing). */
-/* Bare icons sit a little tighter when the spacing is small. */
-.tight-apps.bare-apps .app { width: 46px; }
 
 /* ------------------------------------------------------------- widgets */
 

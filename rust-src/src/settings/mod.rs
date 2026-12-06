@@ -52,7 +52,20 @@ pub struct Appearance {
     /// Space between app icons in pixels (0–`MAX_APP_GAP`). Missing in older
     /// files: then taken from `app_spacing`.
     pub app_gap: Option<u32>,
+    /// The Start button's artwork: one of `START_ICONS`.
+    pub start_icon: String,
 }
+
+/// Start button artwork Settings offers: tauri-src/public/start-icons/<id>.svg.
+pub const START_ICONS: &[&str] = &[
+    "classic", "windows-11", "windows-10", "windows-8", "windows-7", "windows-xp", "windows-98",
+    "fluent-blue", "midnight", "porcelain", "manga-burst", "opal-cloud", "walnut", "field-camo",
+    "sunset-drive", "deep-space", "liquid-cosmos", "confetti-party", "candy-wave", "slime-lab",
+    "circuit-board", "hypnotic-ink", "sweetheart", "magma-flow", "cloud-nine", "prism-stripe",
+    "pixel-quest", "blueprint", "terrazzo", "liquid-chrome", "alpine-ink", "racing-club",
+    // Your own picture (start-icon.png in the settings folder).
+    "custom",
+];
 
 /// The bar themes Settings offers (tauri-src/bar/themes.css draws them).
 pub const THEMES: &[&str] = &["liquid", "black", "frost", "tinted", "ocean", "aurora", "ember"];
@@ -68,6 +81,7 @@ pub struct AppearancePatch {
     own_quick: Option<bool>,
     app_spacing: Option<String>,
     app_gap: Option<u32>,
+    start_icon: Option<String>,
 }
 
 impl AppearancePatch {
@@ -79,12 +93,13 @@ impl AppearancePatch {
         if let Some(own_quick) = self.own_quick { appearance.own_quick = own_quick; }
         if let Some(spacing) = self.app_spacing { appearance.app_spacing = spacing; }
         if let Some(gap) = self.app_gap { appearance.app_gap = Some(gap.min(MAX_APP_GAP)); }
+        if let Some(icon) = self.start_icon.filter(|i| START_ICONS.contains(&i.as_str())) { appearance.start_icon = icon; }
     }
 }
 
 impl Default for Appearance {
     fn default() -> Self {
-        Appearance { style: "liquid".into(), accent: "#0a84ff".into(), app_tiles: true, own_panel: true, own_quick: true, app_spacing: "normal".into(), app_gap: Some(DEFAULT_APP_GAP) }
+        Appearance { style: "liquid".into(), accent: "#0a84ff".into(), app_tiles: true, own_panel: true, own_quick: true, app_spacing: "normal".into(), app_gap: Some(DEFAULT_APP_GAP), start_icon: "classic".into() }
     }
 }
 

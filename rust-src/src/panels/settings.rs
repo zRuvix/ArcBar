@@ -1,5 +1,7 @@
 use super::window::BROWSER_ARGS;
 use crate::settings as preferences;
+use base64::Engine;
+use std::{fs, path::PathBuf};
 use tauri::{
     window::{Effect, EffectsBuilder},
     AppHandle, Emitter, Manager, Theme, WebviewUrl, WebviewWindowBuilder,
@@ -76,6 +78,74 @@ pub(crate) async fn open_settings_window(app: AppHandle) {
 #[tauri::command]
 pub(crate) fn get_appearance(app: AppHandle) -> preferences::Appearance {
     preferences::load(&app).appearance
+}
+
+// ------------------------------------------------------------- custom Start icon
+
+/// Your own Start icon: a square PNG next to settings.json. Settings crops and
+/// scales the picture to 256 × 256 before sending it, so it stays small.
+fn custom_icon_path(app: &AppHandle) -> Result<PathBuf, String> {
+    app.path()
+        .app_config_dir()
+        .map(|dir| dir.join("start-icon.png"))
+        .map_err(|error| format!("Couldn't find Arcbar's settings folder. {error}"))
+}
+
+const PNG_DATA_URL: &str = "data:image/png;base64,";
+const MAX_ICON_BYTES: usize = 2 * 1024 * 1024;
+
+/// The custom icon as a data URL, if there is one.
+#[tauri::command]
+pub(crate) fn get_custom_start_icon(app: AppHandle) -> Option<String> {
+    let bytes = fs::read(custom_icon_path(&app).ok()?).ok()?;
+    Some(format!("{PNG_DATA_URL}{}", base64::engine::general_purpose::STANDARD.encode(bytes)))
+}
+
+fn set_start_icon(app: &AppHandle, id: &str) -> Result<(), String> {
+    let appearance = preferences::update(app, |s| {
+        s.appearance.start_icon = id.into();
+        s.appearance.clone()
+    })?;
+    let _ = app.emit("appearance-changed", appearance);
+    Ok(())
+}
+
+/// Save a new custom icon (a PNG data URL) and use it.
+#[tauri::command]
+pub(crate) fn set_custom_start_icon(app: AppHandle, data_url: String) -> Result<(), String> {
+    let encoded = data_url.strip_prefix(PNG_DATA_URL).ok_or("The icon must be a PNG image.")?;
+    let bytes = base64::engine::general_purpose::STANDARD
+        .decode(encoded)
+        .map_err(|_| "Couldn't read that image.".to_string())?;
+    if !bytes.starts_with(&[0x89, b'P', b'N', b'G', 0x0d, 0x0a, 0x1a, 0x0a]) {
+        return Err("The icon must be a PNG image.".into());
+    }
+    if bytes.len() > MAX_ICON_BYTES {
+        return Err("That image is too large. Use one under 2 MB.".into());
+    }
+    let path = custom_icon_path(&app)?;
+    if let Some(dir) = path.parent() {
+        fs::create_dir_all(dir).map_err(|error| format!("Couldn't save the icon. {error}"))?;
+    }
+    fs::write(&path, bytes).map_err(|error| format!("Couldn't save the icon. {error}"))?;
+    let _ = app.emit("start-icon-changed", ());
+    set_start_icon(&app, "custom")
+}
+
+/// Delete the custom icon; the bar goes back to the default if it was in use.
+#[tauri::command]
+pub(crate) fn remove_custom_start_icon(app: AppHandle) -> Result<(), String> {
+    let path = custom_icon_path(&app)?;
+    match fs::remove_file(&path) {
+        Ok(()) => {}
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+        Err(error) => return Err(format!("Couldn't remove the icon. {error}")),
+    }
+    let _ = app.emit("start-icon-changed", ());
+    if preferences::load(&app).appearance.start_icon == "custom" {
+        set_start_icon(&app, "classic")?;
+    }
+    Ok(())
 }
 
 #[tauri::command]

@@ -27,7 +27,6 @@ export default function Bar() {
         edge === "top" ? "from-top" : "from-bottom",
         !shown && "is-out",
         !look.app_tiles && "bare-apps",
-        (look.app_gap ?? 8) <= 4 && "tight-apps",
       ]
         .filter(Boolean)
         .join(" ")}

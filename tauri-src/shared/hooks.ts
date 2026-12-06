@@ -120,6 +120,8 @@ export type Appearance = {
   app_spacing: AppSpacing;
   /** Pixels between app icons (0–20); settings/store.rs fills it in. */
   app_gap: number;
+  /** The Start button's artwork (bar/StartIcons.tsx). */
+  start_icon: string;
 };
 export const DEFAULT_APPEARANCE: Appearance = {
   style: "liquid",
@@ -129,6 +131,7 @@ export const DEFAULT_APPEARANCE: Appearance = {
   own_quick: true,
   app_spacing: "normal",
   app_gap: 8,
+  start_icon: "classic",
 };
 
 /** Dock style, accent and icon tiles, synced across windows. */
@@ -256,4 +259,15 @@ function rgbToHsl(r: number, g: number, b: number): [number, number, number] {
   const s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
   const h = max === r ? (g - b) / d + (g < b ? 6 : 0) : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
   return [h / 6, s, l];
+}
+
+/** Your own Start icon (a PNG data URL), or null when there's none. */
+export function useCustomStartIcon() {
+  const [url, setUrl] = useState<string | null>(null);
+  const load = () => invoke<string | null>("get_custom_start_icon").then(setUrl).catch(() => {});
+  useEffect(() => {
+    load();
+  }, []);
+  useEvent("start-icon-changed", load);
+  return url;
 }

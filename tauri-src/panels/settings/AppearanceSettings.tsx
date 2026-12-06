@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
-import type { Appearance, DockStyle } from "../../shared/hooks";
+import { invoke } from "@tauri-apps/api/core";
+import { useCustomStartIcon, type Appearance, type DockStyle } from "../../shared/hooks";
+import { START_ICONS, StartIcon } from "../../bar/StartIcons";
 import { Toggle } from "./Toggle";
 import "../../bar/themes.css";
 
@@ -73,6 +75,36 @@ export function AppearanceSettings({ look, setLook }: { look: Appearance; setLoo
         </div>
       </div>
 
+      <h3>Start button</h3>
+      {/* Square artwork that fills the row at any width; the chosen one is
+          ringed and badged. */}
+      <div className="ap-card">
+        <div className="ap-icons" role="radiogroup" aria-label="Start button artwork">
+          {START_ICONS.map((icon) => {
+            const on = look.start_icon === icon.id;
+            return (
+              <button
+                key={icon.id}
+                role="radio"
+                aria-checked={on}
+                aria-label={icon.name}
+                title={icon.name}
+                className={`ap-icon-pick${on ? " is-on" : ""}`}
+                onClick={() => setLook({ start_icon: icon.id })}
+              >
+                <StartIcon id={icon.id} size={48} />
+                {on && (
+                  <span className="ap-icon-badge">
+                    <Check />
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </div>
+        <CustomIcon selected={look.start_icon === "custom"} onSelect={() => setLook({ start_icon: "custom" })} />
+      </div>
+
       <h3>Accent colour</h3>
       <AccentPicker
         value={shown.accent}
@@ -107,6 +139,113 @@ export function AppearanceSettings({ look, setLook }: { look: Appearance; setLoo
   );
 }
 
+/* ------------------------------------------------------------- custom icon */
+
+/** Saved icons are this many pixels square. */
+const ICON_PX = 256;
+/** Smaller pictures would look blurry on the bar. */
+const MIN_PX = 128;
+
+/**
+ * Your own Start icon: pick a picture, and it's cropped to a square from the
+ * middle, scaled to 256 × 256 and saved as PNG (settings.rs). Click the
+ * thumbnail to use it again after picking another icon.
+ */
+function CustomIcon({ selected, onSelect }: { selected: boolean; onSelect: () => void }) {
+  const url = useCustomStartIcon();
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const input = useRef<HTMLInputElement>(null);
+
+  const upload = async (file: File) => {
+    setError("");
+    setBusy(true);
+    try {
+      await invoke("set_custom_start_icon", { dataUrl: await squarePng(file) });
+    } catch (e) {
+      setError(String(e instanceof Error ? e.message : e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="ap-custom">
+      <button
+        className={`ap-icon-pick ap-custom-thumb${selected && url ? " is-on" : ""}${url ? "" : " is-empty"}`}
+        title={url ? "Use your icon" : "Upload an icon"}
+        aria-label={url ? "Use your icon" : "Upload an icon"}
+        onClick={() => (url ? onSelect() : input.current?.click())}
+      >
+        {url ? (
+          <img className="start-art" src={url} alt="" draggable={false} />
+        ) : (
+          <svg viewBox="0 0 12 12" width="14" height="14" aria-hidden className="ap-seg-plus">
+            <path d="M6 2v8M2 6h8" />
+          </svg>
+        )}
+        {selected && url && (
+          <span className="ap-icon-badge">
+            <Check />
+          </span>
+        )}
+      </button>
+      <span className="s-text">
+        <span className="s-label">Your own icon</span>
+        <span className="s-hint">
+          {error || `Square PNG, JPG, WebP or SVG · ${ICON_PX} × ${ICON_PX} px or larger`}
+        </span>
+      </span>
+      <input
+        ref={input}
+        type="file"
+        accept="image/png,image/jpeg,image/webp,image/svg+xml"
+        hidden
+        onChange={(e) => {
+          const file = e.target.files?.[0];
+          e.target.value = "";
+          if (file) upload(file);
+        }}
+      />
+      {url && (
+        <button className="s-button s-button--quiet" onClick={() => invoke("remove_custom_start_icon").catch((e) => setError(String(e)))}>
+          Remove
+        </button>
+      )}
+      <button className="s-button" disabled={busy} onClick={() => input.current?.click()}>
+        {busy ? "Saving…" : url ? "Replace" : "Upload"}
+      </button>
+    </div>
+  );
+}
+
+/** Crop a picture to a centred square and draw it at ICON_PX as a PNG data URL. */
+async function squarePng(file: File): Promise<string> {
+  if (file.size > 20 * 1024 * 1024) throw new Error("That file is too large. Use an image under 20 MB.");
+  const src = URL.createObjectURL(file);
+  try {
+    const img = new Image();
+    img.src = src;
+    await img.decode().catch(() => {
+      throw new Error("Couldn't open that image. Try a PNG, JPG, WebP or SVG.");
+    });
+    // SVGs without a size report 0: draw them at full size.
+    const w = img.naturalWidth || ICON_PX;
+    const h = img.naturalHeight || ICON_PX;
+    const side = Math.min(w, h);
+    if (side < MIN_PX) throw new Error(`That image is ${w} × ${h} px. Use one at least ${ICON_PX} × ${ICON_PX} px.`);
+    const canvas = document.createElement("canvas");
+    canvas.width = canvas.height = ICON_PX;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) throw new Error("Couldn't prepare the image.");
+    ctx.imageSmoothingQuality = "high";
+    ctx.drawImage(img, (w - side) / 2, (h - side) / 2, side, side, 0, 0, ICON_PX, ICON_PX);
+    return canvas.toDataURL("image/png");
+  } finally {
+    URL.revokeObjectURL(src);
+  }
+}
+
 /* ------------------------------------------------------------- preview */
 
 /** The bar as it'll look: theme, accent, tiles and spacing, over a still scene. */
@@ -119,10 +258,7 @@ function BarPreview({ look }: { look: Appearance }) {
         style={{ "--focus": look.accent, "--app-gap": `${look.app_gap}px` } as CSSProperties}
       >
         <span className="ap-start">
-          <i />
-          <i />
-          <i />
-          <i />
+          <StartIcon id={look.start_icon} size={34} />
         </span>
         <span className="ap-apps">
           {SAMPLE_APPS.map((color, i) => (

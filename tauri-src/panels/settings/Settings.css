@@ -255,14 +255,10 @@
   width: var(--tile);
   height: var(--tile);
   flex: none;
-  display: grid;
-  grid-template-columns: repeat(2, 9px);
-  gap: 3px;
-  place-content: center;
+  overflow: hidden;
   border-radius: 10px;
-  background: var(--pane);
 }
-.ap-start i { width: 9px; height: 9px; border-radius: 2.5px; background: #fff; }
+.ap-start .start-art { display: block; width: 100%; height: 100%; }
 .ap-apps { display: flex; gap: var(--app-gap, 8px); transition: gap 0.15s var(--ease); }
 .ap-app {
   position: relative;
@@ -523,3 +519,65 @@
   font-variant-numeric: tabular-nums;
 }
 .ap-value small { margin-left: 2px; font-size: 10px; font-weight: 600; color: var(--s-dim); }
+
+/* Start button gallery: square artwork filling each column. */
+/* Eight across: the 32 designs make four full rows at any width. */
+.ap-icons {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  gap: 8px;
+}
+.ap-icon-pick {
+  position: relative;
+  aspect-ratio: 1;
+  border-radius: 22%;
+  overflow: visible;
+  transition: transform 0.15s var(--ease);
+}
+.ap-icon-pick .start-art {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 22%;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3);
+}
+.ap-icon-pick:hover { transform: translateY(-2px); }
+.ap-icon-pick:active { transform: scale(0.96); }
+.ap-icon-pick.is-on .start-art { box-shadow: 0 0 0 2px rgba(20, 21, 26, 0.95), 0 0 0 4px var(--accent); }
+.ap-icon-pick:focus-visible { outline: none; }
+.ap-icon-pick:focus-visible .start-art { box-shadow: 0 0 0 2px rgba(20, 21, 26, 0.95), 0 0 0 4px #fff; }
+.ap-icon-badge {
+  position: absolute;
+  top: -5px;
+  right: -5px;
+  width: 18px;
+  height: 18px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 0 2px rgba(20, 21, 26, 0.95);
+}
+.ap-icon-badge .ap-check { width: 10px; height: 10px; }
+
+/* Your own icon: a thumbnail (or an empty dashed square), the size tip, and
+   Upload / Replace / Remove. Below the gallery, inside the same card. */
+.ap-custom {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid rgba(255, 255, 255, 0.07);
+}
+.ap-custom .s-text { flex: 1; min-width: 0; }
+.ap-custom-thumb { width: 48px; flex: none; }
+.ap-custom-thumb.is-empty {
+  display: grid;
+  place-items: center;
+  border: 1.5px dashed rgba(255, 255, 255, 0.28);
+  box-sizing: border-box;
+  color: var(--s-dim);
+}
+.ap-custom-thumb.is-empty:hover { border-color: var(--accent); }
+.ap-custom .s-button:disabled { opacity: 0.6; cursor: default; }
