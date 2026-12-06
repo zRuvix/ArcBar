@@ -5,17 +5,18 @@
 //! * when you turn the feature off in Settings,
 //! * when Arcbar quits (Windows' banners return while Arcbar isn't running),
 //! * at the next launch, if a run ended without restoring,
-//! * at once if Arcbar is killed or crashes: the recovery helper waits on a
-//!   pipe to this process and restores from the journal when it breaks.
+//! * at once if Arcbar is killed or crashes: a watcher (the recovery
+//!   helper, started outside Arcbar's process tree so killing the tree can't
+//!   take it too) waits for this process to end and restores from the journal.
 //!
 //! Notifications still reach Windows' notification store and centre either
 //! way; only the pop-up banner is Arcbar's.
 
 use std::{
-    io::{Read, Write},
+    io::Read,
     os::windows::process::CommandExt,
     path::PathBuf,
-    process::{Child, Command, Stdio},
+    process::{Command, Stdio},
     sync::Mutex,
 };
 
@@ -26,8 +27,9 @@ use super::banner_store as store;
 
 struct State {
     journal: PathBuf,
-    /// The recovery helper watching this process (restores after a crash).
-    guard: Option<Child>,
+    /// A watcher is waiting for this process to end (restores after a crash).
+    /// One per run: it restores whatever the journal holds at that moment.
+    watched: bool,
     on: bool,
 }
 
@@ -48,7 +50,7 @@ pub fn start(app: &AppHandle, on: bool) {
     if let Err(error) = store::restore(&journal) {
         eprintln!("[arcbar] restoring Windows' notification banners: {error}");
     }
-    *STATE.lock().unwrap() = Some(State { journal, guard: None, on: false });
+    *STATE.lock().unwrap() = Some(State { journal, watched: false, on: false });
     if on && let Err(error) = set_enabled(true) {
         eprintln!("[arcbar] {error}");
     }
@@ -74,10 +76,8 @@ pub fn set_enabled(on: bool) -> Result<(), String> {
         hide(s, store::known_apps())
     } else {
         s.on = false;
-        let restored = store::restore(&s.journal)
-            .map_err(|error| format!("Couldn't turn Windows' notification banners back on for every app. {error}"));
-        stop_guard(s);
-        restored
+        store::restore(&s.journal)
+            .map_err(|error| format!("Couldn't turn Windows' notification banners back on for every app. {error}"))
     }
 }
 
@@ -97,7 +97,6 @@ pub fn shutdown() {
         if let Err(error) = store::restore(&s.journal) {
             eprintln!("[arcbar] restoring Windows' notification banners: {error}");
         }
-        stop_guard(s);
     }
 }
 
@@ -131,44 +130,32 @@ fn hide(s: &State, apps: Vec<String>) -> Result<(), String> {
     Ok(())
 }
 
-/// Start the recovery helper in banner mode: it restores from the journal if
-/// this process goes away without doing it.
+/// Start the banner watcher (once per run): the recovery helper with
+/// `--banners`, which hands off to a watcher outside this process's tree and
+/// reports "N" when it's waiting.
 fn start_guard(s: &mut State) -> Result<(), String> {
-    if s.guard.as_mut().is_some_and(|c| matches!(c.try_wait(), Ok(None))) {
+    if s.watched {
         return Ok(());
     }
     let exe = std::env::current_exe()
         .map_err(|e| e.to_string())?
         .with_file_name("arcbar-taskbar-recovery.exe");
     let mut child = Command::new(exe)
-        .stdin(Stdio::piped())
+        .arg("--banners")
+        .arg(std::process::id().to_string())
+        .arg(&s.journal)
+        .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::null())
         .creation_flags(CREATE_NO_WINDOW.0)
         .spawn()
         .map_err(|error| format!("Couldn't start notification recovery. {error}"))?;
-    let request = format!("N{}\n", s.journal.display());
     let mut ack = [0];
-    let ready = child
-        .stdin
-        .as_mut()
-        .unwrap()
-        .write_all(request.as_bytes())
-        .and_then(|()| child.stdout.take().unwrap().read_exact(&mut ack));
+    let ready = child.stdout.take().unwrap().read_exact(&mut ack);
+    let _ = child.wait();
     if ready.is_err() || ack != *b"N" {
-        let _ = child.kill();
-        let _ = child.wait();
         return Err("Notification recovery didn't start.".into());
     }
-    s.guard = Some(child);
+    s.watched = true;
     Ok(())
-}
-
-/// Closing its stdin tells the helper Arcbar is done; the journal is already
-/// gone after a clean restore, so it finds nothing to do.
-fn stop_guard(s: &mut State) {
-    if let Some(mut child) = s.guard.take() {
-        drop(child.stdin.take());
-        let _ = child.wait();
-    }
 }

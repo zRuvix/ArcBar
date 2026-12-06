@@ -1,12 +1,21 @@
-//! Arcbar's recovery helper. It watches a pipe to Arcbar and, when Arcbar
-//! goes away (quit, crash or kill), puts back what Arcbar changed:
-//! * "H": hides Explorer's primary taskbar, and shows it again afterwards.
-//! * "N<journal path>" and a newline: restores Windows' notification banners from the
-//!   journal Arcbar keeps (empty or gone after a clean restore).
+//! Arcbar's recovery helper. When Arcbar goes away (quit, crash or kill), it
+//! puts back what Arcbar changed:
+//! * stdin "H": hides Explorer's primary taskbar while Arcbar's pipe is open,
+//!   and shows it again afterwards.
+//! * `--banners <arcbar pid> <journal>`: starts a banner watcher that is not
+//!   part of Arcbar's process tree (so ending Arcbar's tree, as the dev
+//!   tool's rebuild or Task Manager's "End process tree" does, can't take it
+//!   down too), confirms with "N" on stdout, and exits.
+//! * `--watch-banners <arcbar pid> <journal>`: that watcher. It waits for the
+//!   Arcbar process to end, then restores Windows' notification banners from
+//!   the journal (empty or gone after a clean restore, so nothing to do).
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 use std::{
     io::{self, Read, Write},
+    os::windows::process::CommandExt,
+    path::PathBuf,
+    process::{Command, Stdio},
     sync::mpsc::{self, RecvTimeoutError},
     thread,
     time::Duration,
@@ -30,14 +39,16 @@ use windows::{
 const INTERVAL: Duration = Duration::from_millis(250);
 
 fn main() -> io::Result<()> {
-    let mut request = [0];
-    if io::stdin().read_exact(&mut request).is_err() {
-        return Ok(());
+    let args: Vec<String> = std::env::args().collect();
+    match args.get(1).map(String::as_str) {
+        Some("--banners") => return start_banner_watch(&args),
+        Some("--watch-banners") => return watch_banners(&args),
+        _ => {}
     }
-    match &request {
-        b"H" => {}
-        b"N" => return banners(),
-        _ => return Ok(()),
+
+    let mut request = [0];
+    if io::stdin().read_exact(&mut request).is_err() || request != *b"H" {
+        return Ok(());
     }
 
     // Keep separate Arcbar instances from saving and restoring conflicting states.
@@ -48,19 +59,54 @@ fn main() -> io::Result<()> {
     result
 }
 
-/// Banner mode: confirm, wait for Arcbar to close the pipe, then restore.
-fn banners() -> io::Result<()> {
-    let mut line = Vec::new();
-    let mut byte = [0];
-    while io::stdin().read_exact(&mut byte).is_ok() && byte[0] != b'\n' {
-        line.push(byte[0]);
+/// `<pid> <journal>` from the command line.
+fn banner_args(args: &[String]) -> Option<(u32, PathBuf)> {
+    let pid = args.get(2)?.parse().ok()?;
+    let journal = PathBuf::from(args.get(3)?);
+    Some((pid, journal))
+}
+
+/// Start the watcher as its own process, outside Arcbar's tree and (where
+/// Windows allows it) outside any job Arcbar runs in, then report "N" once
+/// it's watching and exit, leaving it parentless.
+fn start_banner_watch(args: &[String]) -> io::Result<()> {
+    use windows::Win32::System::Threading::{CREATE_BREAKAWAY_FROM_JOB, CREATE_NO_WINDOW};
+    let Some((pid, journal)) = banner_args(args) else { return Ok(()) };
+    let spawn = |flags: u32| {
+        Command::new(std::env::current_exe()?)
+            .arg("--watch-banners")
+            .arg(pid.to_string())
+            .arg(&journal)
+            .stdin(Stdio::null())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::null())
+            .creation_flags(flags)
+            .spawn()
+    };
+    let mut watcher = spawn(CREATE_NO_WINDOW.0 | CREATE_BREAKAWAY_FROM_JOB.0)
+        .or_else(|_| spawn(CREATE_NO_WINDOW.0))?;
+    let mut ready = [0];
+    watcher.stdout.take().unwrap().read_exact(&mut ready)?;
+    if ready == *b"N" { send(b"N") } else { Err(io::Error::other("The banner watcher didn't start.")) }
+}
+
+/// Wait for Arcbar to end, then restore the banners from the journal.
+fn watch_banners(args: &[String]) -> io::Result<()> {
+    use windows::Win32::System::Threading::{OpenProcess, WaitForSingleObject, INFINITE, PROCESS_SYNCHRONIZE};
+    let Some((pid, journal)) = banner_args(args) else { return Ok(()) };
+    match unsafe { OpenProcess(PROCESS_SYNCHRONIZE, false, pid) } {
+        Ok(arcbar) => {
+            send(b"N")?;
+            unsafe {
+                WaitForSingleObject(arcbar, INFINITE);
+                let _ = CloseHandle(arcbar);
+            }
+        }
+        // Already gone: restore straight away.
+        Err(_) => {
+            let _ = send(b"N");
+        }
     }
-    let journal = std::path::PathBuf::from(String::from_utf8_lossy(&line).into_owned());
-    if journal.as_os_str().is_empty() {
-        return Ok(());
-    }
-    send(b"N")?;
-    let _ = io::copy(&mut io::stdin().lock(), &mut io::sink());
     banner_store::restore(&journal)
 }
 
