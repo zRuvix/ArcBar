@@ -10,6 +10,7 @@ type Entry = { id: string; label: string; icon: string; danger: boolean };
 
 const ICONS: Record<string, Icon> = {
   settings: I.Settings,
+  taskmgr: I.Activity,
   quit: I.Power,
   pin: I.Pin,
   unpin: I.PinOff,

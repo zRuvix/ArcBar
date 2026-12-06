@@ -106,6 +106,7 @@ pub(crate) fn open_bar_menu(app: &AppHandle) {
         app,
         vec![
             MenuEntry::item("settings", "Settings", "settings"),
+            MenuEntry::item("taskmgr", "Task Manager", "taskmgr"),
             MenuEntry::separator(),
             MenuEntry::danger("quit", "Quit Arcbar", "quit"),
         ],
@@ -121,6 +122,7 @@ pub(crate) async fn menu_action(app: AppHandle, id: String) {
     }
     match id.as_str() {
         "settings" => open_settings(&app),
+        "taskmgr" => crate::system::open_task_manager(),
         "quit" => app.exit(0),
         id if id.starts_with("app:") => on_app_menu(&app, id),
         _ => {} // "dismiss"

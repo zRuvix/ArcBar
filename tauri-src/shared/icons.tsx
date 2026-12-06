@@ -11,6 +11,7 @@ import type { IconComponent, IconProps } from "reicon-react/createIcon";
 
 import Accessibility from "reicon-react/icons/Accessibility";
 import AddSquare from "reicon-react/icons/AddSquare";
+import Activity from "reicon-react/icons/Activity";
 import Airplane from "reicon-react/icons/Airplane";
 import ArrowDown from "reicon-react/icons/ArrowDown";
 import ArrowLeft from "reicon-react/icons/ArrowLeft";
@@ -57,6 +58,7 @@ const filled =
 export const I = {
   // menus and small controls
   Settings: filled(Setting2),
+  Activity: filled(Activity),
   Power: filled(Power),
   Pin: filled(Pin),
   PinOff: filled(PinOff),
