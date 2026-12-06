@@ -16,6 +16,37 @@ pub struct Settings {
     pub appearance: Appearance,
     /// Pinned app exe paths, in bar order.
     pub pinned: Vec<String>,
+    /// Widgets on the bar, in order within each zone.
+    pub widgets: Vec<WidgetPlace>,
+}
+
+/// One widget on the bar: what it is and which part of the bar it sits in.
+#[derive(Serialize, Deserialize, Clone, PartialEq, Debug)]
+pub struct WidgetPlace {
+    /// "spotify"
+    pub kind: String,
+    /// "left" (after the apps) | "center" | "right" (before the tray)
+    pub zone: String,
+}
+
+pub const WIDGET_KINDS: &[&str] = &["spotify"];
+pub const ZONES: &[&str] = &["left", "center", "right"];
+
+/// Add a widget at the end of `zone` (right by default); a no-op if it's already there.
+pub fn add_widget(widgets: &mut Vec<WidgetPlace>, kind: &str) {
+    if widgets.iter().any(|w| w.kind == kind) { return; }
+    widgets.push(WidgetPlace { kind: kind.into(), zone: "right".into() });
+}
+
+/// Move a widget into `zone`, just before `before` (another widget's kind) or last.
+pub fn move_widget(widgets: &mut Vec<WidgetPlace>, kind: &str, zone: &str, before: Option<&str>) {
+    let Some(from) = widgets.iter().position(|w| w.kind == kind) else { return };
+    let mut moved = widgets.remove(from);
+    moved.zone = zone.into();
+    let index = before
+        .and_then(|b| widgets.iter().position(|w| w.kind == b && w.zone == zone))
+        .unwrap_or(widgets.len());
+    widgets.insert(index, moved);
 }
 
 #[derive(Serialize, Deserialize, Clone)]
@@ -33,6 +64,8 @@ pub struct Appearance {
     /// Clicking the battery opens Arcbar's Quick panel (volume, brightness,
     /// Wi-Fi…); off = Windows' Quick Settings.
     pub own_quick: bool,
+    /// Space between app icons: "normal" | "compact".
+    pub app_spacing: String,
 }
 
 #[derive(Deserialize)]
@@ -42,6 +75,7 @@ pub struct AppearancePatch {
     app_tiles: Option<bool>,
     own_panel: Option<bool>,
     own_quick: Option<bool>,
+    app_spacing: Option<String>,
 }
 
 impl AppearancePatch {
@@ -51,12 +85,13 @@ impl AppearancePatch {
         if let Some(app_tiles) = self.app_tiles { appearance.app_tiles = app_tiles; }
         if let Some(own_panel) = self.own_panel { appearance.own_panel = own_panel; }
         if let Some(own_quick) = self.own_quick { appearance.own_quick = own_quick; }
+        if let Some(spacing) = self.app_spacing { appearance.app_spacing = spacing; }
     }
 }
 
 impl Default for Appearance {
     fn default() -> Self {
-        Appearance { style: "liquid".into(), accent: "#0a84ff".into(), app_tiles: true, own_panel: true, own_quick: true }
+        Appearance { style: "liquid".into(), accent: "#0a84ff".into(), app_tiles: true, own_panel: true, own_quick: true, app_spacing: "normal".into() }
     }
 }
 
@@ -67,6 +102,7 @@ impl Default for Settings {
             hide_taskbar: true,
             appearance: Appearance::default(),
             pinned: Vec::new(),
+            widgets: Vec::new(),
         }
     }
 }
@@ -87,6 +123,19 @@ fn read(path: &Path) -> io::Result<Settings> {
     };
     if !matches!(s.appearance.style.as_str(), "liquid" | "black") {
         s.appearance.style = "liquid".into();
+    }
+    if !matches!(s.appearance.app_spacing.as_str(), "normal" | "compact") {
+        s.appearance.app_spacing = "normal".into();
+    }
+    // Drop unknown widgets, duplicates and bad zones from a hand-edited file.
+    let mut seen = Vec::new();
+    s.widgets.retain(|w| {
+        let keep = WIDGET_KINDS.contains(&w.kind.as_str()) && !seen.contains(&w.kind);
+        seen.push(w.kind.clone());
+        keep
+    });
+    for w in &mut s.widgets {
+        if !ZONES.contains(&w.zone.as_str()) { w.zone = "right".into(); }
     }
     Ok(s)
 }
@@ -190,6 +239,19 @@ mod tests {
         fs::create_dir(path.0.with_extension("tmp")).unwrap();
         assert!(update_file(&path.0, |s| s.edge = Edge::Top).is_err());
         assert!(read(&path.0).unwrap().edge == Edge::Bottom);
+    }
+
+    #[test]
+    fn widgets_add_once_and_move_between_zones() {
+        let mut widgets = Vec::new();
+        add_widget(&mut widgets, "spotify");
+        add_widget(&mut widgets, "spotify");
+        assert_eq!(widgets.len(), 1);
+        assert_eq!(widgets[0].zone, "right");
+        move_widget(&mut widgets, "spotify", "center", None);
+        assert_eq!(widgets[0].zone, "center");
+        move_widget(&mut widgets, "missing", "left", None);
+        assert_eq!(widgets[0].zone, "center");
     }
 
     #[test]

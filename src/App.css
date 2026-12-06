@@ -483,3 +483,102 @@ button {
   filter: drop-shadow(0 6px 10px rgba(0, 0, 0, 0.35));
   cursor: grabbing;
 }
+
+/* ------------------------------------------------------------- app spacing */
+
+/* Compact: icons sit close together (Settings › Appearance › Spacing). */
+.compact-apps .apps { gap: 2px; }
+.compact-apps.bare-apps .app { width: 46px; }
+
+/* ------------------------------------------------------------- widgets */
+
+/* Widgets sit in three zones: after the apps, the middle, before the tray. */
+.zone {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+  align-self: stretch;
+  border-radius: 16px;
+  transition: background-color 0.15s var(--ease), box-shadow 0.15s var(--ease);
+}
+/* While a widget is dragged, every zone shows as a drop target. */
+.zone.is-dropping {
+  min-width: 64px;
+  justify-content: center;
+  box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.18);
+}
+.zone.is-target {
+  background: rgba(255, 255, 255, 0.08);
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--focus) 70%, transparent);
+}
+.widget { align-self: center; cursor: grab; touch-action: none; }
+.widget.is-dragging {
+  z-index: 3;
+  cursor: grabbing;
+  transition: none;
+  filter: drop-shadow(0 6px 14px rgba(0, 0, 0, 0.35));
+}
+.bar.is-moving-widget,
+.bar.is-moving-widget * { cursor: grabbing; }
+
+/* Spotify: the same glass pill as the clock. */
+.spotify {
+  gap: 10px;
+  padding: 0 6px 0 5px;
+  color: var(--ink);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.18), rgba(255, 255, 255, 0.06));
+  backdrop-filter: blur(10px) saturate(1.5) brightness(1.04);
+  box-shadow:
+    inset 0 1px 0.5px rgba(255, 255, 255, 0.35),
+    inset 0 -1px 1px rgba(255, 255, 255, 0.08),
+    inset 0 0 0 0.5px rgba(255, 255, 255, 0.16),
+    0 2px 8px rgba(0, 0, 0, 0.12);
+}
+.stage[data-style="black"] .spotify {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.1), rgba(255, 255, 255, 0.04));
+  backdrop-filter: none;
+}
+.spotify.is-idle { gap: 8px; padding: 0 14px 0 10px; }
+.spotify-idle { font-size: 13px; font-weight: 600; }
+
+.spotify-now {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  height: 100%;
+  cursor: pointer;
+  text-align: left;
+}
+.spotify-art {
+  width: 36px;
+  height: 36px;
+  flex: none;
+  border-radius: 9px;
+  object-fit: cover;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+}
+.spotify-art--empty { display: grid; place-items: center; background: rgba(0, 0, 0, 0.3); }
+.spotify-text { display: flex; flex-direction: column; min-width: 0; max-width: 150px; line-height: 1.2; }
+.spotify-title,
+.spotify-artist { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.spotify-title { font-size: 13px; font-weight: 600; }
+.spotify-artist { font-size: 11.5px; color: var(--ink-dim); }
+
+.spotify-controls { display: flex; align-items: center; gap: 2px; }
+.spotify-controls button {
+  width: 30px;
+  height: 30px;
+  display: grid;
+  place-items: center;
+  border-radius: 9px;
+  color: var(--ink);
+  cursor: pointer;
+  transition: background-color 0.15s var(--ease), transform 0.12s var(--ease), opacity 0.15s var(--ease);
+}
+.spotify-controls button:hover:not(:disabled) { background: var(--pane-hover); }
+.spotify-controls button:active:not(:disabled) { transform: scale(0.9); }
+.spotify-controls button:disabled { opacity: 0.35; cursor: default; }
+.spotify-controls .spotify-play { width: 34px; height: 34px; border-radius: 50%; background: #1ed760; color: #000; }
+.spotify-controls .spotify-play:hover:not(:disabled) { background: #3be477; }

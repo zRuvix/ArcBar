@@ -24,6 +24,11 @@ import Keyboard from "reicon-react/icons/Keyboard";
 import Laptop from "reicon-react/icons/Laptop";
 import Mobile from "reicon-react/icons/Mobile";
 import Monitor from "reicon-react/icons/Monitor";
+import MusicNote from "reicon-react/icons/MusicNote";
+import Next from "reicon-react/icons/Next";
+import Pause from "reicon-react/icons/Pause";
+import Play from "reicon-react/icons/Play";
+import Previous from "reicon-react/icons/Previous";
 import Moon from "reicon-react/icons/Moon";
 import Pin from "reicon-react/icons/Pin";
 import PinOff from "reicon-react/icons/PinOff";
@@ -81,4 +86,11 @@ export const I = {
   Laptop: filled(Laptop),
   Phone: filled(Mobile),
   Monitor: filled(Monitor),
+
+  // media
+  Play: filled(Play),
+  Pause: filled(Pause),
+  Next: filled(Next),
+  Prev: filled(Previous),
+  Note: filled(MusicNote),
 };

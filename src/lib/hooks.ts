@@ -96,8 +96,23 @@ export function useEdge() {
 }
 
 export type DockStyle = "liquid" | "black";
-export type Appearance = { style: DockStyle; accent: string; app_tiles: boolean; own_panel: boolean; own_quick: boolean };
-export const DEFAULT_APPEARANCE: Appearance = { style: "liquid", accent: "#0a84ff", app_tiles: true, own_panel: true, own_quick: true };
+export type AppSpacing = "normal" | "compact";
+export type Appearance = {
+  style: DockStyle;
+  accent: string;
+  app_tiles: boolean;
+  own_panel: boolean;
+  own_quick: boolean;
+  app_spacing: AppSpacing;
+};
+export const DEFAULT_APPEARANCE: Appearance = {
+  style: "liquid",
+  accent: "#0a84ff",
+  app_tiles: true,
+  own_panel: true,
+  own_quick: true,
+  app_spacing: "normal",
+};
 
 /** Dock style, accent and icon tiles, synced across windows. */
 export function useAppearance() {
@@ -108,6 +123,20 @@ export function useAppearance() {
   useEvent<Appearance>("appearance-changed", setLook);
   const save = (patch: Partial<Appearance>) => invoke("set_appearance", { patch });
   return [look, save] as const;
+}
+
+export type WidgetKind = "spotify";
+export type Zone = "left" | "center" | "right";
+export type WidgetPlace = { kind: WidgetKind; zone: Zone };
+
+/** The widgets on the bar (settings.rs `widgets`), synced across windows. */
+export function useWidgets() {
+  const [widgets, setWidgets] = useState<WidgetPlace[]>([]);
+  useEffect(() => {
+    invoke<WidgetPlace[]>("get_widgets").then(setWidgets).catch(() => {});
+  }, []);
+  useEvent<WidgetPlace[]>("widgets-changed", setWidgets);
+  return widgets;
 }
 
 export type Dock = { edge: Edge; hide_taskbar: boolean };

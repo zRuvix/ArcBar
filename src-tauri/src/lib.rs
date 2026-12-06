@@ -1,5 +1,6 @@
 mod appbar;
 mod bluetooth;
+mod media;
 mod apps;
 mod settings;
 mod shellhook;
@@ -654,6 +655,59 @@ async fn set_hide_taskbar(app: AppHandle, hide: bool) -> Result<(), String> {
     }).await.map_err(|error| error.to_string())?
 }
 
+// ------------------------------------------------------------- widgets
+
+#[tauri::command]
+fn get_widgets(app: AppHandle) -> Vec<settings::WidgetPlace> {
+    settings::load(&app).widgets
+}
+
+fn save_widgets(app: &AppHandle, edit: impl FnOnce(&mut Vec<settings::WidgetPlace>)) -> Result<(), String> {
+    let widgets = settings::update(app, |s| {
+        edit(&mut s.widgets);
+        s.widgets.clone()
+    })?;
+    let _ = app.emit("widgets-changed", widgets);
+    Ok(())
+}
+
+#[tauri::command]
+fn add_widget(app: AppHandle, kind: String) -> Result<(), String> {
+    if !settings::WIDGET_KINDS.contains(&kind.as_str()) {
+        return Err(format!("Unknown widget: {kind}"));
+    }
+    save_widgets(&app, |w| settings::add_widget(w, &kind))
+}
+
+#[tauri::command]
+fn remove_widget(app: AppHandle, kind: String) -> Result<(), String> {
+    save_widgets(&app, |w| w.retain(|x| x.kind != kind))
+}
+
+#[tauri::command]
+fn move_widget(app: AppHandle, kind: String, zone: String, before: Option<String>) -> Result<(), String> {
+    if !settings::ZONES.contains(&zone.as_str()) {
+        return Err(format!("Unknown place on the bar: {zone}"));
+    }
+    save_widgets(&app, |w| settings::move_widget(w, &kind, &zone, before.as_deref()))
+}
+
+#[tauri::command]
+async fn spotify_state() -> media::NowPlaying {
+    tauri::async_runtime::spawn_blocking(media::spotify).await.unwrap_or_default()
+}
+
+#[tauri::command]
+async fn spotify_control(action: String) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || media::control(&action)).await.map_err(|e| e.to_string())?
+}
+
+/// Bring Spotify up (or start it): its `spotify:` link does both.
+#[tauri::command]
+fn open_spotify() {
+    apps::launch("spotify:");
+}
+
 fn restore_desktop() {
     appbar::unregister();
     // The recovery process restores the taskbar when this process closes its pipe.
@@ -710,6 +764,13 @@ pub fn run() {
             set_appearance,
             get_dock,
             set_hide_taskbar,
+            get_widgets,
+            add_widget,
+            remove_widget,
+            move_widget,
+            spotify_state,
+            spotify_control,
+            open_spotify,
             wallpaper::wallpaper_info,
             wallpaper::wallpaper_image
         ])

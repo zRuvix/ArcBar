@@ -1,16 +1,28 @@
 import { useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
-import { Palette, SidebarBottom, X } from "reicon-react";
+import { Palette, SidebarBottom, Widget, X } from "reicon-react";
 import { Duo } from "./lib/Duo";
-import { useAppearance, useDock, type DockStyle } from "./lib/hooks";
+import { useAppearance, useDock, useWidgets, type DockStyle, type WidgetKind } from "./lib/hooks";
+import { SpotifyLogo } from "./Widgets";
 import "./App.css";
 import "./Settings.css";
 
-type Page = "appearance" | "dock";
+type Page = "appearance" | "dock" | "widgets";
 
 const PAGES: { id: Page; name: string; icon: typeof Palette }[] = [
   { id: "appearance", name: "Appearance", icon: Palette },
   { id: "dock", name: "Dock", icon: SidebarBottom },
+  { id: "widgets", name: "Widgets", icon: Widget },
+];
+
+/** Widgets that can be added to the bar. */
+const WIDGETS: { kind: WidgetKind; name: string; hint: string; icon: () => React.JSX.Element }[] = [
+  {
+    kind: "spotify",
+    name: "Spotify",
+    hint: "The song that's playing, with play, pause and skip.",
+    icon: () => <SpotifyLogo size={26} />,
+  },
 ];
 
 const STYLES: { id: DockStyle; name: string }[] = [
@@ -34,6 +46,7 @@ export default function Settings() {
   const [look, saveLook] = useAppearance();
   const [error, setError] = useState("");
   const dock = useDock();
+  const widgets = useWidgets();
   const close = () => invoke("close_panel", { label: "settings" });
   const save = (change: Promise<unknown>) => {
     setError("");
@@ -117,6 +130,20 @@ export default function Settings() {
               on={look.app_tiles}
               onChange={(v) => setLook({ app_tiles: v })}
             />
+            <div className="s-row">
+              <span className="s-label">Spacing</span>
+              <div className="segmented">
+                {(["normal", "compact"] as const).map((v) => (
+                  <button
+                    key={v}
+                    className={look.app_spacing === v ? "is-on" : ""}
+                    onClick={() => setLook({ app_spacing: v })}
+                  >
+                    {v === "normal" ? "Normal" : "Compact"}
+                  </button>
+                ))}
+              </div>
+            </div>
           </div>
         )}
 
@@ -164,6 +191,30 @@ export default function Settings() {
           </div>
         )}
 
+        {page === "widgets" && (
+          <div className="s-body">
+            <h3>Add to the bar</h3>
+            {WIDGETS.map((w) => {
+              const added = widgets.some((x) => x.kind === w.kind);
+              return (
+                <div key={w.kind} className="s-row widget-row">
+                  <span className="widget-icon">{w.icon()}</span>
+                  <span className="s-text">
+                    <span className="s-label">{w.name}</span>
+                    <span className="s-hint">{w.hint}</span>
+                  </span>
+                  <button
+                    className={`s-button${added ? " s-button--quiet" : ""}`}
+                    onClick={() => save(invoke(added ? "remove_widget" : "add_widget", { kind: w.kind }))}
+                  >
+                    {added ? "Remove" : "Add"}
+                  </button>
+                </div>
+              );
+            })}
+            <p className="s-hint">Drag a widget on the bar to move it to the left, middle or right.</p>
+          </div>
+        )}
       </main>
     </div>
   );
