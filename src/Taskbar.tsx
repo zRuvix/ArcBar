@@ -457,14 +457,15 @@ function TallBattery({ pct, charging }: { pct: number; charging: boolean }) {
     <span className={`battery-tall battery--${batteryTone(level, charging)}`} aria-hidden>
       <span className="battery-tall-fill" style={{ height: `${level}%` }} />
       <span className="battery-tall-pct">
-        {level}
-        {charging ? (
-          <svg viewBox="0 0 10 14" width="6" height="9">
+        {charging && (
+          <svg className="battery-tall-bolt" viewBox="0 0 10 14" width="7" height="10">
             <path d="M6 0 0 8h4l-1 6 7-9H6l1-5z" fill="currentColor" />
           </svg>
-        ) : (
-          <small>%</small>
         )}
+        <span>
+          {level}
+          <small>%</small>
+        </span>
       </span>
     </span>
   );

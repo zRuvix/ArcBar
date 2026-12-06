@@ -436,7 +436,14 @@ button {
 
 /* The bar's own battery (Taskbar.tsx): upright, cap on top, the percentage
    inside. Fills from the bottom, softly tinted so the number stays legible. */
-.battery:has(.battery-tall) { padding: 0 11px; }
+/* No glass pill behind it: the battery stands on the bar by itself. */
+.battery:has(.battery-tall),
+.stage[data-style="black"] .battery:has(.battery-tall) {
+  padding: 0 6px;
+  background: none;
+  backdrop-filter: none;
+  box-shadow: none;
+}
 .battery-tall {
   position: relative;
   flex: none;
@@ -477,7 +484,9 @@ button {
 .battery-tall-pct {
   position: relative;
   display: flex;
+  flex-direction: column;
   align-items: center;
+  gap: 1px;
   font-size: 11px;
   font-weight: 700;
   letter-spacing: -0.02em;
@@ -485,7 +494,27 @@ button {
   line-height: 1;
 }
 .battery-tall-pct small { font-size: 8px; font-weight: 600; opacity: 0.85; }
-.battery-tall-pct svg { margin-left: 0.5px; }
+.battery-tall-bolt { filter: drop-shadow(0 0 2px rgba(0, 0, 0, 0.35)); }
+
+/* Charging: light rises through the fill, and the bolt breathes. */
+.battery--charging .battery-tall-fill {
+  overflow: hidden;
+  background:
+    linear-gradient(0deg, transparent 0%, color-mix(in srgb, var(--tone) 55%, transparent) 50%, transparent 100%)
+      0 0 / 100% 200% no-repeat,
+    color-mix(in srgb, var(--tone) 28%, transparent);
+  animation: battery-rise 1.8s linear infinite;
+}
+.battery--charging .battery-tall-bolt { animation: battery-breathe 1.8s var(--ease) infinite; }
+@keyframes battery-rise {
+  /* The band sits mid-image (200% tall): -50% puts it just below, 150% just above. */
+  from { background-position: 0 -50%, 0 0; }
+  to { background-position: 0 150%, 0 0; }
+}
+@keyframes battery-breathe {
+  0%, 100% { opacity: 1; scale: 1; }
+  50% { opacity: 0.6; scale: 0.88; }
+}
 
 /* ------------------------------------------------------------- start tile */
 
