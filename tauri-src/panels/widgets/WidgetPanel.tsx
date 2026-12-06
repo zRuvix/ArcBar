@@ -1,7 +1,9 @@
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { I } from "../../shared/icons";
-import { useEvent } from "../../shared/hooks";
+import { useAppearance, useEvent } from "../../shared/hooks";
+import { LiquidGlass } from "../../components/LiquidGlass";
+import "../../bar/themes.css";
 import "./WidgetPanel.css";
 
 type Panel = "spotify" | "ai-limits";
@@ -20,6 +22,7 @@ export function WidgetPanel({ panel, title, logo, actions, onOpen, children }: {
 }) {
   const root = useRef<HTMLElement>(null);
   const [opens, setOpens] = useState(0);
+  const [look] = useAppearance();
 
   useEvent<unknown>(`${panel}-opened`, (payload) => {
     setOpens((count) => count + 1);
@@ -48,7 +51,11 @@ export function WidgetPanel({ panel, title, logo, actions, onOpen, children }: {
     return () => window.removeEventListener("keydown", keydown);
   }, [panel]);
 
+  // The bar's own liquid glass (the wallpaper behind the window, bent at the
+  // rim), tinted by the bar's theme; the panel sits on it.
   return (
+    <div className="widget-panel-shell" data-style={look.style} style={{ "--focus": look.accent } as CSSProperties}>
+      <LiquidGlass filterId={`arcbar-${panel}-glass`} radius={18} className="widget-panel-glass" fallbackBackground="var(--slab)">
     <section className="widget-panel" role="dialog" aria-label={title} ref={root}>
       <header className="widget-panel-header">
         {logo && <span className="widget-panel-logo">{logo}</span>}
@@ -64,5 +71,7 @@ export function WidgetPanel({ panel, title, logo, actions, onOpen, children }: {
       </header>
       {children}
     </section>
+      </LiquidGlass>
+    </div>
   );
 }
