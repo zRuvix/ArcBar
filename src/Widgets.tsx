@@ -89,13 +89,13 @@ export function SpotifyWidget({ demo }: WidgetProps) {
       </button>
       <div className="spotify-controls">
         <button title="Previous" disabled={busy || !now.can_prev} onClick={() => control("prev")}>
-          <I.Prev size={16} />
+          <I.Prev size={14} />
         </button>
         <button className="spotify-play" title={now.playing ? "Pause" : "Play"} disabled={busy} onClick={() => control("toggle")}>
           {now.playing ? <I.Pause size={18} /> : <I.Play size={18} />}
         </button>
         <button title="Next" disabled={busy || !now.can_next} onClick={() => control("next")}>
-          <I.Next size={16} />
+          <I.Next size={14} />
         </button>
       </div>
     </div>
