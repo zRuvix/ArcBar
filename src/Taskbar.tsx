@@ -1,6 +1,7 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { batteryTone } from "./components/BatteryIcon";
+import { disintegrate } from "./lib/disintegrate";
 import {
   isCharged,
   powerState,
@@ -96,6 +97,37 @@ export function AppsWidget() {
   useEvent("windows-changed", () => {
     refresh.current.forEach((id) => window.clearTimeout(id));
     refresh.current = [0, 180].map((ms) => window.setTimeout(() => setTick((t) => t + 1), ms));
+  });
+
+  // End task: the tile breaks into pixels and drifts away. An app that isn't
+  // pinned then leaves the row (its neighbours glide in); a pinned one stays
+  // on the bar, so its icon comes back once the dust has gone.
+  const [vanishing, setVanishing] = useState<Record<string, true>>({});
+  const vanishFrom = useRef<{ key: string; lefts: Map<string, number> } | null>(null);
+  const unvanish = (key: string) =>
+    setVanishing((v) => {
+      if (!v[key]) return v;
+      const { [key]: _, ...rest } = v;
+      return rest;
+    });
+  useEvent<string>("app-ended", (path) => {
+    const app = latest.current?.find((a) => a.path.toLowerCase() === path.toLowerCase());
+    const el = app && tiles.current.get(app.key);
+    if (!app || !el) return;
+    closePreview();
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const dust = reduce ? Promise.resolve() : disintegrate(el.querySelector("img"));
+    setVanishing((v) => ({ ...v, [app.key]: true }));
+    dust.then(() => {
+      if (app.pinned) return unvanish(app.key);
+      // Where everything sits now, so the row can close the gap smoothly.
+      vanishFrom.current = {
+        key: app.key,
+        lefts: new Map([...tiles.current].map(([k, t]) => [k, t.getBoundingClientRect().left])),
+      };
+      // If the app somehow survived, bring its tile back.
+      window.setTimeout(() => unvanish(app.key), 2500);
+    });
   });
 
   // Attention: app key -> when it asked (keys the blink so it plays once).
@@ -204,10 +236,7 @@ export function AppsWidget() {
   // FLIP: after a drop re-lays the row, move each tile from where it was on
   // screen to its new place with one animation. Neighbours are already where
   // they belong (delta 0, no motion); only the dropped tile glides home.
-  useLayoutEffect(() => {
-    const from = flipFrom.current;
-    if (!from) return;
-    flipFrom.current = null;
+  const glide = (from: Map<string, number>) => {
     for (const [key, el] of tiles.current) {
       const before = from.get(key);
       if (before === undefined) continue;
@@ -218,7 +247,21 @@ export function AppsWidget() {
         easing: "cubic-bezier(0.22, 1, 0.36, 1)",
       });
     }
+  };
+  useLayoutEffect(() => {
+    const from = flipFrom.current;
+    if (!from) return;
+    flipFrom.current = null;
+    glide(from);
   });
+  // An ended app's tile has left the row: close the gap the same way.
+  useLayoutEffect(() => {
+    const gone = vanishFrom.current;
+    if (!gone || items?.some((a) => a.key === gone.key)) return;
+    vanishFrom.current = null;
+    unvanish(gone.key);
+    glide(gone.lefts);
+  }, [items]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const startDrag = (e: React.PointerEvent<HTMLButtonElement>, app: RunningApp) => {
     if (e.button !== 0 || dragRef.current || placement) return;
@@ -308,6 +351,7 @@ export function AppsWidget() {
             app.windows.length > 1 && "is-multi",
             app.windows.length === 0 && "is-closed",
             attention[app.key] && "has-attention",
+            vanishing[app.key] && "is-vanishing",
             drag?.active && drag.key === app.key && "is-dragging",
             drag?.active && "is-reordering",
           ]

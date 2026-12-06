@@ -569,6 +569,16 @@ button {
 .app.tile:hover { transform: none; }
 .app:active { transform: scale(0.94); transition-duration: 0.12s; }
 
+/* End task: the tile is gone at once (its pixels drift off on a canvas,
+   lib/disintegrate.ts). A pinned app's icon comes back afterwards: removing
+   the class replays the opening grow-in below. */
+.app.is-vanishing {
+  visibility: hidden;
+  animation: none;
+  pointer-events: none;
+}
+.app:not(.is-vanishing) { animation-name: app-in; }
+
 /* New app opened: grows into place from slightly smaller. */
 @keyframes app-in {
   from { opacity: 0.2; transform: scale(0.82); }

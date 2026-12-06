@@ -147,7 +147,10 @@ fn on_app_menu(app: &AppHandle, id: &str) {
             return;
         }
         "app:endtask" => {
-            apps::end_task(&t.windows);
+            // The bar breaks the tile into pixels as the app goes.
+            if apps::end_task(&t.windows) > 0 {
+                let _ = app.emit_to("bar", "app-ended", t.path.clone());
+            }
             return;
         }
         _ => return,
