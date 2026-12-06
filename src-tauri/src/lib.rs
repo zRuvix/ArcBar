@@ -41,6 +41,9 @@ fn get_edge() -> Edge {
 fn set_edge(app: AppHandle, edge: Edge) -> Result<(), String> {
     settings::update(&app, |s| s.edge = edge)?;
     appbar::set_edge(edge);
+    // Move Windows' own taskbar to the same edge, as its Settings page would.
+    // Off the UI thread: telling every window can wait on a hung app.
+    std::thread::spawn(move || taskbar::follow_edge(edge));
     let _ = app.emit("edge-changed", edge);
     let _ = app.emit("dock-changed", ());
     Ok(())

@@ -69,3 +69,49 @@ pub fn show() -> Result<(), String> {
     }
     Ok(())
 }
+
+// ------------------------------------------------------------- position
+
+/// Where Windows 11 keeps its taskbar's edge (0 left, 1 top, 2 right,
+/// 3 bottom), the setting Settings > Personalisation > Taskbar writes.
+const ADVANCED: windows::core::PCWSTR = windows::core::w!(r"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced");
+const LOCATION: windows::core::PCWSTR = windows::core::w!("TaskbarLocation");
+
+/// Put Windows' taskbar on the same edge as the bar, so the two never sit on
+/// opposite edges. Explorer moves it at once when told the setting changed,
+/// like Settings does. Windows builds without this setting are left alone.
+pub fn follow_edge(edge: crate::appbar::Edge) {
+    use windows::Win32::{
+        Foundation::{LPARAM, WPARAM},
+        System::Registry::{RegGetValueW, RegSetKeyValueW, HKEY_CURRENT_USER, REG_DWORD, RRF_RT_REG_DWORD},
+        UI::WindowsAndMessaging::{SendMessageTimeoutW, HWND_BROADCAST, SMTO_ABORTIFHUNG, WM_SETTINGCHANGE},
+    };
+    let want: u32 = match edge {
+        crate::appbar::Edge::Top => 1,
+        crate::appbar::Edge::Bottom => 3,
+    };
+    let mut current: u32 = 0;
+    let mut size = std::mem::size_of::<u32>() as u32;
+    let read = unsafe {
+        RegGetValueW(HKEY_CURRENT_USER, ADVANCED, LOCATION, RRF_RT_REG_DWORD, None, Some(&mut current as *mut u32 as *mut _), Some(&mut size))
+    };
+    if read.is_err() || current == want {
+        return; // an older Windows without top/bottom choice, or already there
+    }
+    unsafe {
+        let bytes = want.to_le_bytes();
+        if RegSetKeyValueW(HKEY_CURRENT_USER, ADVANCED, LOCATION, REG_DWORD.0, Some(bytes.as_ptr() as *const _), 4).is_err() {
+            return;
+        }
+        let what = windows::core::w!("TraySettings");
+        let _ = SendMessageTimeoutW(
+            HWND_BROADCAST,
+            WM_SETTINGCHANGE,
+            WPARAM(0),
+            LPARAM(what.as_ptr() as isize),
+            SMTO_ABORTIFHUNG,
+            3000,
+            None,
+        );
+    }
+}
