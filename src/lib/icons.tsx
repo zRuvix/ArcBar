@@ -12,9 +12,9 @@ import type { IconComponent, IconProps } from "reicon-react/createIcon";
 import Accessibility from "reicon-react/icons/Accessibility";
 import AddSquare from "reicon-react/icons/AddSquare";
 import Airplane from "reicon-react/icons/Airplane";
-import ArrowDownCircle from "reicon-react/icons/ArrowDownCircle";
+import ArrowDown from "reicon-react/icons/ArrowDown";
 import ArrowLeft from "reicon-react/icons/ArrowLeft";
-import ArrowUpCircle from "reicon-react/icons/ArrowUpCircle";
+import ArrowUp from "reicon-react/icons/ArrowUp";
 import ArrowUpRight from "reicon-react/icons/ArrowUpRight";
 import Bluetooth from "reicon-react/icons/Bluetooth";
 import ChevronLeft from "reicon-react/icons/ChevronLeft";
@@ -95,6 +95,6 @@ export const I = {
   Next: filled(Next),
   Prev: filled(Previous),
   Note: filled(MusicNote),
-  Download: filled(ArrowDownCircle),
-  Upload: filled(ArrowUpCircle),
+  Download: filled(ArrowDown),
+  Upload: filled(ArrowUp),
 };
