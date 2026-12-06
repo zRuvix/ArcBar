@@ -1,7 +1,8 @@
-import { useState } from "react";
-import { invoke } from "@tauri-apps/api/core";
+import { useEffect, useRef, useState } from "react";
+import { invoke, isTauri } from "@tauri-apps/api/core";
 import { I } from "../../tauri-src/shared/icons";
 import { usePoll } from "../../tauri-src/shared/hooks";
+import { toggleWidgetPanel } from "../../tauri-src/panels/widgets/WidgetPanel";
 import type { WidgetProps } from "../types";
 
 /** Now playing in Spotify (media.rs `NowPlaying`). */
@@ -15,8 +16,10 @@ type NowPlaying = {
   can_next: boolean;
 };
 
+type SpotifyAction = "prev" | "toggle" | "next";
+
 /** Spotify's mark: a green disc with three sound arcs. */
-function SpotifyLogo({ size = 24 }: { size?: number }) {
+export function SpotifyLogo({ size = 24 }: { size?: number }) {
   return (
     <svg viewBox="0 0 24 24" width={size} height={size} aria-hidden>
       <circle cx="12" cy="12" r="12" fill="#1ed760" />
@@ -29,11 +32,6 @@ function SpotifyLogo({ size = 24 }: { size?: number }) {
   );
 }
 
-/**
- * The song Spotify is playing, read from Windows' media controls: cover,
- * title and artist (click to open Spotify), then previous / play / next.
- * With nothing playing it's just the logo, which opens Spotify.
- */
 /** Sample data for the Settings previews: they never poll or animate. */
 const DEMO_SONG: NowPlaying = {
   active: true,
@@ -45,36 +43,86 @@ const DEMO_SONG: NowPlaying = {
   can_next: true,
 };
 
-export function SpotifyWidget({ demo }: WidgetProps) {
+export function useSpotifyPlayback(enabled: boolean) {
   const [tick, setTick] = useState(0);
-  const polled = usePoll<NowPlaying>(demo ? null : "spotify_state", 1500, tick);
-  const now = demo ? DEMO_SONG : polled;
+  const now = usePoll<NowPlaying>(enabled ? "spotify_state" : null, 1500, tick);
   const [busy, setBusy] = useState(false);
-  const open = () => invoke("open_spotify");
-  const control = (action: "prev" | "toggle" | "next") => {
+  const [error, setError] = useState("");
+  const refreshTimer = useRef(0);
+  const mounted = useRef(false);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+      window.clearTimeout(refreshTimer.current);
+    };
+  }, []);
+
+  async function control(action: SpotifyAction) {
     setBusy(true);
-    invoke("spotify_control", { action })
-      .catch(() => {})
-      .finally(() => {
+    setError("");
+    try {
+      await invoke("spotify_control", { action });
+    } catch (error) {
+      if (mounted.current) setError(String(error));
+    } finally {
+      if (mounted.current) {
         setBusy(false);
         // Spotify updates its session a beat after the command.
         setTick((t) => t + 1);
-        window.setTimeout(() => setTick((t) => t + 1), 400);
-      });
+        window.clearTimeout(refreshTimer.current);
+        refreshTimer.current = window.setTimeout(() => setTick((t) => t + 1), 400);
+      }
+    }
+  }
+
+  return { now, busy, control, error };
+}
+
+export function SpotifyControls({ now, busy, onControl }: {
+  now: NowPlaying;
+  busy: boolean;
+  onControl: (action: SpotifyAction) => void;
+}) {
+  return (
+    <div className="spotify-controls">
+      <button title="Previous" aria-label="Previous track" disabled={busy || !now.can_prev} onClick={() => onControl("prev")}>
+        <I.Prev size={14} />
+      </button>
+      <button className="spotify-play" title={now.playing ? "Pause" : "Play"} aria-label={now.playing ? "Pause" : "Play"} disabled={busy} onClick={() => onControl("toggle")}>
+        {now.playing ? <I.Pause size={18} /> : <I.Play size={18} />}
+      </button>
+      <button title="Next" aria-label="Next track" disabled={busy || !now.can_next} onClick={() => onControl("next")}>
+        <I.Next size={14} />
+      </button>
+    </div>
+  );
+}
+
+export function SpotifyWidget({ demo }: WidgetProps) {
+  const { now: polled, busy, control } = useSpotifyPlayback(!demo && isTauri());
+  const now = demo ? DEMO_SONG : polled;
+  const open = () => {
+    if (!demo) void toggleWidgetPanel("spotify").catch(() => {});
   };
 
   if (!now?.active) {
     return (
-      <button className="cell spotify is-button is-idle" title="Open Spotify" onClick={open}>
+      <button
+        className="cell widget-pill spotify is-button is-idle"
+        title="Open Spotify controls"
+        aria-label="Open Spotify controls"
+        aria-haspopup="dialog"
+        onClick={open}
+      >
         <SpotifyLogo size={26} />
-        <span className="spotify-idle">Spotify</span>
       </button>
     );
   }
 
   return (
-    <div className={`cell spotify${now.playing ? " is-playing" : ""}`}>
-      <button className="spotify-now" title={`${now.title} · ${now.artist}\nOpen Spotify`} onClick={open}>
+    <div className={`cell widget-pill spotify${now.playing ? " is-playing" : ""}`}>
+      <button className="spotify-now" title={`${now.title} · ${now.artist}\nOpen Spotify controls`} aria-haspopup="dialog" onClick={open}>
         {now.art ? (
           <img className="spotify-art" src={now.art} alt="" draggable={false} />
         ) : (
@@ -87,17 +135,7 @@ export function SpotifyWidget({ demo }: WidgetProps) {
           <span className="spotify-artist">{now.artist}</span>
         </span>
       </button>
-      <div className="spotify-controls">
-        <button title="Previous" disabled={busy || !now.can_prev} onClick={() => control("prev")}>
-          <I.Prev size={14} />
-        </button>
-        <button className="spotify-play" title={now.playing ? "Pause" : "Play"} disabled={busy} onClick={() => control("toggle")}>
-          {now.playing ? <I.Pause size={18} /> : <I.Play size={18} />}
-        </button>
-        <button title="Next" disabled={busy || !now.can_next} onClick={() => control("next")}>
-          <I.Next size={14} />
-        </button>
-      </div>
+      <SpotifyControls now={now} busy={busy} onControl={(action) => { if (!demo) void control(action); }} />
     </div>
   );
 }

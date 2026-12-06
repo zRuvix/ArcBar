@@ -1,4 +1,6 @@
-import type { ComponentType } from "react";
+import { createElement, type ComponentType } from "react";
+import { LIMIT_PROVIDERS, isLimitProvider } from "./aiLimits";
+import { AiLimitWidget } from "./builtin/AiLimits";
 import { BatteryWidget } from "./builtin/Battery";
 import { ClockWidget } from "./builtin/Clock";
 import { ControlButton } from "./builtin/ControlButton";
@@ -26,6 +28,15 @@ export const builtinWidgets: readonly BuiltinWidget[] = [
   { id: "system", name: "System stats", description: "CPU and memory use. Click to open Task Manager.", view: SystemWidget },
   { id: "network", name: "Network speed", description: "Download and upload speed.", view: NetworkWidget },
   { id: "focus", name: "Focus timer", description: "Click to start or pause. Scroll to change the length.", view: FocusWidget },
+  ...Object.keys(LIMIT_PROVIDERS).filter(isLimitProvider).map((provider) => {
+    const { label } = LIMIT_PROVIDERS[provider];
+    return {
+      id: `${provider}-limits`,
+      name: `${label} limits`,
+      description: `Remaining ${label} quota. Click to see usage windows and resets.`,
+      view: (props: WidgetProps) => createElement(AiLimitWidget, { ...props, provider }),
+    };
+  }),
 ];
 
 export const previewWidgetState: WidgetState = {

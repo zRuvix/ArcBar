@@ -15,6 +15,7 @@ pub struct WidgetPlace {
 
 /// Widgets you add and remove in Settings.
 const WIDGET_KINDS: &[&str] = &["spotify", "system", "network", "focus"];
+const LIMIT_WIDGETS: [&str; 4] = ["claude-limits", "codex-limits", "grok-limits", "antigravity-limits"];
 /// Items on the bar by default, in their default order at the right end.
 /// Like any widget they can be moved or removed (and added back) in Settings.
 const BUILTIN_KINDS: &[&str] = &["tray", "battery", "clock"];
@@ -25,7 +26,7 @@ fn is_builtin(kind: &str) -> bool {
 }
 
 pub fn is_shipped_widget(kind: &str) -> bool {
-    WIDGET_KINDS.contains(&kind) || is_builtin(kind)
+    WIDGET_KINDS.contains(&kind) || LIMIT_WIDGETS.contains(&kind) || is_builtin(kind)
 }
 
 /// Put back any default item missing from the list (a file from before they
@@ -81,6 +82,14 @@ pub(crate) fn defaults() -> Vec<WidgetPlace> {
 }
 
 pub(crate) fn normalize(settings: &mut Settings) {
+    if let Some(index) = settings.widgets.iter().position(|widget| widget.kind == "ai-limits") {
+        let zone = settings.widgets[index].zone.clone();
+        let replacements: Vec<_> = LIMIT_WIDGETS.into_iter()
+            .filter(|kind| !settings.widgets.iter().any(|widget| widget.kind == *kind))
+            .map(|kind| WidgetPlace { kind: kind.into(), zone: zone.clone() })
+            .collect();
+        settings.widgets.splice(index..=index, replacements);
+    }
     // Drop unknown widgets and duplicates, and repair bad zones.
     let mut seen = Vec::new();
     let installed = &settings.installed_widgets;
@@ -100,6 +109,25 @@ pub(crate) fn normalize(settings: &mut Settings) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn combined_limits_migrate_in_place_and_keep_existing_provider_placements() {
+        let mut settings = Settings::default();
+        settings.widgets = vec![
+            WidgetPlace { kind: "spotify".into(), zone: "center".into() },
+            WidgetPlace { kind: "ai-limits".into(), zone: "center".into() },
+            WidgetPlace { kind: "codex-limits".into(), zone: "left".into() },
+        ];
+        normalize(&mut settings);
+        assert_eq!(
+            settings.widgets.iter().take(5).map(|widget| (widget.kind.as_str(), widget.zone.as_str())).collect::<Vec<_>>(),
+            [("spotify", "center"), ("claude-limits", "center"), ("grok-limits", "center"),
+             ("antigravity-limits", "center"), ("codex-limits", "left")],
+        );
+        let migrated = settings.widgets.clone();
+        normalize(&mut settings);
+        assert_eq!(settings.widgets, migrated);
+    }
 
     #[test]
     fn widgets_add_once_and_move_between_zones() {

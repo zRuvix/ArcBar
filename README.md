@@ -26,3 +26,9 @@ Run `cargo test --locked --manifest-path rust-src/Cargo.toml --lib` after buildi
 Open **Settings → Widgets → Install widget…** and choose a widget JSON file. Select **Add** on its card, then drag the widget to any bar zone. **Remove** takes it off the bar and keeps it available in Settings. **Uninstall** removes its card and placement.
 
 Try the [UTC clock](widgets/examples/utc-clock.json) or [CPU meter](widgets/examples/cpu-meter.json). Anyone can create and share a widget by writing a JSON file. See [Widget authoring](widgets/README.md).
+
+## AI limits and Spotify
+
+Add **AI limits** from Settings → Widgets. The dock shows the lowest remaining percentage per provider. Click it to see the individual windows, resets, and the last snapshot. Claude Code, Codex, and Antigravity use the [Genkai CLI](https://github.com/zRuvix/genkai). Antigravity also needs its signed-in `agy` CLI. Grok uses the billing snapshot written by Grok Build. Run `/usage` in Grok Build to update it, then click **Refresh** in Arcbar.
+
+Click Spotify's cover or track name to expand playback controls. The track buttons on the dock still control playback directly.

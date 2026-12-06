@@ -8,10 +8,11 @@ import Menu from "../panels/menu/Menu";
 import Preview from "../panels/preview/Preview";
 import Today from "../panels/today/Today";
 import Quick from "../panels/quick/Quick";
+import AiLimitsPanel from "../../widgets/panels/AiLimitsPanel";
+import SpotifyPanel from "../../widgets/panels/SpotifyPanel";
 import "../../widgets/widgets.css";
 
-// One bundle, six windows: the bar, its menu, the Today and Quick panels (Quick
-// also lists background apps), window previews and settings.
+// All Arcbar windows share one frontend bundle, including widget panels.
 let label = "bar";
 try {
   label = getCurrentWindow().label;
@@ -27,6 +28,8 @@ const ROOTS: Record<string, () => React.JSX.Element> = {
   today: Today,
   quick: Quick,
   preview: Preview,
+  spotify: SpotifyPanel,
+  "ai-limits": AiLimitsPanel,
 };
 const Root = ROOTS[label] ?? Bar;
 

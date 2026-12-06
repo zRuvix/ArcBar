@@ -1,0 +1,37 @@
+.widget-panel {
+  box-sizing: border-box;
+  width: 356px;
+  max-height: 540px;
+  overflow: auto;
+  padding: 14px;
+  border-radius: 16px;
+  background: #1c1d22;
+  text-shadow: none;
+}
+
+.widget-panel-header {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 12px;
+}
+.widget-panel-header h1 { flex: 1; margin: 0; font-size: 16px; font-weight: 700; }
+.widget-panel-logo > img {
+  display: block;
+  width: 20px;
+  height: 20px;
+  object-fit: contain;
+}
+.widget-panel-logo > img[data-provider="grok"] { padding: 3px; box-sizing: border-box; border-radius: 5px; background: #eeefef; }
+.widget-panel-button {
+  min-height: 28px;
+  padding: 4px 9px;
+  border-radius: 8px;
+  background: var(--pane);
+  cursor: pointer;
+}
+.widget-panel-button:hover,
+.widget-panel-button:focus-visible { background: var(--pane-hover); }
+.widget-panel-button:disabled { opacity: 0.5; cursor: default; }
+.widget-panel-close { display: grid; place-items: center; width: 28px; padding: 0; }
+.widget-panel-note { margin: 0; color: var(--ink-dim); font-size: 12px; line-height: 1.4; }

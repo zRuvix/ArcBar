@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { invoke } from "@tauri-apps/api/core";
+import { invoke, type InvokeArgs } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 
 export type Edge = "top" | "bottom";
@@ -35,7 +35,7 @@ export type RunningApp = {
 
 /** Call a Rust command now and every `ms`. Pass `null` as cmd to skip.
  *  Changing `refresh` fetches again right away. */
-export function usePoll<T>(cmd: string | null, ms: number, refresh = 0) {
+export function usePoll<T>(cmd: string | null, ms: number, refresh = 0, args?: InvokeArgs) {
   const [data, setData] = useState<T | null>(null);
   useEffect(() => {
     if (!cmd) return;
@@ -43,7 +43,7 @@ export function usePoll<T>(cmd: string | null, ms: number, refresh = 0) {
     // Only re-render when the answer actually changed.
     let last = "";
     const tick = () =>
-      invoke<T>(cmd)
+      invoke<T>(cmd, args)
         .then((d) => {
           const key = JSON.stringify(d);
           if (!alive || key === last) return;
@@ -57,7 +57,7 @@ export function usePoll<T>(cmd: string | null, ms: number, refresh = 0) {
       alive = false;
       clearInterval(id);
     };
-  }, [cmd, ms, refresh]);
+  }, [cmd, ms, refresh, args]);
   return data;
 }
 

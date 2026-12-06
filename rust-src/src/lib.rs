@@ -86,6 +86,10 @@ pub fn run() {
             widgets::move_widget,
             widgets::install_widget,
             widgets::uninstall_widget,
+            widgets::limits::get_ai_limit,
+            panels::widgets::toggle_widget_panel,
+            panels::widgets::fit_widget_panel,
+            panels::widgets::dismiss_widget_panel,
             widgets::media::spotify_state,
             widgets::media::spotify_control,
             system::sys_stats,
@@ -127,6 +131,8 @@ pub fn run() {
             menu::create_popup_menu(app.handle())?;
             flyout::create_flyout(app.handle(), "today", "Arcbar today")?;
             flyout::create_flyout(app.handle(), "quick", "Arcbar quick settings")?;
+            flyout::create_flyout(app.handle(), "spotify", "Arcbar Spotify")?;
+            flyout::create_flyout(app.handle(), "ai-limits", "Arcbar AI limits")?;
             preview::create(app.handle())?;
 
             // Pin / unpin / close on app tiles still use the native context menu.

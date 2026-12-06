@@ -6,4 +6,5 @@ pub(crate) mod notifications;
 pub(crate) mod quick;
 pub(crate) mod settings;
 pub(crate) mod today;
+pub(crate) mod widgets;
 pub(crate) mod window;
