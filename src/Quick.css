@@ -81,6 +81,8 @@ button.qk-head-text { cursor: pointer; }
   font-variant-numeric: tabular-nums;
 }
 .qk-title small { font-size: 13px; font-weight: 500; color: var(--s-dim); letter-spacing: 0; }
+/* Full on the charger: "Charged", in green. */
+.qk-title.is-charged small { color: var(--ok, #30d158); font-weight: 600; }
 .qk-head .qk-icon-btn { color: var(--s-ink); margin-top: 4px; }
 .qk-sub-head { padding-left: 0; gap: 4px; }
 .qk-back { margin-left: -4px; }

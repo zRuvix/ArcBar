@@ -2,7 +2,7 @@ import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { I, type Icon } from "./lib/icons";
 import { BatteryIcon } from "./components/BatteryIcon";
-import { powerState, useAppearance, useEdge, useEvent, usePoll, type Battery } from "./lib/hooks";
+import { isCharged, powerState, useAppearance, useEdge, useEvent, usePoll, type Battery } from "./lib/hooks";
 import "./App.css";
 import "./Menu.css";
 import "./Quick.css";
@@ -185,8 +185,8 @@ export default function Quick() {
               {hasBattery ? (
                 <button className="qk-head-text" onClick={() => system("ms-settings:batterysaver")} title="Battery settings">
                   <span className="qk-eyebrow">Battery</span>
-                  <span className="qk-title">
-                    <BatteryIcon pct={battery.percent!} charging={battery.charging} />
+                  <span className={`qk-title${isCharged(battery) ? " is-charged" : ""}`}>
+                    <BatteryIcon pct={battery.percent!} charging={battery.charging} full={isCharged(battery)} />
                     {battery.percent}%<small>{powerState(battery)}</small>
                   </span>
                 </button>

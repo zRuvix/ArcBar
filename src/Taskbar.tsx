@@ -2,6 +2,7 @@ import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { batteryTone } from "./components/BatteryIcon";
 import {
+  isCharged,
   powerState,
   useAppearance,
   useClock,
@@ -461,7 +462,7 @@ export function BatteryWidget() {
       title={`${title} · ${pct}% · ${powerState(b)}`}
       onClick={() => (look.own_quick ? invoke("toggle_quick") : invoke("system_panel", { kind: "quick" }))}
     >
-      <TallBattery pct={pct} charging={b.charging} plugged={b.plugged} />
+      <TallBattery pct={pct} charging={b.charging} plugged={b.plugged} full={isCharged(b)} />
     </button>
   );
 }
@@ -473,10 +474,23 @@ const WAVE = "M0 6 Q 10 0 20 6 T 40 6 T 60 6 T 80 6 V 12 H 0 Z";
  *  a gauge, its surface a soft double wave, with the level written across
  *  it: a bolt while charging (the waves roll), a plug when plugged in but not
  *  charging. */
-function TallBattery({ pct, charging, plugged }: { pct: number; charging: boolean; plugged: boolean }) {
+function TallBattery({
+  pct,
+  charging,
+  plugged,
+  full,
+}: {
+  pct: number;
+  charging: boolean;
+  plugged: boolean;
+  full: boolean;
+}) {
   const level = Math.min(100, Math.max(0, pct));
   return (
-    <span className={`battery-tall battery--${batteryTone(level, charging)}${charging ? " is-charging" : ""}`} aria-hidden>
+    <span
+      className={`battery-tall battery--${batteryTone(level, charging, full)}${charging && !full ? " is-charging" : ""}`}
+      aria-hidden
+    >
       <span className="battery-tall-fill" style={{ height: `${level}%` }}>
         <svg className="battery-tall-wave battery-tall-wave--back" viewBox="0 0 80 12" preserveAspectRatio="none">
           <path d={WAVE} />

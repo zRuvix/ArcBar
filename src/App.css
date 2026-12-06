@@ -451,7 +451,8 @@ button {
 }
 .battery--warm .battery-fill { background: var(--warm); }
 .battery--hot .battery-fill { background: var(--hot); }
-.battery--charging .battery-fill { background: var(--ok); }
+.battery--charging .battery-fill,
+.battery--full .battery-fill { background: var(--ok); }
 .battery-bolt {
   position: absolute;
   inset: 0;
@@ -490,6 +491,7 @@ button {
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.18);
   color: #fff;
 }
+.battery--full { --top: #6fe38b; --bottom: #17b04a; } /* full on the charger */
 .battery--warm { --top: #ffc95a; --bottom: #ff8a00; }
 .battery--hot { --top: #ff8a7a; --bottom: #ff2d40; }
 .battery-tall-fill {
