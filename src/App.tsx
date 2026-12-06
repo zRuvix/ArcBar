@@ -6,12 +6,21 @@ import { AppsWidget, BatteryWidget, ClockWidget, StartWidget, TrayButton } from 
 import { WIDGET_VIEWS } from "./Widgets";
 import "./App.css";
 
-/** A widget being dragged along the bar. */
+/** Everything after the apps, by kind: widgets from Settings and the
+ *  built-in tray, battery and clock. */
+const ITEM_VIEWS: Record<WidgetPlace["kind"], () => React.JSX.Element> = {
+  ...WIDGET_VIEWS,
+  tray: TrayButton,
+  battery: BatteryWidget,
+  clock: ClockWidget,
+};
+
+/** An item being dragged along the bar. */
 type WidgetDrag = { kind: string; pointerId: number; startX: number; dx: number; active: boolean; target: Zone };
 
-/** The bar: Start and apps on the left; app tray, battery and date/time on the
- *  right. Widgets from Settings sit after the apps, in the middle or before
- *  the tray; drag one along the bar to move it. */
+/** The bar: Start and apps on the left, then everything else — widgets, the
+ *  app tray, battery and clock — in three zones (after the apps, middle,
+ *  right end). Drag any of them along the bar to put it anywhere, in any order. */
 export default function App() {
   const { edge } = useEdge();
   const [look] = useAppearance();
@@ -94,7 +103,7 @@ export default function App() {
     return (
       <div className={cls} data-zone={z}>
         {here.map((w) => {
-          const View = WIDGET_VIEWS[w.kind];
+          const View = ITEM_VIEWS[w.kind];
           const dragging = drag?.kind === w.kind;
           return (
             <div
@@ -155,15 +164,6 @@ export default function App() {
           {zone("center")}
           <div className="spacer" />
           {zone("right")}
-          <div className="slot">
-            <TrayButton />
-          </div>
-          <div className="slot">
-            <BatteryWidget />
-          </div>
-          <div className="slot">
-            <ClockWidget />
-          </div>
         </div>
       </LiquidGlass>
     </div>

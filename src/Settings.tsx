@@ -222,7 +222,7 @@ export default function Settings() {
                 );
               })}
             </div>
-            <p className="s-hint">Drag a widget on the bar to move it to the left, middle or right.</p>
+            <p className="s-hint">Drag widgets, the tray, battery and clock along the bar to arrange them in any order.</p>
           </div>
         )}
       </main>

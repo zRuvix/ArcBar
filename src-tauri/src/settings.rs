@@ -20,22 +20,50 @@ pub struct Settings {
     pub widgets: Vec<WidgetPlace>,
 }
 
-/// One widget on the bar: what it is and which part of the bar it sits in.
+/// One item on the bar after the apps: what it is and which part of the bar
+/// it sits in. Drag any of them to any place, in any order.
 #[derive(Serialize, Deserialize, Clone, PartialEq, Debug)]
 pub struct WidgetPlace {
-    /// "spotify"
+    /// A widget from Settings ("spotify") or a built-in item ("tray", "battery", "clock").
     pub kind: String,
-    /// "left" (after the apps) | "center" | "right" (before the tray)
+    /// "left" (after the apps) | "center" | "right"
     pub zone: String,
 }
 
+/// Widgets you add and remove in Settings.
 pub const WIDGET_KINDS: &[&str] = &["spotify"];
+/// Items that are always on the bar: they can be moved, never removed. In
+/// their default order, at the right end.
+pub const BUILTIN_KINDS: &[&str] = &["tray", "battery", "clock"];
 pub const ZONES: &[&str] = &["left", "center", "right"];
 
-/// Add a widget at the end of `zone` (right by default); a no-op if it's already there.
+pub fn is_builtin(kind: &str) -> bool {
+    BUILTIN_KINDS.contains(&kind)
+}
+
+/// Put back any built-in item missing from the list (a file from before they
+/// could move, or a hand-edited one), at the right end.
+fn ensure_builtins(widgets: &mut Vec<WidgetPlace>) {
+    for kind in BUILTIN_KINDS {
+        if !widgets.iter().any(|w| w.kind == *kind) {
+            widgets.push(WidgetPlace { kind: (*kind).into(), zone: "right".into() });
+        }
+    }
+}
+
+/// Add a widget at the right, just before the built-in items there (so it
+/// lands where widgets always have, before the tray); a no-op if it's already there.
 pub fn add_widget(widgets: &mut Vec<WidgetPlace>, kind: &str) {
     if widgets.iter().any(|w| w.kind == kind) { return; }
-    widgets.push(WidgetPlace { kind: kind.into(), zone: "right".into() });
+    let at = widgets.iter().position(|w| w.zone == "right" && is_builtin(&w.kind)).unwrap_or(widgets.len());
+    widgets.insert(at, WidgetPlace { kind: kind.into(), zone: "right".into() });
+}
+
+/// Take a widget off the bar. Built-in items stay.
+pub fn remove_widget(widgets: &mut Vec<WidgetPlace>, kind: &str) {
+    if !is_builtin(kind) {
+        widgets.retain(|w| w.kind != kind);
+    }
 }
 
 /// Move a widget into `zone`, just before `before` (another widget's kind) or last.
@@ -102,7 +130,11 @@ impl Default for Settings {
             hide_taskbar: true,
             appearance: Appearance::default(),
             pinned: Vec::new(),
-            widgets: Vec::new(),
+            widgets: {
+                let mut w = Vec::new();
+                ensure_builtins(&mut w);
+                w
+            },
         }
     }
 }
@@ -130,13 +162,15 @@ fn read(path: &Path) -> io::Result<Settings> {
     // Drop unknown widgets, duplicates and bad zones from a hand-edited file.
     let mut seen = Vec::new();
     s.widgets.retain(|w| {
-        let keep = WIDGET_KINDS.contains(&w.kind.as_str()) && !seen.contains(&w.kind);
+        let known = WIDGET_KINDS.contains(&w.kind.as_str()) || is_builtin(&w.kind);
+        let keep = known && !seen.contains(&w.kind);
         seen.push(w.kind.clone());
         keep
     });
     for w in &mut s.widgets {
         if !ZONES.contains(&w.zone.as_str()) { w.zone = "right".into(); }
     }
+    ensure_builtins(&mut s.widgets);
     Ok(s)
 }
 
@@ -265,6 +299,24 @@ mod tests {
         let mut pinned = vec!["unavailable.exe".into(), "b.exe".into(), "c.exe".into()];
         place_pin(&mut pinned, "C.exe".into(), Some("B.exe"));
         assert_eq!(pinned, ["unavailable.exe", "C.exe", "b.exe"]);
+    }
+
+    #[test]
+    fn builtins_are_always_there_move_freely_and_never_go() {
+        let mut widgets = Settings::default().widgets;
+        let kinds = |w: &Vec<WidgetPlace>| w.iter().map(|x| x.kind.clone()).collect::<Vec<_>>();
+        assert_eq!(kinds(&widgets), ["tray", "battery", "clock"]);
+        // A new widget lands before the built-ins, as it always has.
+        add_widget(&mut widgets, "spotify");
+        assert_eq!(kinds(&widgets), ["spotify", "tray", "battery", "clock"]);
+        // Any order: the clock to the middle, the battery before Spotify.
+        move_widget(&mut widgets, "clock", "center", None);
+        move_widget(&mut widgets, "battery", "right", Some("spotify"));
+        assert_eq!(kinds(&widgets), ["battery", "spotify", "tray", "clock"]);
+        assert_eq!(widgets[3].zone, "center");
+        remove_widget(&mut widgets, "clock");
+        remove_widget(&mut widgets, "spotify");
+        assert_eq!(kinds(&widgets), ["battery", "tray", "clock"]);
     }
 
     #[test]

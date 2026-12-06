@@ -125,13 +125,20 @@ export function useAppearance() {
   return [look, save] as const;
 }
 
+/** Widgets you add and remove in Settings. */
 export type WidgetKind = "spotify";
+/** Items always on the bar: they move like widgets but can't be removed. */
+export type BuiltinKind = "tray" | "battery" | "clock";
 export type Zone = "left" | "center" | "right";
-export type WidgetPlace = { kind: WidgetKind; zone: Zone };
+export type WidgetPlace = { kind: WidgetKind | BuiltinKind; zone: Zone };
 
 /** The widgets on the bar (settings.rs `widgets`), synced across windows. */
 export function useWidgets() {
-  const [widgets, setWidgets] = useState<WidgetPlace[]>([]);
+  // Start with the built-ins where they sit by default, so the bar never
+  // opens without its clock while the saved layout loads.
+  const [widgets, setWidgets] = useState<WidgetPlace[]>(() =>
+    (["tray", "battery", "clock"] as const).map((kind) => ({ kind, zone: "right" })),
+  );
   useEffect(() => {
     invoke<WidgetPlace[]>("get_widgets").then(setWidgets).catch(() => {});
   }, []);

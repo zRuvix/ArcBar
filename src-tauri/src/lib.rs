@@ -734,7 +734,7 @@ fn add_widget(app: AppHandle, kind: String) -> Result<(), String> {
 
 #[tauri::command]
 fn remove_widget(app: AppHandle, kind: String) -> Result<(), String> {
-    save_widgets(&app, |w| w.retain(|x| x.kind != kind))
+    save_widgets(&app, |w| settings::remove_widget(w, &kind))
 }
 
 #[tauri::command]
