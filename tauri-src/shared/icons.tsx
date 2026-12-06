@@ -11,13 +11,13 @@ import type { IconComponent, IconProps } from "reicon-react/createIcon";
 
 import Accessibility from "reicon-react/icons/Accessibility";
 import AddSquare from "reicon-react/icons/AddSquare";
-import Activity from "reicon-react/icons/Activity";
 import Airplane from "reicon-react/icons/Airplane";
 import ArrowDown from "reicon-react/icons/ArrowDown";
 import ArrowLeft from "reicon-react/icons/ArrowLeft";
 import ArrowUp from "reicon-react/icons/ArrowUp";
 import ArrowUpRight from "reicon-react/icons/ArrowUpRight";
 import Bluetooth from "reicon-react/icons/Bluetooth";
+import ChartSquare from "reicon-react/icons/ChartSquare";
 import ChevronLeft from "reicon-react/icons/ChevronLeft";
 import ChevronRight from "reicon-react/icons/ChevronRight";
 import CloseSquare from "reicon-react/icons/CloseSquare";
@@ -58,7 +58,7 @@ const filled =
 export const I = {
   // menus and small controls
   Settings: filled(Setting2),
-  Activity: filled(Activity),
+  TaskManager: filled(ChartSquare),
   Power: filled(Power),
   Pin: filled(Pin),
   PinOff: filled(PinOff),
