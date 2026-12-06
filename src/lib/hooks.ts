@@ -4,7 +4,14 @@ import { listen } from "@tauri-apps/api/event";
 
 export type Edge = "top" | "bottom";
 /** `percent` is null when there is no battery. */
-export type Battery = { percent: number | null; charging: boolean };
+/** `charging`: taking charge now. `plugged`: charger in, maybe not charging
+ *  (held near full, battery care). Both false on desktops (`percent` null). */
+export type Battery = { percent: number | null; charging: boolean; plugged: boolean };
+
+/** "Charging", "Plugged in" or "On battery". */
+export function powerState(b: Battery) {
+  return b.charging ? "Charging" : b.plugged ? "Plugged in" : "On battery";
+}
 /** A taskbar entry: pinned (running or not) or a running app. */
 export type RunningApp = {
   key: string;

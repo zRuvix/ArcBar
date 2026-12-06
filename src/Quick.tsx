@@ -2,7 +2,7 @@ import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { I, type Icon } from "./lib/icons";
 import { BatteryIcon } from "./components/BatteryIcon";
-import { useAppearance, useEdge, useEvent, usePoll, type Battery } from "./lib/hooks";
+import { powerState, useAppearance, useEdge, useEvent, usePoll, type Battery } from "./lib/hooks";
 import "./App.css";
 import "./Menu.css";
 import "./Quick.css";
@@ -45,7 +45,7 @@ export default function Quick() {
   const { edge } = useEdge();
   const [s, setS] = useState<State | null>(null);
   const [page, setPage] = useState<Page>("main");
-  const battery = usePoll<Battery>("get_battery", 15_000);
+  const battery = usePoll<Battery>("get_battery", 5_000);
   const root = useRef<HTMLDivElement>(null);
   const mainRef = useRef<HTMLElement>(null);
   const [mainH, setMainH] = useState<number | null>(null);
@@ -187,7 +187,7 @@ export default function Quick() {
                   <span className="qk-eyebrow">Battery</span>
                   <span className="qk-title">
                     <BatteryIcon pct={battery.percent!} charging={battery.charging} />
-                    {battery.percent}%<small>{battery.charging ? "Charging" : "On battery"}</small>
+                    {battery.percent}%<small>{powerState(battery)}</small>
                   </span>
                 </button>
               ) : (

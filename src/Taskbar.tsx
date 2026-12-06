@@ -1,9 +1,8 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
-import { Setting2 } from "reicon-react";
 import { batteryTone } from "./components/BatteryIcon";
-import { Duo } from "./lib/Duo";
 import {
+  powerState,
   useAppearance,
   useClock,
   useEvent,
@@ -447,20 +446,22 @@ export function ClockWidget() {
 
 /* ------------------------------------------------------------------ battery */
 
-/** Quick Settings entry point, with a battery indicator when available. */
+/** The battery, which also opens Quick settings. A desktop has no battery,
+ *  so there it isn't shown at all: the control button opens the panel. */
 export function BatteryWidget() {
-  const b = usePoll<Battery>("get_battery", 15_000);
+  const b = usePoll<Battery>("get_battery", 5_000);
   const [look] = useAppearance();
   const pct = b?.percent ?? null;
+  if (!b || pct === null) return <></>;
   const title = look.own_quick ? "Quick settings" : "Windows Quick Settings";
   return (
     <button
       className="cell battery is-button"
       aria-label={title}
-      title={pct === null ? title : `${title} · ${pct}% ${b?.charging ? "charging" : "remaining"}`}
+      title={`${title} · ${pct}% · ${powerState(b)}`}
       onClick={() => (look.own_quick ? invoke("toggle_quick") : invoke("system_panel", { kind: "quick" }))}
     >
-      {pct === null ? <Duo icon={Setting2} size={22} /> : <TallBattery pct={pct} charging={!!b?.charging} />}
+      <TallBattery pct={pct} charging={b.charging} plugged={b.plugged} />
     </button>
   );
 }
@@ -469,9 +470,10 @@ export function BatteryWidget() {
 const WAVE = "M0 6 Q 10 0 20 6 T 40 6 T 60 6 T 80 6 V 12 H 0 Z";
 
 /** The bar's battery: a smooth rounded tile that fills from the bottom like
- *  a gauge, its surface a soft double wave, with the level (and a bolt while
- *  charging) written across it. The waves roll while charging. */
-function TallBattery({ pct, charging }: { pct: number; charging: boolean }) {
+ *  a gauge, its surface a soft double wave, with the level written across
+ *  it: a bolt while charging (the waves roll), a plug when plugged in but not
+ *  charging. */
+function TallBattery({ pct, charging, plugged }: { pct: number; charging: boolean; plugged: boolean }) {
   const level = Math.min(100, Math.max(0, pct));
   return (
     <span className={`battery-tall battery--${batteryTone(level, charging)}${charging ? " is-charging" : ""}`} aria-hidden>
@@ -484,10 +486,18 @@ function TallBattery({ pct, charging }: { pct: number; charging: boolean }) {
         </svg>
       </span>
       <span className="battery-tall-pct">
-        {charging && (
+        {charging ? (
           <svg viewBox="0 0 10 14" width="7" height="10">
             <path d="M6 0 0 8h4l-1 6 7-9H6l1-5z" fill="currentColor" />
           </svg>
+        ) : (
+          plugged && (
+            <svg viewBox="0 0 12 14" width="8" height="10">
+              <path d="M3.5 0v3.5M8.5 0v3.5" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+              <path d="M1.5 3.5h9v2.5A4.5 4.5 0 0 1 6 10.5 4.5 4.5 0 0 1 1.5 6z" fill="currentColor" />
+              <path d="M6 10.5V14" stroke="currentColor" strokeWidth="1.6" />
+            </svg>
+          )
         )}
         {level}
       </span>
