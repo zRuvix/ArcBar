@@ -2,7 +2,7 @@
 
 mod store;
 
-pub(crate) use store::{load, try_update, update};
+pub(crate) use store::{is_first_run, load, try_update, update};
 
 use crate::{
     bar::appbar::{self, Edge},
@@ -16,6 +16,9 @@ pub struct Settings {
     pub edge: Edge,
     /// Hide the native Windows taskbar while Arcbar runs.
     pub hide_taskbar: bool,
+    /// Start Arcbar when you sign in to Windows (system/autostart.rs). On by
+    /// default: the first run sets it up.
+    pub start_with_windows: bool,
     pub appearance: Appearance,
     /// Pinned app exe paths, in bar order.
     pub pinned: Vec<String>,
@@ -112,6 +115,7 @@ impl Default for Settings {
         Settings {
             edge: Edge::Top,
             hide_taskbar: true,
+            start_with_windows: true,
             appearance: Appearance::default(),
             pinned: Vec::new(),
             side_gap: appbar::DEFAULT_SIDE_GAP,

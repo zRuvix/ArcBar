@@ -13,6 +13,11 @@ fn path(app: &AppHandle) -> tauri::Result<PathBuf> {
     app.path().app_config_dir().map(|dir| dir.join("settings.json"))
 }
 
+/// No settings saved yet: Arcbar has never run for this user.
+pub fn is_first_run(app: &AppHandle) -> bool {
+    path(app).is_ok_and(|p| !p.exists())
+}
+
 pub fn load(app: &AppHandle) -> Settings {
     path(app).ok().and_then(|path| read(&path).ok()).unwrap_or_default()
 }

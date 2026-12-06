@@ -23,6 +23,14 @@ fn restore_desktop() {
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
+        // One Arcbar at a time. Opening it again while it runs (Start menu,
+        // desktop shortcut, the installer's "Run Arcbar") opens Settings in
+        // the running one. Must be the first plugin.
+        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
+            // Async: making a window from this callback directly would block WebView2.
+            let app = app.clone();
+            tauri::async_runtime::spawn(async move { panels::settings::open_settings(&app) });
+        }))
         .plugin(tauri_plugin_opener::init())
         .invoke_handler(tauri::generate_handler![
             bar::get_edge,
@@ -83,6 +91,8 @@ pub fn run() {
             panels::settings::set_custom_start_icon,
             panels::settings::remove_custom_start_icon,
             bar::get_dock,
+            system::get_start_with_windows,
+            system::set_start_with_windows,
             bar::set_hide_taskbar,
             widgets::get_widget_state,
             bar::set_side_gap,
@@ -107,7 +117,17 @@ pub fn run() {
         ])
         .setup(|app| {
             apps::install_foreground_hook(); // for the Start button toggle
+            // First run for this user: save the defaults (Windows taskbar
+            // hidden, Arcbar's bar shown, start with Windows), so they're in
+            // place from now on and this run sets the desktop up with them.
+            if settings::is_first_run(app.handle()) && let Err(error) = settings::update(app.handle(), |_| ()) {
+                eprintln!("[arcbar] {error}");
+            }
             let cfg = settings::load(app.handle());
+            // Keep the startup entry pointing at this program (installed builds only).
+            if let Err(error) = system::autostart::apply(cfg.start_with_windows) {
+                eprintln!("[arcbar] {error}");
+            }
 
             // Hide the native taskbar first, so our bar takes its edge.
             if cfg.hide_taskbar && let Err(error) = taskbar::hide() {

@@ -24,6 +24,10 @@ export default function Settings() {
   const [look, saveLook] = useAppearance();
   const [error, setError] = useState("");
   const dock = useDock();
+  const [startup, setStartup] = useState(true);
+  useEffect(() => {
+    invoke<boolean>("get_start_with_windows").then(setStartup).catch(() => {});
+  }, []);
   const close = () => invoke("close_panel", { label: "settings" });
   const minimize = () => invoke("minimize_panel", { label: "settings" });
   // Drag the window by the sidebar and header (not by their buttons). Done
@@ -137,6 +141,20 @@ export default function Settings() {
               hint="Hides the taskbar on the primary display."
               on={dock.hide_taskbar}
               onChange={(v) => save(invoke("set_hide_taskbar", { hide: v }))}
+            />
+
+            <h3>Startup</h3>
+            <Toggle
+              label="Start with Windows"
+              hint="Arcbar opens when you sign in. Opening it again while it runs brings up these settings."
+              on={startup}
+              onChange={(v) => {
+                setStartup(v);
+                save(invoke("set_start_with_windows", { on: v }).catch((e) => {
+                  setStartup(!v);
+                  throw e;
+                }));
+              }}
             />
           </div>
         )}
