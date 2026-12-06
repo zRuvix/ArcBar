@@ -66,7 +66,10 @@ export default function Settings() {
   return (
     <div className="settings" style={{ "--accent": look.accent } as React.CSSProperties}>
       <aside className="s-side" data-tauri-drag-region>
-        <h1 data-tauri-drag-region>Settings</h1>
+        <h1 className="s-brand" data-tauri-drag-region>
+          <img src="/arcbar-logo.png" alt="" width={26} height={26} draggable={false} data-tauri-drag-region />
+          Settings
+        </h1>
         <nav>
           {PAGES.map((p) => (
             <button key={p.id} className={`s-nav${page === p.id ? " is-on" : ""}`} onClick={() => setPage(p.id)}>

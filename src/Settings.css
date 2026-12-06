@@ -28,6 +28,9 @@
   background: rgba(255, 255, 255, 0.03);
 }
 .s-side h1 { margin: 0 10px 4px; font-size: 22px; font-weight: 700; letter-spacing: -0.01em; }
+/* Arcbar's logo beside the title. */
+.s-brand { display: flex; align-items: center; gap: 9px; }
+.s-brand img { flex: none; filter: drop-shadow(0 2px 6px rgba(0, 120, 255, 0.35)); }
 .s-side nav { display: flex; flex-direction: column; gap: 2px; }
 
 .s-nav {
