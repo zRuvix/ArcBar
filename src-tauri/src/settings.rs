@@ -166,10 +166,16 @@ fn update_file<T>(path: &Path, edit: impl FnOnce(&mut Settings) -> T) -> io::Res
 }
 
 /// Move one pin while preserving any other entries, including unavailable apps.
-pub fn place_pin(pinned: &mut Vec<String>, path: String, before: Option<&str>) {
+/// Only moves: an app that isn't pinned stays unpinned (pinning is an explicit
+/// choice from the app's menu). Returns whether anything moved.
+pub fn place_pin(pinned: &mut Vec<String>, path: String, before: Option<&str>) -> bool {
+    if !pinned.iter().any(|entry| entry.eq_ignore_ascii_case(&path)) {
+        return false;
+    }
     pinned.retain(|entry| !entry.eq_ignore_ascii_case(&path));
     let index = before.and_then(|target| pinned.iter().position(|entry| entry.eq_ignore_ascii_case(target)));
     pinned.insert(index.unwrap_or(pinned.len()), path);
+    true
 }
 
 #[cfg(test)]
@@ -259,5 +265,12 @@ mod tests {
         let mut pinned = vec!["unavailable.exe".into(), "b.exe".into(), "c.exe".into()];
         place_pin(&mut pinned, "C.exe".into(), Some("B.exe"));
         assert_eq!(pinned, ["unavailable.exe", "C.exe", "b.exe"]);
+    }
+
+    #[test]
+    fn placing_an_unpinned_app_does_not_pin_it() {
+        let mut pinned: Vec<String> = vec!["a.exe".into(), "b.exe".into()];
+        assert!(!place_pin(&mut pinned, "new.exe".into(), Some("b.exe")));
+        assert_eq!(pinned, ["a.exe", "b.exe"]);
     }
 }

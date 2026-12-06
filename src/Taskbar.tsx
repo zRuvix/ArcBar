@@ -223,7 +223,7 @@ export function AppsWidget() {
   });
 
   const startDrag = (e: React.PointerEvent<HTMLButtonElement>, app: RunningApp) => {
-    if (e.button !== 0 || !app.pinnable || dragRef.current || placement) return;
+    if (e.button !== 0 || !app.pinned || dragRef.current || placement) return;
     const gap = parseFloat(getComputedStyle(e.currentTarget.parentElement!).columnGap) || 0;
     const x = e.clientX + (scroll.current?.scrollLeft ?? 0);
     // Capture now, so a quick flick can't slip off the tile before the drag starts.
@@ -241,6 +241,9 @@ export function AppsWidget() {
   const moveDrag = (e: React.PointerEvent<HTMLButtonElement>) => {
     const d = dragRef.current;
     if (!d || d.pointerId !== e.pointerId) return;
+    // The release went missing (focus moved to another app mid-press): a
+    // hover must never carry on a drag.
+    if (!(e.buttons & 1)) return endDrag(e, true);
     const x = e.clientX + (scroll.current?.scrollLeft ?? 0);
     if (!d.active) {
       if (Math.abs(x - d.startX) < 5) return; // small wobble: still a click
@@ -366,13 +369,14 @@ type Drag = { key: string; pointerId: number; startX: number; x: number; slot: n
 type Placement = { key: string; before: string | null };
 
 function dragPosition(list: RunningApp[], drag: Drag) {
+  // Only pinned tiles drag, and only among the pins: dragging reorders, it
+  // never pins an app (that's the right-click menu's job).
   const from = list.findIndex((tile) => tile.key === drag.key);
-  if (from < 0) return null;
-  const dx = Math.min((list.length - 1 - from) * drag.slot, Math.max(-from * drag.slot, drag.x - drag.startX));
-  const requested = from + Math.round(dx / drag.slot);
+  if (from < 0 || !list[from].pinned) return null;
   const pinCount = list.filter((tile) => tile.pinned && tile.key !== drag.key).length;
-  const over = requested === from ? from : Math.min(requested, pinCount);
-  return { from, over, dx, changed: over !== from || (!list[from].pinned && requested !== from) };
+  const dx = Math.min((pinCount - from) * drag.slot, Math.max(-from * drag.slot, drag.x - drag.startX));
+  const over = from + Math.round(dx / drag.slot);
+  return { from, over, dx, changed: over !== from };
 }
 
 function placeTile(list: RunningApp[], { key, before }: Placement) {

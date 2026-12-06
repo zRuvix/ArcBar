@@ -75,8 +75,9 @@ fn launch_app(path: String) {
 
 #[tauri::command]
 fn place_pin(app: AppHandle, path: String, before: Option<String>) -> Result<(), String> {
-    settings::update(&app, |s| settings::place_pin(&mut s.pinned, path, before.as_deref()))?;
-    let _ = app.emit("pinned-changed", ());
+    if settings::update(&app, |s| settings::place_pin(&mut s.pinned, path, before.as_deref()))? {
+        let _ = app.emit("pinned-changed", ());
+    }
     Ok(())
 }
 
