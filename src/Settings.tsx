@@ -49,6 +49,14 @@ export default function Settings() {
   };
   const setLook = (patch: Parameters<typeof saveLook>[0]) => save(saveLook(patch));
 
+  // The window opens hidden; show it once this page has painted.
+  useEffect(() => {
+    let id = requestAnimationFrame(() => {
+      id = requestAnimationFrame(() => invoke("settings_ready"));
+    });
+    return () => cancelAnimationFrame(id);
+  }, []);
+
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && close();
     window.addEventListener("keydown", onKey);

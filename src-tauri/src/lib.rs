@@ -622,17 +622,40 @@ fn open_settings(app: &AppHandle) {
         .transparent(true)
         .shadow(true) // Windows 11: rounded corners + soft shadow
         .resizable(false)
-        .focused(true)
+        // Hidden until the page has painted (`settings_ready`), so opening
+        // never flashes an empty white window while the page loads.
+        .visible(false)
+        .focused(false)
         .theme(Some(Theme::Dark))
         .effects(EffectsBuilder::new().effect(Effect::Acrylic).build())
         .disable_drag_drop_handler()
         .build();
     match built {
-        Ok(w) => {
-            let _ = w.set_focus();
+        Ok(_) => {
+            // If the page never reports in, show the window anyway.
+            let app = app.clone();
+            std::thread::spawn(move || {
+                std::thread::sleep(std::time::Duration::from_millis(1500));
+                reveal_settings(&app);
+            });
         }
         Err(e) => eprintln!("[arcbar] couldn't open Settings: {e}"),
     }
+}
+
+fn reveal_settings(app: &AppHandle) {
+    if let Some(w) = app.get_webview_window("settings") {
+        if !w.is_visible().unwrap_or(true) {
+            let _ = w.show();
+            let _ = w.set_focus();
+        }
+    }
+}
+
+/// The Settings page has painted its first frame: show the window.
+#[tauri::command]
+fn settings_ready(app: AppHandle) {
+    reveal_settings(&app);
 }
 
 #[tauri::command]
@@ -757,6 +780,7 @@ pub fn run() {
             launch_app,
             place_pin,
             set_row,
+            settings_ready,
             app_menu,
             open_start,
             show_menu,
