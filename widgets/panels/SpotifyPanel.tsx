@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { WidgetPanel } from "../../tauri-src/panels/widgets/WidgetPanel";
+import "../widgets.css";
 import { useEvent } from "../../tauri-src/shared/hooks";
 import { SpotifyControls, SpotifyLogo, useSpotifyPlayback } from "../builtin/Spotify";
 

@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from "react";
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { I } from "../../tauri-src/shared/icons";
 import { usePoll } from "../../tauri-src/shared/hooks";
-import { toggleWidgetPanel } from "../../tauri-src/panels/widgets/WidgetPanel";
 import type { WidgetProps } from "../types";
 
 /** Now playing in Spotify (media.rs `NowPlaying`). */
@@ -103,7 +102,7 @@ export function SpotifyWidget({ demo }: WidgetProps) {
   const { now: polled, busy, control } = useSpotifyPlayback(!demo && isTauri());
   const now = demo ? DEMO_SONG : polled;
   const open = () => {
-    if (!demo) void toggleWidgetPanel("spotify").catch(() => {});
+    if (!demo) void invoke("toggle_widget_panel", { panel: "spotify" }).catch(() => {});
   };
 
   if (!now?.active) {

@@ -7,6 +7,7 @@ import { APPS_READY, AppsWidget, StartWidget } from "./Taskbar";
 import { WidgetLayout } from "./WidgetLayout";
 import "./Bar.css";
 import "./themes.css";
+import "../../widgets/widgets.css";
 
 export default function Bar() {
   const { edge } = useEdge();

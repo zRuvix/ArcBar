@@ -9,6 +9,7 @@ import { Toggle } from "./Toggle";
 import { WidgetSettings } from "./WidgetSettings";
 import "../../bar/Bar.css";
 import "./Settings.css";
+import "../../../widgets/widgets.css";
 
 type Page = "appearance" | "dock" | "widgets";
 

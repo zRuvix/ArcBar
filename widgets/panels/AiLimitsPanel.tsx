@@ -1,6 +1,7 @@
 import { useRef, useState, type CSSProperties } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { WidgetPanel } from "../../tauri-src/panels/widgets/WidgetPanel";
+import "../widgets.css";
 import { useClock } from "../../tauri-src/shared/hooks";
 import { LIMIT_PROVIDERS, isLimitProvider, orderQuotaWindows, quotaLabel, quotaUsed, type ProviderId, type ProviderLimits } from "../aiLimits";
 

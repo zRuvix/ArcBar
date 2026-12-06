@@ -2,18 +2,8 @@ import React from "react";
 import ReactDOM from "react-dom/client";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import "./base.css";
-import Bar from "../bar/Bar";
-import Settings from "../panels/settings/Settings";
-import Menu from "../panels/menu/Menu";
-import Preview from "../panels/preview/Preview";
-import Today from "../panels/today/Today";
-import Quick from "../panels/quick/Quick";
-import Toasts from "../panels/toasts/Toasts";
-import AiLimitsPanel from "../../widgets/panels/AiLimitsPanel";
-import SpotifyPanel from "../../widgets/panels/SpotifyPanel";
-import "../../widgets/widgets.css";
 
-// All Arcbar windows share one frontend bundle, including widget panels.
+// Each WebView loads its own view and the dependencies it uses.
 let label = "bar";
 try {
   label = getCurrentWindow().label;
@@ -23,20 +13,23 @@ try {
 const view = new URLSearchParams(location.search).get("view");
 if (view) label = view;
 
-const ROOTS: Record<string, () => React.JSX.Element> = {
-  settings: Settings,
-  menu: Menu,
-  today: Today,
-  quick: Quick,
-  preview: Preview,
-  toasts: Toasts,
-  spotify: SpotifyPanel,
-  "ai-limits": AiLimitsPanel,
-};
-const Root = ROOTS[label] ?? Bar;
+const loadBar = () => import("../bar/Bar");
+const roots = new Map<string, () => Promise<{ default: React.ComponentType }>>([
+  ["bar", loadBar],
+  ["settings", () => import("../panels/settings/Settings")],
+  ["menu", () => import("../panels/menu/Menu")],
+  ["today", () => import("../panels/today/Today")],
+  ["quick", () => import("../panels/quick/Quick")],
+  ["preview", () => import("../panels/preview/Preview")],
+  ["toasts", () => import("../panels/toasts/Toasts")],
+  ["spotify", () => import("../../widgets/panels/SpotifyPanel")],
+  ["ai-limits", () => import("../../widgets/panels/AiLimitsPanel")],
+]);
 
-ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
-  <React.StrictMode>
-    <Root />
-  </React.StrictMode>,
-);
+void (roots.get(label) ?? loadBar)().then(({ default: Root }) => {
+  ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
+    <React.StrictMode>
+      <Root />
+    </React.StrictMode>,
+  );
+});
