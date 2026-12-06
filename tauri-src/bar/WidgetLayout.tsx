@@ -17,7 +17,7 @@ export function WidgetLayout({ children }: { children: ReactNode }) {
   const dragRef = useRef<Drag | null>(null);
   const justDragged = useRef(false);
   const layout = pending ?? saved;
-  const definitions = new Map(builtinWidgets.map((widget) => [widget.id, widget]));
+  const definitions = new Map([...builtinWidgets, ...(state?.installed ?? [])].map((widget) => [widget.id, widget]));
 
   useEffect(() => {
     setPending(null);

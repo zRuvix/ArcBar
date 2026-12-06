@@ -172,3 +172,21 @@
   .focus.is-done .focus-ring { animation: none; }
   .meter-fill, .focus-fill, .stat-bar > span { transition: none; }
 }
+
+.community-widget {
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 2px;
+  max-width: 170px;
+  text-align: left;
+}
+.community-widget-name,
+.community-widget-value {
+  max-width: 100%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.community-widget-name { color: var(--ink-dim); font-size: 10.5px; }
+.community-widget-value { font-size: 14px; font-weight: 700; font-variant-numeric: tabular-nums; }

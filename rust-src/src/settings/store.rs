@@ -35,11 +35,18 @@ fn read(path: &Path) -> io::Result<Settings> {
 }
 
 pub fn update<T>(app: &AppHandle, edit: impl FnOnce(&mut Settings) -> T) -> Result<T, String> {
+    try_update(app, |settings| Ok(edit(settings)))
+}
+
+pub fn try_update<T>(
+    app: &AppHandle,
+    edit: impl FnOnce(&mut Settings) -> io::Result<T>,
+) -> Result<T, String> {
     let path = path(app).map_err(|error| format!("Couldn't find Arcbar settings. {error}"))?;
     update_file(&path, edit).map_err(|error| format!("Couldn't save Arcbar settings. {error}"))
 }
 
-fn update_file<T>(path: &Path, edit: impl FnOnce(&mut Settings) -> T) -> io::Result<T> {
+fn update_file<T>(path: &Path, edit: impl FnOnce(&mut Settings) -> io::Result<T>) -> io::Result<T> {
     fs::create_dir_all(path.parent().ok_or(io::ErrorKind::InvalidInput)?)?;
     // Lock a separate file so replacing settings.json remains atomic. Windows
     // releases the lock when the handle closes or its process exits.
@@ -47,7 +54,7 @@ fn update_file<T>(path: &Path, edit: impl FnOnce(&mut Settings) -> T) -> io::Res
         .open(path.with_extension("lock"))?;
     lock.lock()?;
     let mut settings = read(path)?;
-    let result = edit(&mut settings);
+    let result = edit(&mut settings)?;
 
     let pending = path.with_extension("tmp");
     let json = serde_json::to_vec_pretty(&settings)?;
@@ -100,6 +107,7 @@ mod tests {
                 s.pinned.push("Example.exe".into());
                 first_ready.send(()).unwrap();
                 first_finish.recv().unwrap();
+                Ok(())
             }));
             first_wait.recv().unwrap();
 
@@ -107,6 +115,7 @@ mod tests {
             let second = scope.spawn(move || update_file(second_path, |s| {
                 s.edge = Edge::Bottom;
                 second_ready.send(()).unwrap();
+                Ok(())
             }));
             let entered_while_locked = second_wait.recv_timeout(Duration::from_millis(100)).is_ok();
             first_release.send(()).unwrap();
@@ -123,9 +132,29 @@ mod tests {
     #[test]
     fn failed_save_leaves_the_previous_settings_readable() {
         let path = TestFile::new();
-        update_file(&path.0, |s| s.edge = Edge::Bottom).unwrap();
+        update_file(&path.0, |s| { s.edge = Edge::Bottom; Ok(()) }).unwrap();
         fs::create_dir(path.0.with_extension("tmp")).unwrap();
-        assert!(update_file(&path.0, |s| s.edge = Edge::Top).is_err());
+        assert!(update_file(&path.0, |s| { s.edge = Edge::Top; Ok(()) }).is_err());
         assert!(read(&path.0).unwrap().edge == Edge::Bottom);
+    }
+
+    #[test]
+    fn installed_widget_layout_survives_reload_with_legacy_settings() {
+        let path = TestFile::new();
+        fs::write(&path.0, r#"{"widgets":[{"kind":"clock","zone":"center"}],"removed_defaults":["tray"]}"#).unwrap();
+        let manifest = serde_json::from_str(include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/../widgets/examples/utc-clock.json"))).unwrap();
+
+        update_file(&path.0, |settings| {
+            settings.installed_widgets.push(manifest);
+            layout::add_widget(settings, "example.utc-clock");
+            layout::move_widget(&mut settings.widgets, "example.utc-clock", "left", None);
+            Ok(())
+        }).unwrap();
+        let loaded = read(&path.0).unwrap();
+
+        assert_eq!(loaded.installed_widgets[0].id, "example.utc-clock");
+        assert!(loaded.widgets.iter().any(|place| place.kind == "example.utc-clock" && place.zone == "left"));
+        assert!(loaded.widgets.iter().any(|place| place.kind == "clock" && place.zone == "center"));
+        assert!(!loaded.widgets.iter().any(|place| place.kind == "tray"));
     }
 }

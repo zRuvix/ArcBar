@@ -6,7 +6,7 @@ import { FocusWidget } from "./builtin/Focus";
 import { NetworkWidget } from "./builtin/Network";
 import { SpotifyWidget } from "./builtin/Spotify";
 import { SystemWidget } from "./builtin/System";
-import type { WidgetProps, WidgetState } from "./types";
+import type { WidgetManifest, WidgetProps, WidgetState } from "./types";
 
 type BuiltinWidget = {
   id: string;
@@ -16,7 +16,7 @@ type BuiltinWidget = {
   default?: true;
 };
 
-export type WidgetDefinition = BuiltinWidget;
+export type WidgetDefinition = BuiltinWidget | WidgetManifest;
 
 export const builtinWidgets: readonly BuiltinWidget[] = [
   { id: "tray", name: "Control button", description: "Opens the Quick panel.", view: ControlButton, default: true },
@@ -30,4 +30,5 @@ export const builtinWidgets: readonly BuiltinWidget[] = [
 
 export const previewWidgetState: WidgetState = {
   layout: builtinWidgets.filter((widget) => widget.default).map(({ id }) => ({ kind: id, zone: "right" })),
+  installed: [],
 };

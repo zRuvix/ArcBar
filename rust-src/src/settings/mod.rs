@@ -2,11 +2,11 @@
 
 mod store;
 
-pub(crate) use store::{load, update};
+pub(crate) use store::{load, try_update, update};
 
 use crate::{
     bar::appbar::{self, Edge},
-    widgets::layout::{self, WidgetPlace},
+    widgets::{layout::{self, WidgetPlace}, manifest::WidgetManifest},
 };
 use serde::{Deserialize, Serialize};
 
@@ -23,6 +23,8 @@ pub struct Settings {
     pub side_gap: f64,
     /// Widgets on the bar, in order within each zone.
     pub widgets: Vec<WidgetPlace>,
+    #[serde(deserialize_with = "crate::widgets::manifest::deserialize_installed")]
+    pub installed_widgets: Vec<WidgetManifest>,
     /// Default items (control button, battery, clock) taken off the bar in
     /// Settings, so loading the file doesn't put them back.
     pub removed_defaults: Vec<String>,
@@ -83,6 +85,7 @@ impl Default for Settings {
             pinned: Vec::new(),
             side_gap: appbar::DEFAULT_SIDE_GAP,
             widgets: layout::defaults(),
+            installed_widgets: Vec::new(),
             removed_defaults: Vec::new(),
         }
     }

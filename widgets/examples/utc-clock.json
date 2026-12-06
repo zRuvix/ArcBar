@@ -1,0 +1,7 @@
+{
+  "version": 1,
+  "id": "example.utc-clock",
+  "name": "UTC",
+  "description": "The current time in UTC.",
+  "display": { "type": "clock", "utc": true }
+}

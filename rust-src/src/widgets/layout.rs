@@ -83,8 +83,9 @@ pub(crate) fn defaults() -> Vec<WidgetPlace> {
 pub(crate) fn normalize(settings: &mut Settings) {
     // Drop unknown widgets and duplicates, and repair bad zones.
     let mut seen = Vec::new();
+    let installed = &settings.installed_widgets;
     settings.widgets.retain(|w| {
-        let known = is_shipped_widget(&w.kind);
+        let known = is_shipped_widget(&w.kind) || installed.iter().any(|widget| widget.id == w.kind);
         let keep = known && !seen.contains(&w.kind);
         seen.push(w.kind.clone());
         keep
