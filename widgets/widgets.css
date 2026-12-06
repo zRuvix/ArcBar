@@ -195,23 +195,26 @@
 .ai-limit-mark {
   flex: none;
   display: grid;
+  grid-template: 100% / 100%;
   place-items: center;
   width: 38px;
   height: 38px;
+  overflow: hidden;
   border-radius: 10px;
-  background: #1b2b42;
 }
-.ai-limit-mark[data-provider="claude"] { background: #452922; }
 .ai-limit-mark[data-provider="codex"] { background: #2a2444; }
-.ai-limit-mark[data-provider="grok"] { background: #eeefef; }
+.ai-limit-mark[data-provider="antigravity"] { background: #fff; }
 .ai-limit-mark img {
   display: block;
-  width: 27px;
-  height: 27px;
+  width: 100%;
+  height: 100%;
   object-fit: contain;
 }
+.ai-limit-mark:is([data-provider="codex"], [data-provider="antigravity"]) img {
+  width: 72%;
+  height: 72%;
+}
 .widget-panel-logo .ai-limit-mark { width: 24px; height: 24px; border-radius: 6px; }
-.widget-panel-logo .ai-limit-mark img { width: 17px; height: 17px; }
 
 .ai-limit-rows {
   flex: 1;

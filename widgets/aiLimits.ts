@@ -1,6 +1,6 @@
-import claude from "./assets/limits/claude.svg";
+import claude from "./assets/limits/claude.png";
 import codex from "./assets/limits/codex.png";
-import grok from "./assets/limits/grok.svg";
+import grok from "./assets/limits/grok.jpg";
 import antigravity from "./assets/limits/antigravity.svg";
 
 export const LIMIT_PROVIDERS = {
