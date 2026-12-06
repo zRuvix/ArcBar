@@ -2,7 +2,11 @@
 //! sessions the volume flyout shows). Spotify publishes its track, cover art
 //! and play state there, so no Spotify account or API key is needed.
 
-use std::sync::Mutex;
+use std::{
+    sync::{atomic::{AtomicU64, Ordering}, mpsc, Mutex},
+    thread,
+    time::Duration,
+};
 
 use base64::Engine;
 use serde::Serialize;
@@ -35,20 +39,104 @@ fn com() {
     }
 }
 
-fn spotify_session() -> Option<Session> {
-    com();
-    let manager = Manager::RequestAsync().ok()?.join().ok()?;
+// All media calls run on one thread that keeps its session manager alive.
+// A manager made fresh for every poll, on whichever pool thread the call
+// lands on, could serve a song that ended minutes ago; and a WinRT call that
+// never answers must not hold up the bar. Callers wait a short while, and a
+// worker that stops answering is replaced.
+
+enum Job {
+    State(mpsc::Sender<NowPlaying>),
+    Control(String, mpsc::Sender<Result<(), String>>),
+}
+
+/// The live worker: a number for each one started, and its queue.
+static WORKER: Mutex<Option<(u64, mpsc::Sender<Job>)>> = Mutex::new(None);
+static STARTED: AtomicU64 = AtomicU64::new(0);
+const WAIT: Duration = Duration::from_secs(3);
+
+fn worker() -> (u64, mpsc::Sender<Job>) {
+    let mut slot = WORKER.lock().unwrap();
+    if let Some(live) = slot.as_ref() {
+        return live.clone();
+    }
+    let (tx, rx) = mpsc::channel::<Job>();
+    thread::Builder::new()
+        .name("arcbar-media".into())
+        .spawn(move || {
+            com();
+            let mut manager: Option<Manager> = None;
+            for job in rx {
+                if manager.is_none() {
+                    manager = Manager::RequestAsync().ok().and_then(|op| op.join().ok());
+                }
+                let session = manager.as_ref().and_then(spotify_session);
+                // No Spotify session: ask for a fresh manager next time, in
+                // case this one stopped hearing about new sessions.
+                if session.is_none() {
+                    manager = None;
+                }
+                match job {
+                    Job::State(reply) => {
+                        let _ = reply.send(session.map(|s| read_state(&s)).unwrap_or_default());
+                    }
+                    Job::Control(action, reply) => {
+                        let _ = reply.send(match session {
+                            Some(s) => send_control(&s, &action),
+                            None => Err("Spotify isn't playing anything.".into()),
+                        });
+                    }
+                }
+            }
+        })
+        .expect("couldn't start the media thread");
+    let id = STARTED.fetch_add(1, Ordering::Relaxed);
+    *slot = Some((id, tx.clone()));
+    (id, tx)
+}
+
+/// Run a job on the media thread, or give up after `WAIT` and start a new one.
+fn ask<T>(job: impl FnOnce(mpsc::Sender<T>) -> Job) -> Option<T> {
+    let (reply, answer) = mpsc::channel();
+    let (id, tx) = worker();
+    let answer = tx.send(job(reply)).ok().and_then(|_| answer.recv_timeout(WAIT).ok());
+    if answer.is_none() {
+        // Gone, or stuck in a WinRT call: abandon it, the next call starts a new thread.
+        let mut slot = WORKER.lock().unwrap();
+        if slot.as_ref().is_some_and(|(current, _)| *current == id) {
+            *slot = None;
+        }
+    }
+    answer
+}
+
+pub fn spotify() -> NowPlaying {
+    ask(Job::State).unwrap_or_default()
+}
+
+/// "toggle" | "next" | "prev"
+pub fn control(action: &str) -> Result<(), String> {
+    let action = action.to_string();
+    ask(|reply| Job::Control(action, reply)).unwrap_or_else(|| Err("Spotify didn't respond.".into()))
+}
+
+fn spotify_session(manager: &Manager) -> Option<Session> {
     let sessions = manager.GetSessions().ok()?;
-    (0..sessions.Size().ok()?).filter_map(|i| sessions.GetAt(i).ok()).find(|s| {
-        s.SourceAppUserModelId().is_ok_and(|id| id.to_string().to_lowercase().contains("spotify"))
-    })
+    let spotify: Vec<Session> = (0..sessions.Size().ok()?)
+        .filter_map(|i| sessions.GetAt(i).ok())
+        .filter(|s| s.SourceAppUserModelId().is_ok_and(|id| id.to_string().to_lowercase().contains("spotify")))
+        .collect();
+    // Several (an old one left behind): the one that's playing, else the newest.
+    let playing = spotify.iter().find(|s| {
+        s.GetPlaybackInfo().and_then(|i| i.PlaybackStatus()).is_ok_and(|st| st == Status::Playing)
+    });
+    playing.cloned().or_else(|| spotify.last().cloned())
 }
 
 /// Cover art is only read again when the track changes.
 static ART: Mutex<Option<(String, Option<String>)>> = Mutex::new(None);
 
-pub fn spotify() -> NowPlaying {
-    let Some(session) = spotify_session() else { return NowPlaying::default() };
+fn read_state(session: &Session) -> NowPlaying {
     let mut now = NowPlaying { active: true, ..Default::default() };
     if let Ok(info) = session.GetPlaybackInfo() {
         now.playing = info.PlaybackStatus().is_ok_and(|s| s == Status::Playing);
@@ -88,9 +176,7 @@ fn read_art(thumb: &windows::Storage::Streams::IRandomAccessStreamReference) -> 
     Some(format!("data:{mime};base64,{}", base64::engine::general_purpose::STANDARD.encode(bytes)))
 }
 
-/// "toggle" | "next" | "prev"
-pub fn control(action: &str) -> Result<(), String> {
-    let session = spotify_session().ok_or("Spotify isn't playing anything.")?;
+fn send_control(session: &Session, action: &str) -> Result<(), String> {
     let op = match action {
         "toggle" => session.TryTogglePlayPauseAsync(),
         "next" => session.TrySkipNextAsync(),
@@ -100,5 +186,18 @@ pub fn control(action: &str) -> Result<(), String> {
     match op.and_then(|op| op.join()) {
         Ok(true) => Ok(()),
         _ => Err("Spotify didn't respond.".into()),
+    }
+}
+
+#[cfg(test)]
+mod probe {
+    /// Prints what the widget would show (run with `--ignored --nocapture`).
+    #[test]
+    #[ignore]
+    fn now_playing() {
+        for _ in 0..2 {
+            let now = super::spotify();
+            println!("{} - {} playing={} art={}", now.title, now.artist, now.playing, now.art.is_some());
+        }
     }
 }
