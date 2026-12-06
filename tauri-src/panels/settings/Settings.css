@@ -192,6 +192,11 @@
   display: flex;
   align-items: center;
 }
+.w-bar:has(.ai-limit-widget) {
+  height: var(--bar-item-size);
+  border-radius: var(--r-tile);
+  background: var(--slab);
+}
 .w-info {
   display: flex;
   flex-wrap: wrap;

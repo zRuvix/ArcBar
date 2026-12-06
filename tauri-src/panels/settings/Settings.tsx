@@ -132,7 +132,7 @@ export default function Settings() {
           </div>
         )}
 
-        {page === "widgets" && <WidgetSettings />}
+        {page === "widgets" && <WidgetSettings dockStyle={look.style} />}
       </main>
     </div>
   );

@@ -29,6 +29,8 @@ Try the [UTC clock](widgets/examples/utc-clock.json) or [CPU meter](widgets/exam
 
 ## AI limits and Spotify
 
-Add **AI limits** from Settings → Widgets. The dock shows the lowest remaining percentage per provider. Click it to see the individual windows, resets, and the last snapshot. Claude Code, Codex, and Antigravity use the [Genkai CLI](https://github.com/zRuvix/genkai). Antigravity also needs its signed-in `agy` CLI. Grok uses the billing snapshot written by Grok Build. Run `/usage` in Grok Build to update it, then click **Refresh** in Arcbar.
+Add **Claude Code limits**, **Codex limits**, **Grok limits**, or **Antigravity limits** from Settings → Widgets. Each widget can be placed and removed independently. The dock shows up to three usage windows with their remaining quota and time until reset. Click a widget for the full list and last snapshot. An existing combined AI limits widget is replaced by the four individual widgets in the same dock zone.
+
+Claude Code, Codex, and Antigravity use the [Genkai CLI](https://github.com/zRuvix/genkai). Antigravity also needs its signed-in `agy` CLI. Grok uses the billing snapshot written by Grok Build. Run `/usage` in Grok Build to update it, then click **Refresh** in Arcbar.
 
 Click Spotify's cover or track name to expand playback controls. The track buttons on the dock still control playback directly.

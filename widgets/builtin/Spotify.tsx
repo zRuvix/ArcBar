@@ -115,7 +115,7 @@ export function SpotifyWidget({ demo }: WidgetProps) {
         aria-haspopup="dialog"
         onClick={open}
       >
-        <SpotifyLogo size={26} />
+        <SpotifyLogo size={40} />
       </button>
     );
   }

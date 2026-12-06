@@ -4,10 +4,10 @@ import grok from "./assets/limits/grok.svg";
 import antigravity from "./assets/limits/antigravity.svg";
 
 export const LIMIT_PROVIDERS = {
-  claude: { label: "Claude Code", logo: claude, color: "#efae8b", sample: 64 },
-  codex: { label: "Codex", logo: codex, color: "#a6a4ff", sample: 42 },
-  grok: { label: "Grok", logo: grok, color: "#e9edf5", sample: 81 },
-  antigravity: { label: "Antigravity", logo: antigravity, color: "#a1c1ff", sample: 76 },
+  claude: { label: "Claude Code", logo: claude, color: "#efae8b" },
+  codex: { label: "Codex", logo: codex, color: "#a6a4ff" },
+  grok: { label: "Grok", logo: grok, color: "#e9edf5" },
+  antigravity: { label: "Antigravity", logo: antigravity, color: "#a1c1ff" },
 } as const;
 
 export type ProviderId = keyof typeof LIMIT_PROVIDERS;
@@ -32,13 +32,8 @@ export type ProviderLimits = {
   error: string | null;
 };
 
-export function remaining(window: LimitWindow) {
+export function remaining(window: LimitWindow, now = Date.now()) {
   const reset = window.resetsAt ? Date.parse(window.resetsAt) : NaN;
-  if (window.resetSinceSnapshot || reset <= Date.now() || !Number.isFinite(window.usedPercent)) return null;
+  if (window.resetSinceSnapshot || reset <= now || !Number.isFinite(window.usedPercent)) return null;
   return Math.round(Math.max(0, Math.min(100, 100 - window.usedPercent)));
-}
-
-export function tightestRemaining(windows: LimitWindow[]) {
-  const limits = windows.map(remaining).filter((value) => value !== null);
-  return limits.length ? Math.min(...limits) : null;
 }

@@ -1,35 +1,92 @@
 import { useMemo, useState, type CSSProperties } from "react";
 import { isTauri } from "@tauri-apps/api/core";
 import { toggleWidgetPanel } from "../../tauri-src/panels/widgets/WidgetPanel";
-import { useEvent, usePoll } from "../../tauri-src/shared/hooks";
-import { LIMIT_PROVIDERS, tightestRemaining, type ProviderId, type ProviderLimits } from "../aiLimits";
+import { useClock, useEvent, usePoll } from "../../tauri-src/shared/hooks";
+import { LIMIT_PROVIDERS, remaining, type LimitWindow, type ProviderId, type ProviderLimits } from "../aiLimits";
 import type { WidgetProps } from "../types";
+
+const SAMPLES: Record<ProviderId, [label: string, left: number, minutes: number][]> = {
+  claude: [["Session (5h)", 79, 134], ["Weekly", 41, 2_885], ["Weekly · Sonnet", 65, 2_885]],
+  codex: [["Session (5h)", 57, 72], ["Weekly", 34, 5_960]],
+  grok: [["Monthly", 28, 18_740]],
+  antigravity: [["Gemini Pro · 5-hour", 18, 48], ["Gemini Flash · 5-hour", 63, 114]],
+};
+
+function sampleWindows(provider: ProviderId, now: number): LimitWindow[] {
+  return SAMPLES[provider].map(([label, left, minutes]) => ({
+    label,
+    usedPercent: 100 - left,
+    resetsAt: new Date(now + minutes * 60_000).toISOString(),
+    resetSinceSnapshot: false,
+  }));
+}
+
+function shortLabel(label: string) {
+  const [name, detail] = label.split(" · ", 2);
+  if (name === "Weekly" && detail) return detail;
+  if (detail) {
+    const group = name.replace(/^Gemini (?:[\d.]+ )?/i, "");
+    const period = detail === "5-hour" ? "5h" : detail === "Weekly" ? "7d" : detail;
+    return `${group} ${period}`;
+  }
+  if (name === "Subscription") return "Credits";
+  return name.replace(/^Session \([^)]+\)$/, "Session");
+}
+
+function timeUntilReset(value: string | null, now: number) {
+  const minutes = Math.ceil((Date.parse(value ?? "") - now) / 60_000);
+  if (!Number.isFinite(minutes) || minutes <= 0) return null;
+  const hours = Math.floor(minutes / 60);
+  if (hours >= 24) return `${Math.floor(hours / 24)}d ${hours % 24}h`;
+  if (hours > 0) return `${hours}h ${minutes % 60}m`;
+  return `${minutes}m`;
+}
 
 export function AiLimitWidget({ demo, provider }: WidgetProps & { provider: ProviderId }) {
   const args = useMemo(() => ({ provider }), [provider]);
   const [refresh, setRefresh] = useState(0);
+  const now = useClock().getTime();
   useEvent<ProviderId>("ai-limit-updated", (updated) => {
     if (!demo && updated === provider) setRefresh((count) => count + 1);
   });
   const data = usePoll<ProviderLimits>(demo || !isTauri() ? null : "get_ai_limit", 120_000, refresh, args);
-  const { label, logo, color, sample } = LIMIT_PROVIDERS[provider];
-  const left = demo ? sample : tightestRemaining(data?.windows ?? []);
-  const title = `${label}: ${left === null ? "limit unavailable" : `${left}% left`}`;
+  const { label, logo } = LIMIT_PROVIDERS[provider];
+  const windows = demo ? sampleWindows(provider, now) : data?.windows ?? [];
+  const rows = windows.slice(0, 3).map((window) => {
+    const left = remaining(window, now);
+    const reset = left === null ? null : timeUntilReset(window.resetsAt, now);
+    const summary = left === null ? "awaiting a fresh snapshot" : `${left}% left${reset ? `, resets in ${reset}` : ""}`;
+    return { name: shortLabel(window.label), left, reset, summary: `${window.label}: ${summary}` };
+  });
+  const status = data ? "Limits unavailable" : "Checking limits…";
+  const details = rows.map(({ summary }) => summary);
 
   return (
     <button
-      className="cell widget-pill ai-limit-widget is-button"
+      className="cell ai-limit-widget is-button"
       data-provider={provider}
-      aria-label={`Open ${title}`}
+      aria-label={`Open ${label} limits. ${details.join(". ") || status}`}
       aria-haspopup="dialog"
-      title={title}
-      style={{ "--quota-color": color, "--quota-left": `${left ?? 0}%` } as CSSProperties}
+      title={[label, ...(details.length ? details : [data?.error ?? status])].join("\n")}
       onClick={() => { if (!demo) void toggleWidgetPanel("ai-limits", provider).catch(() => {}); }}
     >
       <span className="ai-limit-mark"><img src={logo} alt="" draggable={false} /></span>
-      <span className="ai-limit-name">{label}</span>
-      <b className="ai-limit-value">{left === null ? "—" : `${left}%`}</b>
-      <span className="ai-limit-progress" aria-hidden><span /></span>
+      <span className="ai-limit-rows">
+        {rows.map(({ name, left, reset, summary }, index) => (
+          <span className="ai-limit-row" key={index}>
+            <span className="ai-limit-name" title={summary}>{name}</span>
+            <span className="ai-limit-progress" aria-hidden style={{ "--quota-left": `${left ?? 0}%` } as CSSProperties}><span /></span>
+            <span className="ai-limit-reset">{reset}</span>
+            <b className="ai-limit-value">{left === null ? "—" : `${left}%`}</b>
+          </span>
+        ))}
+        {!rows.length && (
+          <span className="ai-limit-status">
+            <b>{label}</b>
+            <small>{status}</small>
+          </span>
+        )}
+      </span>
     </button>
   );
 }

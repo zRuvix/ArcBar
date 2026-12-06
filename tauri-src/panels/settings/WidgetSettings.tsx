@@ -3,8 +3,9 @@ import { invoke, isTauri } from "@tauri-apps/api/core";
 import { builtinWidgets } from "../../../widgets/catalog";
 import { useWidgetState } from "../../../widgets/useWidgetState";
 import { WidgetView } from "../../../widgets/WidgetView";
+import type { DockStyle } from "../../shared/hooks";
 
-export function WidgetSettings() {
+export function WidgetSettings({ dockStyle }: { dockStyle: DockStyle }) {
   const state = useWidgetState();
   const picker = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
@@ -66,7 +67,7 @@ export function WidgetSettings() {
               return (
                 <article key={widget.id} className={`w-card${added ? " is-added" : ""}`}>
                   <div className="w-stage">
-                    <div className="w-bar" inert><WidgetView widget={widget} demo /></div>
+                    <div className="w-bar" data-style={dockStyle} inert><WidgetView widget={widget} demo /></div>
                   </div>
                   <div className="w-info">
                     <div className="w-details">
