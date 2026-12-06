@@ -81,6 +81,12 @@ fn place_pin(app: AppHandle, path: String, before: Option<String>) -> Result<(),
     Ok(())
 }
 
+/// Reorder an unpinned running app among the other unpinned ones.
+#[tauri::command]
+fn place_running(key: String, before: Option<String>) {
+    apps::place_running(&key, before.as_deref());
+}
+
 #[tauri::command]
 fn open_start() {
     apps::toggle_start();
@@ -750,6 +756,7 @@ pub fn run() {
             activate_app,
             launch_app,
             place_pin,
+            place_running,
             app_menu,
             open_start,
             show_menu,

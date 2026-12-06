@@ -89,8 +89,18 @@ static LAST_FOREGROUND: Mutex<isize> = Mutex::new(0);
 /// an app never moves it. Apps drop out when they close; relaunching appends.
 static ORDER: Mutex<Vec<String>> = Mutex::new(Vec::new());
 
+/// Drag a running (unpinned) app: move it before `before` (another app's key),
+/// or to the end. Reordering never pins it; the order lasts while it runs.
+pub fn place_running(key: &str, before: Option<&str>) {
+    let mut order = ORDER.lock().unwrap();
+    let Some(from) = order.iter().position(|k| k == key) else { return };
+    let moved = order.remove(from);
+    let to = before.and_then(|b| order.iter().position(|k| k == b)).unwrap_or(order.len());
+    order.insert(to, moved);
+}
+
 /// Pinned apps first (in your order, running or not), then other running apps
-/// in the order they opened.
+/// in the order they opened (or where you dragged them).
 pub fn items(own: Option<isize>, pinned: &[String]) -> Vec<AppEntry> {
     let mut running = list(own);
 

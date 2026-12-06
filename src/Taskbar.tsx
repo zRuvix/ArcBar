@@ -181,9 +181,11 @@ export function AppsWidget() {
   // throughout so a pending save cannot resurrect a window or hide a new one.
   useEffect(() => {
     if (!placement || !items) return;
-    const pinned = items.filter((a) => a.pinned);
-    const index = pinned.findIndex((a) => a.key === placement.key);
-    if (index >= 0 && (pinned[index + 1]?.path ?? null) === placement.before) setPlacement(null);
+    const moved = items.find((a) => a.key === placement.key);
+    if (!moved) return setPlacement(null);
+    const group = items.filter((a) => a.pinned === moved.pinned);
+    const next = group[group.indexOf(moved) + 1];
+    if ((next ? (moved.pinned ? next.path : next.key) : null) === placement.before) setPlacement(null);
   }, [items, placement]);
   useEffect(() => {
     if (!placement) return;
@@ -223,7 +225,7 @@ export function AppsWidget() {
   });
 
   const startDrag = (e: React.PointerEvent<HTMLButtonElement>, app: RunningApp) => {
-    if (e.button !== 0 || !app.pinned || dragRef.current || placement) return;
+    if (e.button !== 0 || dragRef.current || placement) return;
     const gap = parseFloat(getComputedStyle(e.currentTarget.parentElement!).columnGap) || 0;
     const x = e.clientX + (scroll.current?.scrollLeft ?? 0);
     // Capture now, so a quick flick can't slip off the tile before the drag starts.
@@ -270,12 +272,17 @@ export function AppsWidget() {
     const drop = dragPosition(list, { ...d, x: e.clientX + (scroll.current?.scrollLeft ?? 0) });
     if (!drop || !drop.changed) return;
     const moved = list[drop.from];
-    const pins = list.filter((a) => a.pinned && a.key !== moved.key);
-    const before = pins[drop.over]?.path ?? null;
+    const pinCount = list.filter((a) => a.pinned).length;
+    const others = list.filter((a) => a.pinned === moved.pinned && a.key !== moved.key);
+    const target = others[moved.pinned ? drop.over : drop.over - pinCount];
+    const before = target ? (moved.pinned ? target.path : target.key) : null;
     const next = { key: moved.key, before };
     setPlacement(next);
     setPinError("");
-    invoke("place_pin", { path: moved.path, before })
+    const saved = moved.pinned
+      ? invoke("place_pin", { path: moved.path, before })
+      : invoke("place_running", { key: moved.key, before });
+    saved
       .then(() => setTick((t) => t + 1))
       .catch((error) => {
         setPlacement((pending) => pending === next ? null : pending);
@@ -369,23 +376,29 @@ type Drag = { key: string; pointerId: number; startX: number; x: number; slot: n
 type Placement = { key: string; before: string | null };
 
 function dragPosition(list: RunningApp[], drag: Drag) {
-  // Only pinned tiles drag, and only among the pins: dragging reorders, it
-  // never pins an app (that's the right-click menu's job).
+  // A tile drags within its own group: pins among pins, running apps among
+  // running apps. Dragging reorders; it never pins or unpins an app (that's
+  // the right-click menu's job).
   const from = list.findIndex((tile) => tile.key === drag.key);
-  if (from < 0 || !list[from].pinned) return null;
-  const pinCount = list.filter((tile) => tile.pinned && tile.key !== drag.key).length;
-  const dx = Math.min((pinCount - from) * drag.slot, Math.max(-from * drag.slot, drag.x - drag.startX));
+  if (from < 0) return null;
+  const pinCount = list.filter((tile) => tile.pinned).length;
+  const [first, last] = list[from].pinned ? [0, pinCount - 1] : [pinCount, list.length - 1];
+  const dx = Math.min((last - from) * drag.slot, Math.max((first - from) * drag.slot, drag.x - drag.startX));
   const over = from + Math.round(dx / drag.slot);
   return { from, over, dx, changed: over !== from };
 }
 
+/** The row with a dropped tile already in its new place, until polling
+ *  catches up. `before` is a pin's path for pins, a tile key otherwise. */
 function placeTile(list: RunningApp[], { key, before }: Placement) {
   const moved = list.find((tile) => tile.key === key);
   if (!moved) return list;
   const pins = list.filter((tile) => tile.pinned && tile.key !== key);
-  const index = pins.findIndex((tile) => tile.path === before);
-  pins.splice(index < 0 ? pins.length : index, 0, { ...moved, pinned: true });
-  return [...pins, ...list.filter((tile) => !tile.pinned && tile.key !== key)];
+  const rest = list.filter((tile) => !tile.pinned && tile.key !== key);
+  const group = moved.pinned ? pins : rest;
+  const index = group.findIndex((tile) => (moved.pinned ? tile.path : tile.key) === before);
+  group.splice(index < 0 ? group.length : index, 0, moved);
+  return [...pins, ...rest];
 }
 
 /** Opens the app tray: background apps that live in the notification area.
