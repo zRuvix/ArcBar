@@ -78,6 +78,7 @@ pub fn run() {
             panels::toasts::fit_toasts,
             panels::toasts::open_toast,
             panels::toasts::set_own_toasts,
+            panels::toasts::send_test_toast,
             panels::settings::get_custom_start_icon,
             panels::settings::set_custom_start_icon,
             panels::settings::remove_custom_start_icon,
