@@ -15,6 +15,8 @@ use tauri::{
 
 fn restore_desktop() {
     appbar::unregister();
+    // Windows' notification banners come back while Arcbar isn't running.
+    system::banners::shutdown();
     // The recovery process restores the taskbar when this process closes its pipe.
 }
 
@@ -73,6 +75,9 @@ pub fn run() {
             panels::settings::open_settings_window,
             panels::settings::get_appearance,
             panels::settings::set_appearance,
+            panels::toasts::fit_toasts,
+            panels::toasts::open_toast,
+            panels::toasts::set_own_toasts,
             panels::settings::get_custom_start_icon,
             panels::settings::set_custom_start_icon,
             panels::settings::remove_custom_start_icon,
@@ -124,6 +129,9 @@ pub fn run() {
             if let Some(h) = appbar::bar_hwnd() {
                 shell_hook::install(app.handle(), h); // live window / attention events
             }
+            // Windows' banners: restore any a previous run left off, then hide
+            // them again if Arcbar's own toasts are on.
+            system::banners::start(app.handle(), cfg.appearance.own_toasts);
             notifications::start(app.handle()); // toasts and badges → red dot on the app
             discord::start(); // Discord's unread mentions → red count on its icon
             bar.show()?;
@@ -134,6 +142,7 @@ pub fn run() {
             flyout::create_flyout(app.handle(), "spotify", "Arcbar Spotify")?;
             flyout::create_flyout(app.handle(), "ai-limits", "Arcbar AI limits")?;
             preview::create(app.handle())?;
+            panels::toasts::create(app.handle())?;
 
             // Pin / unpin / close on app tiles still use the native context menu.
             TrayIconBuilder::new()

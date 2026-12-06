@@ -1,0 +1,143 @@
+/*
+  Arcbar's notification toasts: liquid glass over the window's acrylic — a
+  dark tint, a soft sheen from the top and a fine light rim — with one row
+  per notification. The window is sized to this panel (Toasts.tsx).
+*/
+
+html,
+body,
+#root { background: transparent; }
+
+.toasts {
+  --ink: #f4f5f8;
+  --dim: rgba(244, 245, 248, 0.62);
+
+  position: relative;
+  width: 360px;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 6px;
+  color: var(--ink);
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.12), rgba(255, 255, 255, 0) 42%),
+    rgba(18, 19, 24, 0.5);
+  box-shadow:
+    inset 0 1px 0.5px rgba(255, 255, 255, 0.35),
+    inset 0 0 0 0.5px rgba(255, 255, 255, 0.14);
+  user-select: none;
+}
+/* Newest sits nearest the bar. */
+.toasts--bottom { flex-direction: column-reverse; }
+
+.toast {
+  position: relative;
+  display: grid;
+  grid-template-columns: 38px 1fr 22px;
+  align-items: start;
+  gap: 12px;
+  padding: 11px 10px 12px 11px;
+  overflow: hidden;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.06);
+  cursor: pointer;
+  outline: none;
+  transition: background-color 0.15s var(--ease);
+  animation: toast-in 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.toasts--bottom .toast { animation-name: toast-in-up; }
+.toast:hover { background: rgba(255, 255, 255, 0.11); }
+.toast:focus-visible { box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--accent) 70%, transparent); }
+@keyframes toast-in {
+  from { opacity: 0; transform: translateY(-10px) scale(0.98); }
+}
+@keyframes toast-in-up {
+  from { opacity: 0; transform: translateY(10px) scale(0.98); }
+}
+
+.t-icon {
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  object-fit: contain;
+  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.35));
+}
+.t-letter {
+  display: grid;
+  place-items: center;
+  background: var(--accent);
+  font-size: 17px;
+  font-weight: 700;
+}
+
+.t-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.t-app {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--dim);
+}
+.t-now { font-weight: 500; opacity: 0.8; }
+.t-now::before { content: "·"; margin-right: 6px; }
+.t-title {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 13.5px;
+  font-weight: 650;
+}
+.t-body {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  font-size: 12.5px;
+  line-height: 1.35;
+  color: var(--dim);
+  white-space: pre-line;
+}
+
+.t-close {
+  width: 22px;
+  height: 22px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  color: var(--dim);
+  opacity: 0;
+  cursor: pointer;
+  transition: opacity 0.15s var(--ease), background-color 0.15s var(--ease), color 0.15s var(--ease);
+}
+.t-close svg { fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; }
+.toast:hover .t-close,
+.toast:focus-visible .t-close { opacity: 1; }
+.t-close:hover { color: #fff; background: rgba(255, 255, 255, 0.16); }
+
+/* Time left: a thin accent line along the bottom that runs out. Resting the
+   pointer on the panel pauses every toast. */
+.t-life {
+  position: absolute;
+  left: 11px;
+  right: 11px;
+  bottom: 4px;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--accent);
+  opacity: 0.75;
+  transform-origin: left;
+  animation: toast-life var(--life) linear forwards;
+}
+.toasts:hover .t-life { animation-play-state: paused; }
+@keyframes toast-life {
+  to { transform: scaleX(0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .toast { animation: none; }
+  /* The time-left line is a timer, not decoration: it decides when the toast
+     goes, so it keeps running even with Bar.css's global motion-off rule. */
+  .t-life { animation: toast-life var(--life) linear forwards !important; }
+}

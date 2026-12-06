@@ -8,6 +8,7 @@ import Menu from "../panels/menu/Menu";
 import Preview from "../panels/preview/Preview";
 import Today from "../panels/today/Today";
 import Quick from "../panels/quick/Quick";
+import Toasts from "../panels/toasts/Toasts";
 import AiLimitsPanel from "../../widgets/panels/AiLimitsPanel";
 import SpotifyPanel from "../../widgets/panels/SpotifyPanel";
 import "../../widgets/widgets.css";
@@ -28,6 +29,7 @@ const ROOTS: Record<string, () => React.JSX.Element> = {
   today: Today,
   quick: Quick,
   preview: Preview,
+  toasts: Toasts,
   spotify: SpotifyPanel,
   "ai-limits": AiLimitsPanel,
 };

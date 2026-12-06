@@ -117,6 +117,8 @@ export type Appearance = {
   app_tiles: boolean;
   own_panel: boolean;
   own_quick: boolean;
+  /** Notifications pop up as Arcbar's toasts (Windows' banners off). */
+  own_toasts: boolean;
   app_spacing: AppSpacing;
   /** Pixels between app icons (0–20); settings/store.rs fills it in. */
   app_gap: number;
@@ -129,6 +131,7 @@ export const DEFAULT_APPEARANCE: Appearance = {
   app_tiles: true,
   own_panel: true,
   own_quick: true,
+  own_toasts: false,
   app_spacing: "normal",
   app_gap: 8,
   start_icon: "classic",

@@ -57,7 +57,10 @@ fn watch(app: &AppHandle, db: &PathBuf) {
                 last_stamp = Some(stamp);
                 // The first read only sets the starting point: old notifications don't badge.
                 if last_order.is_some() {
-                    for n in fresh {
+                    for (n, toast) in fresh {
+                        if let Some(note) = toast {
+                            pop_up(app, note);
+                        }
                         let _ = app.emit("app-notified", n);
                     }
                 }
@@ -78,35 +81,58 @@ fn open(db: &PathBuf) -> Option<Connection> {
     Some(c)
 }
 
+/// A new toast while Arcbar's own toasts are on: show it, and make sure its
+/// sender's Windows banners are off too (a new app's first one can slip by).
+fn pop_up(app: &AppHandle, note: Note) {
+    if !crate::system::banners::is_on() || crate::system::banners::exempt(&note.aumid) {
+        return;
+    }
+    crate::system::banners::cover(&note.aumid);
+    let _ = app.emit_to("toasts", "toast", note);
+}
+
 /// Rows added since `after` (by insertion order). Returns the newest order and
-/// the notifications worth a badge: toasts, and badges with a non-zero value.
-fn new_since(c: &Connection, after: Option<i64>) -> rusqlite::Result<(i64, Vec<Notified>)> {
+/// the notifications worth a badge (toasts, and badges with a non-zero
+/// value), each toast with its text for a pop-up.
+fn new_since(c: &Connection, after: Option<i64>) -> rusqlite::Result<(i64, Vec<(Notified, Option<Note>)>)> {
     let newest: i64 = c.query_row("SELECT COALESCE(MAX([Order]), 0) FROM Notification", [], |r| r.get(0))?;
     let Some(after) = after else { return Ok((newest, Vec::new())) };
     if newest <= after {
         return Ok((newest, Vec::new()));
     }
     let mut stmt = c.prepare(
-        "SELECT n.Type, h.PrimaryId, n.Payload FROM Notification n \
+        "SELECT n.Type, h.PrimaryId, n.Payload, n.[Order], n.ArrivalTime FROM Notification n \
          JOIN NotificationHandler h ON n.HandlerId = h.RecordId \
          WHERE n.[Order] > ?1 ORDER BY n.[Order]",
     )?;
     let rows = stmt.query_map([after], |r| {
-        Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?, r.get::<_, Option<Vec<u8>>>(2)?))
+        Ok((
+            r.get::<_, String>(0)?,
+            r.get::<_, String>(1)?,
+            r.get::<_, Option<Vec<u8>>>(2)?,
+            r.get::<_, i64>(3)?,
+            r.get::<_, Option<i64>>(4)?,
+        ))
     })?;
-    let mut out = Vec::new();
+    let mut out: Vec<(Notified, Option<Note>)> = Vec::new();
     for row in rows.flatten() {
-        let (kind, aumid, payload) = row;
+        let (kind, aumid, payload, order, arrival) = row;
         let wanted = match kind.as_str() {
             "toast" => true,
             "badge" => badge_is_set(payload.as_deref().unwrap_or_default()),
             _ => false,
         };
-        if wanted && !out.iter().any(|n: &Notified| n.aumid.eq_ignore_ascii_case(&aumid)) {
+        // Text for a pop-up, read only while Arcbar's toasts are on.
+        let toast = (kind == "toast" && crate::system::banners::is_on())
+            .then(|| note(order, &aumid, payload.as_deref().unwrap_or_default(), arrival))
+            .flatten();
+        // One badge per app per batch; every toast pops up.
+        let seen = out.iter().any(|(n, _)| n.aumid.eq_ignore_ascii_case(&aumid));
+        if wanted && (!seen || toast.is_some()) {
             let path = (aumid.starts_with('{') || aumid.contains('\\'))
                 .then(|| crate::system::tray::resolve_known_folder(&aumid))
                 .flatten();
-            out.push(Notified { aumid, path });
+            out.push((Notified { aumid, path }, toast));
         }
     }
     Ok((newest, out))
@@ -163,17 +189,20 @@ pub fn recent(limit: usize) -> Vec<Note> {
         return Vec::new();
     };
     rows.flatten()
-        .filter_map(|(order, aumid, payload, arrival)| {
-            let texts = toast_texts(&String::from_utf8_lossy(&payload.unwrap_or_default()));
-            let mut it = texts.into_iter();
-            let title = it.next()?;
-            let body = it.collect::<Vec<_>>().join("\n");
-            let (app, icon) = app_info(&aumid);
-            // FILETIME (100 ns since 1601) -> Unix ms.
-            let time = arrival.map(|t| t / 10_000 - 11_644_473_600_000).unwrap_or(0);
-            Some(Note { order, aumid, app, icon, title, body, time })
-        })
+        .filter_map(|(order, aumid, payload, arrival)| note(order, &aumid, &payload.unwrap_or_default(), arrival))
         .collect()
+}
+
+/// A toast's sender, icon and text; None if it has no text to show.
+fn note(order: i64, aumid: &str, payload: &[u8], arrival: Option<i64>) -> Option<Note> {
+    let texts = toast_texts(&String::from_utf8_lossy(payload));
+    let mut it = texts.into_iter();
+    let title = it.next()?;
+    let body = it.collect::<Vec<_>>().join("\n");
+    let (app, icon) = app_info(aumid);
+    // FILETIME (100 ns since 1601) -> Unix ms.
+    let time = arrival.map(|t| t / 10_000 - 11_644_473_600_000).unwrap_or(0);
+    Some(Note { order, aumid: aumid.to_string(), app, icon, title, body, time })
 }
 
 /// Bring up the app a notification came from: focus a window it has open,

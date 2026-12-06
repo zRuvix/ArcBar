@@ -46,6 +46,10 @@ pub struct Appearance {
     /// Clicking the battery opens Arcbar's Quick panel (volume, brightness,
     /// Wi-Fi…); off = Windows' Quick Settings.
     pub own_quick: bool,
+    /// Notifications pop up as Arcbar's own toasts, with Windows' banners
+    /// switched off (system/banners.rs); off = Windows' own banners. Changed
+    /// only through `set_own_toasts`, which switches the banners too.
+    pub own_toasts: bool,
     /// Space between app icons: "normal" | "compact". Kept for files from
     /// before `app_gap`; `app_gap` decides.
     pub app_spacing: String,
@@ -99,7 +103,7 @@ impl AppearancePatch {
 
 impl Default for Appearance {
     fn default() -> Self {
-        Appearance { style: "liquid".into(), accent: "#0a84ff".into(), app_tiles: true, own_panel: true, own_quick: true, app_spacing: "normal".into(), app_gap: Some(DEFAULT_APP_GAP), start_icon: "classic".into() }
+        Appearance { style: "liquid".into(), accent: "#0a84ff".into(), app_tiles: true, own_panel: true, own_quick: true, own_toasts: false, app_spacing: "normal".into(), app_gap: Some(DEFAULT_APP_GAP), start_icon: "classic".into() }
     }
 }
 

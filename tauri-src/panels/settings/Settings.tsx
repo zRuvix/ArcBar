@@ -122,6 +122,14 @@ export default function Settings() {
               onChange={(v) => setLook({ own_quick: v })}
             />
 
+            <h3>Notifications</h3>
+            <Toggle
+              label="Use Arcbar's notification toasts"
+              hint="Pop-ups in Arcbar's glass style at the end of the bar, with Windows' banners hidden. Off uses Windows' own. Calls and alarms always use Windows'."
+              on={look.own_toasts}
+              onChange={(v) => save(invoke("set_own_toasts", { on: v }))}
+            />
+
             <h3>Windows taskbar</h3>
             <Toggle
               label="Hide the Windows taskbar"

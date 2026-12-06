@@ -1,4 +1,8 @@
-//! Hides only Explorer's primary taskbar until the Arcbar process closes its pipe.
+//! Arcbar's recovery helper. It watches a pipe to Arcbar and, when Arcbar
+//! goes away (quit, crash or kill), puts back what Arcbar changed:
+//! * "H": hides Explorer's primary taskbar, and shows it again afterwards.
+//! * "N<journal path>" and a newline: restores Windows' notification banners from the
+//!   journal Arcbar keeps (empty or gone after a clean restore).
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 use std::{
@@ -7,6 +11,9 @@ use std::{
     thread,
     time::Duration,
 };
+
+#[path = "../system/banner_store.rs"]
+mod banner_store;
 
 use windows::{
     core::w,
@@ -24,8 +31,13 @@ const INTERVAL: Duration = Duration::from_millis(250);
 
 fn main() -> io::Result<()> {
     let mut request = [0];
-    if io::stdin().read_exact(&mut request).is_err() || request != *b"H" {
+    if io::stdin().read_exact(&mut request).is_err() {
         return Ok(());
+    }
+    match &request {
+        b"H" => {}
+        b"N" => return banners(),
+        _ => return Ok(()),
     }
 
     // Keep separate Arcbar instances from saving and restoring conflicting states.
@@ -34,6 +46,22 @@ fn main() -> io::Result<()> {
     let result = if running { send(b"B") } else { watch() };
     let _ = unsafe { CloseHandle(owner) };
     result
+}
+
+/// Banner mode: confirm, wait for Arcbar to close the pipe, then restore.
+fn banners() -> io::Result<()> {
+    let mut line = Vec::new();
+    let mut byte = [0];
+    while io::stdin().read_exact(&mut byte).is_ok() && byte[0] != b'\n' {
+        line.push(byte[0]);
+    }
+    let journal = std::path::PathBuf::from(String::from_utf8_lossy(&line).into_owned());
+    if journal.as_os_str().is_empty() {
+        return Ok(());
+    }
+    send(b"N")?;
+    let _ = io::copy(&mut io::stdin().lock(), &mut io::sink());
+    banner_store::restore(&journal)
 }
 
 fn send(status: &[u8]) -> io::Result<()> {
