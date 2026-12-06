@@ -27,9 +27,43 @@ use windows::Win32::{
 /// Bar thickness in logical pixels (scaled by DPI).
 pub const BAR_HEIGHT: u32 = 80;
 
-/// Empty space at each end of the bar, as a fraction of the screen width.
-/// The window itself is inset, so the gaps never block clicks.
-pub const SIDE_GAP: f64 = 0.05;
+/// Empty space at each end of the bar, as a fraction of the screen width
+/// (the same at both ends, so the bar stays centred). Dragging either end of
+/// the bar changes it. The window itself is inset, so the gaps never block clicks.
+pub const DEFAULT_SIDE_GAP: f64 = 0.05;
+/// Up to 30% each side: the bar never gets narrower than 40% of the screen.
+pub const MAX_SIDE_GAP: f64 = 0.3;
+static SIDE_GAP: Mutex<f64> = Mutex::new(DEFAULT_SIDE_GAP);
+/// The strip the bar last got from the shell, for live resizing.
+static STRIP: Mutex<Option<RECT>> = Mutex::new(None);
+
+pub fn clamp_side_gap(gap: f64) -> f64 {
+    if gap.is_finite() { gap.clamp(0.0, MAX_SIDE_GAP) } else { DEFAULT_SIDE_GAP }
+}
+
+/// Change the side gap and move the bar now. Only the window moves: the
+/// reserved strip is full width either way, so the shell isn't asked again.
+pub fn set_side_gap(gap: f64) {
+    *SIDE_GAP.lock().unwrap() = clamp_side_gap(gap);
+    let (Some(state), Some(rc)) = (snapshot(), *STRIP.lock().unwrap()) else { return };
+    place(HWND(state.hwnd as _), rc);
+}
+
+/// Put the bar inside the reserved strip, inset by the side gap.
+fn place(hwnd: HWND, rc: RECT) {
+    let gap = ((rc.right - rc.left) as f64 * *SIDE_GAP.lock().unwrap()).round() as i32;
+    unsafe {
+        let _ = SetWindowPos(
+            hwnd,
+            Some(HWND_TOPMOST),
+            rc.left + gap,
+            rc.top,
+            rc.right - rc.left - gap * 2,
+            rc.bottom - rc.top,
+            SWP_NOACTIVATE | SWP_SHOWWINDOW,
+        );
+    }
+}
 
 /// Message the shell sends us for AppBar notifications.
 const CALLBACK_MSG: u32 = WM_APP + 1;
@@ -195,16 +229,8 @@ fn reposition() {
         };
 
         // Reserve the full-width strip, but draw the bar floating inside it.
-        let gap = ((rc.right - rc.left) as f64 * SIDE_GAP).round() as i32;
-        let _ = SetWindowPos(
-            hwnd,
-            Some(HWND_TOPMOST),
-            rc.left + gap,
-            rc.top,
-            rc.right - rc.left - gap * 2,
-            rc.bottom - rc.top,
-            SWP_NOACTIVATE | SWP_SHOWWINDOW,
-        );
+        *STRIP.lock().unwrap() = Some(rc);
+        place(hwnd, rc);
     }
 }
 

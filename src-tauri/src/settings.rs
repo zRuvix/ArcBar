@@ -16,6 +16,8 @@ pub struct Settings {
     pub appearance: Appearance,
     /// Pinned app exe paths, in bar order.
     pub pinned: Vec<String>,
+    /// Empty space at each end of the bar, as a fraction of the screen width.
+    pub side_gap: f64,
     /// Widgets on the bar, in order within each zone.
     pub widgets: Vec<WidgetPlace>,
 }
@@ -130,6 +132,7 @@ impl Default for Settings {
             hide_taskbar: true,
             appearance: Appearance::default(),
             pinned: Vec::new(),
+            side_gap: crate::appbar::DEFAULT_SIDE_GAP,
             widgets: {
                 let mut w = Vec::new();
                 ensure_builtins(&mut w);
@@ -156,6 +159,7 @@ fn read(path: &Path) -> io::Result<Settings> {
     if !matches!(s.appearance.style.as_str(), "liquid" | "black") {
         s.appearance.style = "liquid".into();
     }
+    s.side_gap = crate::appbar::clamp_side_gap(s.side_gap);
     if !matches!(s.appearance.app_spacing.as_str(), "normal" | "compact") {
         s.appearance.app_spacing = "normal".into();
     }

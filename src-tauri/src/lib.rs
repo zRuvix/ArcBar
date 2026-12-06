@@ -735,6 +735,21 @@ async fn set_hide_taskbar(app: AppHandle, hide: bool) -> Result<(), String> {
 
 // ------------------------------------------------------------- widgets
 
+/// Dragging an end of the bar: move it live; `save` on release.
+#[tauri::command]
+fn set_side_gap(app: AppHandle, gap: f64, save: bool) -> Result<(), String> {
+    appbar::set_side_gap(gap);
+    if save {
+        settings::update(&app, |s| s.side_gap = appbar::clamp_side_gap(gap))?;
+    }
+    Ok(())
+}
+
+#[tauri::command]
+fn get_side_gap(app: AppHandle) -> f64 {
+    settings::load(&app).side_gap
+}
+
 #[tauri::command]
 fn get_widgets(app: AppHandle) -> Vec<settings::WidgetPlace> {
     settings::load(&app).widgets
@@ -864,6 +879,8 @@ pub fn run() {
             get_dock,
             set_hide_taskbar,
             get_widgets,
+            set_side_gap,
+            get_side_gap,
             add_widget,
             remove_widget,
             move_widget,
@@ -886,6 +903,7 @@ pub fn run() {
             }
 
             let bar = app.get_webview_window("bar").expect("bar window missing");
+            appbar::set_side_gap(cfg.side_gap);
             appbar::register(&bar, cfg.edge)?;
             // Anything that asks the bar to close (Windows shutting down, a
             // polite `taskkill`) quits Arcbar properly, so the Windows taskbar

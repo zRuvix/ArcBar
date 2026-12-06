@@ -15,6 +15,69 @@ const ITEM_VIEWS: Record<WidgetPlace["kind"], (props: WidgetProps) => React.JSX.
   clock: ClockWidget,
 };
 
+/** Default empty space at each end of the bar (appbar.rs `DEFAULT_SIDE_GAP`). */
+const DEFAULT_SIDE_GAP = 0.05;
+
+/**
+ * A grip on one end of the bar. Drag it out to make the bar longer, in to
+ * make it shorter; the other end follows, so the bar stays centred.
+ * Double-click puts the default length back.
+ */
+function ResizeGrip({ side }: { side: "left" | "right" }) {
+  const gap = useRef(DEFAULT_SIDE_GAP);
+  const start = useRef<{ id: number; x: number; gap: number } | null>(null);
+  const frame = useRef(0);
+  const next = useRef(gap.current);
+  useEffect(() => {
+    invoke<number>("get_side_gap").then((g) => (gap.current = g)).catch(() => {});
+  }, []);
+
+  const send = (value: number, save: boolean) => invoke("set_side_gap", { gap: value, save }).catch(() => {});
+
+  return (
+    <div
+      className={`resize-grip resize-grip--${side}`}
+      title="Drag to resize the bar · double-click to reset"
+      onPointerDown={(e) => {
+        if (e.button !== 0) return;
+        e.stopPropagation();
+        e.currentTarget.setPointerCapture(e.pointerId);
+        start.current = { id: e.pointerId, x: e.screenX, gap: gap.current };
+      }}
+      onPointerMove={(e) => {
+        const s = start.current;
+        if (!s || s.id !== e.pointerId) return;
+        // Screen x stays put while the window itself moves under the pointer.
+        const width = window.screen.width || 1;
+        const dx = e.screenX - s.x;
+        const px = s.gap * width + (side === "left" ? dx : -dx);
+        next.current = Math.min(0.3, Math.max(0, px / width));
+        if (!frame.current) {
+          frame.current = requestAnimationFrame(() => {
+            frame.current = 0;
+            send(next.current, false);
+          });
+        }
+      }}
+      onPointerUp={(e) => {
+        const s = start.current;
+        if (!s || s.id !== e.pointerId) return;
+        start.current = null;
+        if (next.current !== s.gap) {
+          gap.current = next.current;
+          send(gap.current, true);
+        }
+      }}
+      onPointerCancel={() => (start.current = null)}
+      onDoubleClick={() => {
+        gap.current = next.current = DEFAULT_SIDE_GAP;
+        send(DEFAULT_SIDE_GAP, true);
+      }}
+      onContextMenu={(e) => e.stopPropagation()}
+    />
+  );
+}
+
 /** An item being dragged along the bar. */
 type WidgetDrag = { kind: string; pointerId: number; startX: number; dx: number; active: boolean; target: Zone };
 
@@ -166,6 +229,8 @@ export default function App() {
           {zone("right")}
         </div>
       </LiquidGlass>
+      <ResizeGrip side="left" />
+      <ResizeGrip side="right" />
     </div>
   );
 }
