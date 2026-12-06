@@ -3,7 +3,11 @@
   soft glass rows, accent highlight, no outlines.
 */
 
-.menu {
+/* :where() keeps this base at zero specificity. Other panels (Today, Quick,
+   previews) also carry .menu and set their own width, padding and motion;
+   with equal specificity the winner would depend on which stylesheet loads
+   last, which differs between dev and the production build. */
+:where(.menu) {
   --s-ink: #f3f4f7;
   --s-dim: rgba(243, 244, 247, 0.55);
   --s-panel-hover: rgba(255, 255, 255, 0.1);
@@ -66,5 +70,5 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .menu { animation: none; }
+  :where(.menu) { animation: none; }
 }

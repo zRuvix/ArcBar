@@ -8,7 +8,11 @@ const host = process.env.TAURI_DEV_HOST;
 export default defineConfig(() => ({
   root: "tauri-src",
   plugins: [react()],
-  build: { outDir: "../dist", emptyOutDir: true },
+  // One stylesheet for every window, in import order, like dev serves it.
+  // Split per window, the production build loads shared CSS in a different
+  // order than dev, and rules of equal weight then resolve differently (the
+  // Today panel lost its width that way).
+  build: { outDir: "../dist", emptyOutDir: true, cssCodeSplit: false },
 
   // Vite options tailored for Tauri development and only applied in `tauri dev` or `tauri build`
   //
