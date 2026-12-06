@@ -32,14 +32,8 @@ const PRESETS = [
   { name: "Graphite", value: "#8e8e93" },
 ];
 
-/** Sample apps for the previews: a colour and a letter each. */
-const SAMPLE_APPS = [
-  { color: "#1ed760", glyph: "S" },
-  { color: "#5865f2", glyph: "D" },
-  { color: "#f4b400", glyph: "F" },
-  { color: "#fb542b", glyph: "B" },
-  { color: "#0a84ff", glyph: "C" },
-];
+/** Sample app icons for the preview: plain colour shapes. */
+const SAMPLE_APPS = ["#1ed760", "#5865f2", "#f4b400", "#fb542b", "#30b0c7"];
 
 type Save = (patch: Partial<Appearance>) => void;
 
@@ -52,28 +46,31 @@ export function AppearanceSettings({ look, setLook }: { look: Appearance; setLoo
 
   return (
     <div className="s-body ap" style={{ "--accent": shown.accent } as CSSProperties}>
-      <BarPreview look={shown} />
-
       <h3>Theme</h3>
-      <div className="ap-themes" role="radiogroup" aria-label="Bar theme">
-        {THEMES.map((t) => (
-          <button
-            key={t.id}
-            role="radio"
-            aria-checked={look.style === t.id}
-            className={`ap-theme${look.style === t.id ? " is-on" : ""}`}
-            onClick={() => setLook({ style: t.id })}
-          >
-            <span className="ap-scene">
-              <span className="ap-minibar" data-style={t.id} style={{ "--focus": shown.accent } as CSSProperties}>
-                <i />
-                <i />
-                <i />
-              </span>
-            </span>
-            <span className="ap-theme-name">{t.name}</span>
-          </button>
-        ))}
+      {/* The bar as it'll look, and the theme bar under it: one bar split
+          into the themes, each segment painted in that theme's glass. */}
+      <div className="ap-card ap-studio">
+        <BarPreview look={shown} />
+        <div className="ap-palette ap-theme-bar" role="radiogroup" aria-label="Bar theme">
+          {THEMES.map((t) => {
+            const on = look.style === t.id;
+            return (
+              <button
+                key={t.id}
+                role="radio"
+                aria-checked={on}
+                title={t.name}
+                className={`ap-seg ap-tseg${on ? " is-on" : ""}`}
+                data-style={t.id}
+                style={{ "--focus": shown.accent } as CSSProperties}
+                onClick={() => setLook({ style: t.id })}
+              >
+                {on && <Check />}
+                <span className="ap-tseg-name">{t.name}</span>
+              </button>
+            );
+          })}
+        </div>
       </div>
 
       <h3>Accent colour</h3>
@@ -128,11 +125,9 @@ function BarPreview({ look }: { look: Appearance }) {
           <i />
         </span>
         <span className="ap-apps">
-          {SAMPLE_APPS.map((a, i) => (
-            <span key={a.glyph} className={`ap-app${i === 1 ? " is-active" : ""}`}>
-              <span className="ap-icon" style={{ background: a.color }}>
-                {a.glyph}
-              </span>
+          {SAMPLE_APPS.map((color, i) => (
+            <span key={color} className={`ap-app${i === 1 ? " is-active" : ""}`}>
+              <span className="ap-icon" style={{ "--c": color } as CSSProperties} />
               <span className="ap-dot" />
             </span>
           ))}
@@ -170,7 +165,9 @@ function AccentPicker({
 
   return (
     <div className="ap-card">
-      <div className="ap-swatches" role="radiogroup" aria-label="Accent colour">
+      {/* One palette bar split into colours; the chosen one widens and is
+          checked. The last segment is the custom colour. */}
+      <div className="ap-palette" role="radiogroup" aria-label="Accent colour">
         {PRESETS.map((p) => (
           <button
             key={p.value}
@@ -178,20 +175,31 @@ function AccentPicker({
             aria-checked={preset === p}
             aria-label={p.name}
             title={p.name}
-            className={`ap-swatch${preset === p ? " is-on" : ""}`}
+            className={`ap-seg${preset === p ? " is-on" : ""}`}
             style={{ "--c": p.value } as CSSProperties}
             onClick={() => onPick(p.value)}
-          />
+          >
+            {preset === p && <Check />}
+          </button>
         ))}
         <button
           role="radio"
           aria-checked={!preset}
           aria-expanded={open}
-          title="Custom colour"
-          className={`ap-swatch ap-swatch--custom${!preset ? " is-on" : ""}${open ? " is-open" : ""}`}
+          aria-label="Custom colour"
+          title={open ? "Hide custom colour" : "Custom colour"}
+          className={`ap-seg ap-seg--custom${!preset ? " is-on" : ""}${open ? " is-open" : ""}`}
           style={{ "--c": preset ? "transparent" : value } as CSSProperties}
           onClick={() => setOpen((o) => !o)}
-        />
+        >
+          {preset ? (
+            <svg viewBox="0 0 12 12" width="12" height="12" aria-hidden className="ap-seg-plus">
+              <path d="M6 2v8M2 6h8" />
+            </svg>
+          ) : (
+            <Check />
+          )}
+        </button>
       </div>
       {open && <ColorArea value={value} onDraft={onDraft} onPick={onPick} />}
     </div>
@@ -329,6 +337,14 @@ function ColorArea({
         </div>
       </div>
     </div>
+  );
+}
+
+function Check() {
+  return (
+    <svg viewBox="0 0 12 12" width="12" height="12" aria-hidden className="ap-check">
+      <path d="M2.5 6.2 5 8.6l4.5-5" />
+    </svg>
   );
 }
 
