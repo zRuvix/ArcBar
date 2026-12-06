@@ -1,0 +1,121 @@
+//! Persisted Arcbar preferences and defaults.
+
+mod store;
+
+pub(crate) use store::{load, update};
+
+use crate::{
+    bar::appbar::{self, Edge},
+    widgets::layout::{self, WidgetPlace},
+};
+use serde::{Deserialize, Serialize};
+
+#[derive(Serialize, Deserialize)]
+#[serde(default)]
+pub struct Settings {
+    pub edge: Edge,
+    /// Hide the native Windows taskbar while Arcbar runs.
+    pub hide_taskbar: bool,
+    pub appearance: Appearance,
+    /// Pinned app exe paths, in bar order.
+    pub pinned: Vec<String>,
+    /// Empty space at each end of the bar, as a fraction of the screen width.
+    pub side_gap: f64,
+    /// Widgets on the bar, in order within each zone.
+    pub widgets: Vec<WidgetPlace>,
+    /// Default items (control button, battery, clock) taken off the bar in
+    /// Settings, so loading the file doesn't put them back.
+    pub removed_defaults: Vec<String>,
+}
+
+#[derive(Serialize, Deserialize, Clone)]
+#[serde(default)]
+pub struct Appearance {
+    /// "liquid" | "black" (anything else, e.g. a retired style, reads as "liquid")
+    pub style: String,
+    /// CSS colour used for selection, active app, focus.
+    pub accent: String,
+    /// Draw a glass tile behind each app icon. Off = bigger bare icons.
+    pub app_tiles: bool,
+    /// Clicking the clock opens Arcbar's Today panel (calendar + notifications);
+    /// off = Windows' own notification centre.
+    pub own_panel: bool,
+    /// Clicking the battery opens Arcbar's Quick panel (volume, brightness,
+    /// Wi-Fi…); off = Windows' Quick Settings.
+    pub own_quick: bool,
+    /// Space between app icons: "normal" | "compact".
+    pub app_spacing: String,
+}
+
+#[derive(Deserialize)]
+pub struct AppearancePatch {
+    style: Option<String>,
+    accent: Option<String>,
+    app_tiles: Option<bool>,
+    own_panel: Option<bool>,
+    own_quick: Option<bool>,
+    app_spacing: Option<String>,
+}
+
+impl AppearancePatch {
+    pub fn apply(self, appearance: &mut Appearance) {
+        if let Some(style) = self.style { appearance.style = style; }
+        if let Some(accent) = self.accent { appearance.accent = accent; }
+        if let Some(app_tiles) = self.app_tiles { appearance.app_tiles = app_tiles; }
+        if let Some(own_panel) = self.own_panel { appearance.own_panel = own_panel; }
+        if let Some(own_quick) = self.own_quick { appearance.own_quick = own_quick; }
+        if let Some(spacing) = self.app_spacing { appearance.app_spacing = spacing; }
+    }
+}
+
+impl Default for Appearance {
+    fn default() -> Self {
+        Appearance { style: "liquid".into(), accent: "#0a84ff".into(), app_tiles: true, own_panel: true, own_quick: true, app_spacing: "normal".into() }
+    }
+}
+
+impl Default for Settings {
+    fn default() -> Self {
+        Settings {
+            edge: Edge::Top,
+            hide_taskbar: true,
+            appearance: Appearance::default(),
+            pinned: Vec::new(),
+            side_gap: appbar::DEFAULT_SIDE_GAP,
+            widgets: layout::defaults(),
+            removed_defaults: Vec::new(),
+        }
+    }
+}
+
+/// Move one pin while preserving any other entries, including unavailable apps.
+/// Only moves: an app that isn't pinned stays unpinned (pinning is an explicit
+/// choice from the app's menu). Returns whether anything moved.
+pub fn place_pin(pinned: &mut Vec<String>, path: String, before: Option<&str>) -> bool {
+    if !pinned.iter().any(|entry| entry.eq_ignore_ascii_case(&path)) {
+        return false;
+    }
+    pinned.retain(|entry| !entry.eq_ignore_ascii_case(&path));
+    let index = before.and_then(|target| pinned.iter().position(|entry| entry.eq_ignore_ascii_case(target)));
+    pinned.insert(index.unwrap_or(pinned.len()), path);
+    true
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn moving_one_pin_keeps_other_pins() {
+        let mut pinned = vec!["unavailable.exe".into(), "b.exe".into(), "c.exe".into()];
+        place_pin(&mut pinned, "C.exe".into(), Some("B.exe"));
+        assert_eq!(pinned, ["unavailable.exe", "C.exe", "b.exe"]);
+    }
+
+    #[test]
+    fn placing_an_unpinned_app_does_not_pin_it() {
+        let mut pinned: Vec<String> = vec!["a.exe".into(), "b.exe".into()];
+        assert!(!place_pin(&mut pinned, "new.exe".into(), Some("b.exe")));
+        assert_eq!(pinned, ["a.exe", "b.exe"]);
+    }
+}

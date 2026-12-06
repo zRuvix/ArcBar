@@ -1,0 +1,62 @@
+/*
+  Arcbar — liquid glass.
+  No borders or outlines anywhere: every edge is shaped by soft inner light
+  (top sheen, bottom shade) so corners stay smooth at any DPI.
+*/
+
+:root {
+  /* glass */
+  --slab: rgba(255, 255, 255, 0.05);
+  --pane: rgba(255, 255, 255, 0.08);
+  --pane-hover: rgba(255, 255, 255, 0.16);
+  --pane-active: rgba(255, 255, 255, 0.24);
+
+  /* ink */
+  --ink: #ffffff;
+  --ink-dim: rgba(255, 255, 255, 0.74);
+
+  /* signal colours */
+  --day: rgba(255, 255, 255, 0.82);
+  --ok: #30d158;
+  --warm: #ffd60a;
+  --hot: #ff453a;
+  --focus: #64b5ff;
+
+  /* one radius scale */
+  --r-slab: 24px;
+  --r-tile: 16px;
+  --r-small: 10px;
+
+  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+
+  font-family: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  font-size: 13.5px;
+  color: var(--ink);
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.45); /* legible on any wallpaper */
+  -webkit-font-smoothing: antialiased;
+  user-select: none;
+  cursor: default;
+}
+
+/* No scrollbars anywhere in Arcbar (every window loads this file): lists
+   still scroll with the wheel, touch and keys, they just don't show a bar. */
+* { scrollbar-width: none; }
+*::-webkit-scrollbar { display: none; }
+
+html,
+body,
+#root {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  background: transparent; /* the window is see-through; only glass is painted */
+}
+
+button {
+  font: inherit;
+  color: inherit;
+  border: 0;
+  padding: 0;
+  background: none;
+  outline: none;
+}

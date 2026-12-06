@@ -6,7 +6,9 @@ const host = process.env.TAURI_DEV_HOST;
 
 // https://vite.dev/config/
 export default defineConfig(() => ({
+  root: "tauri-src",
   plugins: [react()],
+  build: { outDir: "../dist", emptyOutDir: true },
 
   // Vite options tailored for Tauri development and only applied in `tauri dev` or `tauri build`
   //
@@ -25,7 +27,7 @@ export default defineConfig(() => ({
         }
       : undefined,
     watch: {
-      // 3. tell Vite to ignore watching `rust-src`
+      // 3. native changes are handled by Tauri's watcher
       ignored: ["**/rust-src/**"],
       // 4. only react once a saved file has stopped changing. Editors and tools
       //    often truncate a file and then write it; reading in between caches an
