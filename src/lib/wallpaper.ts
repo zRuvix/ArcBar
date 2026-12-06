@@ -5,7 +5,8 @@ export type WallpaperFit = "fill" | "fit" | "stretch" | "center" | "tile" | "spa
 export type Wallpaper = { url: string; width: number; height: number; fit: WallpaperFit };
 
 /** The desktop wallpaper (see src-tauri/src/wallpaper.rs), refetched when it
- *  changes. `null` for a solid-colour background or outside Tauri. */
+ *  changes. `null` for a solid-colour background, while a live wallpaper
+ *  plays (the glass is then plainly see-through), or outside Tauri. */
 export function useWallpaper(): Wallpaper | null {
   const [wall, setWall] = useState<Wallpaper | null>(null);
   useEffect(() => {
@@ -34,7 +35,8 @@ export function useWallpaper(): Wallpaper | null {
       }
     };
     tick();
-    const id = window.setInterval(tick, 15000);
+    // Cheap check; often enough to follow a live wallpaper starting or stopping.
+    const id = window.setInterval(tick, 4000);
     return () => {
       alive = false;
       window.clearInterval(id);
