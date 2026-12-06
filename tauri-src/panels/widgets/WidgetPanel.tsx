@@ -1,16 +1,12 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { I } from "../../shared/icons";
-import { useAppearance, useEvent } from "../../shared/hooks";
+import { useAppearance, usePopupEvent } from "../../shared/hooks";
 import { LiquidGlass } from "../../components/LiquidGlass";
 import "../../bar/themes.css";
 import "./WidgetPanel.css";
 
 type Panel = "spotify" | "ai-limits";
-
-export function toggleWidgetPanel(panel: Panel, provider?: string) {
-  return invoke("toggle_widget_panel", { panel, provider });
-}
 
 export function WidgetPanel({ panel, title, logo, actions, onOpen, children }: {
   panel: Panel;
@@ -24,7 +20,7 @@ export function WidgetPanel({ panel, title, logo, actions, onOpen, children }: {
   const [opens, setOpens] = useState(0);
   const [look] = useAppearance();
 
-  useEvent<unknown>(`${panel}-opened`, (payload) => {
+  usePopupEvent<unknown>(`${panel}-opened`, (payload) => {
     setOpens((count) => count + 1);
     onOpen?.(payload);
   });

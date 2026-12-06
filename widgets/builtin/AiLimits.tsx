@@ -1,6 +1,5 @@
 import { useMemo, useState, type CSSProperties } from "react";
-import { isTauri } from "@tauri-apps/api/core";
-import { toggleWidgetPanel } from "../../tauri-src/panels/widgets/WidgetPanel";
+import { invoke, isTauri } from "@tauri-apps/api/core";
 import { useClock, useEvent, usePoll } from "../../tauri-src/shared/hooks";
 import { LIMIT_PROVIDERS, orderQuotaWindows, quotaLabel, quotaUsed, type LimitWindow, type ProviderId, type ProviderLimits } from "../aiLimits";
 import type { WidgetProps } from "../types";
@@ -68,7 +67,7 @@ export function AiLimitWidget({ demo, provider }: WidgetProps & { provider: Prov
       aria-label={`Open ${label} limits. ${details.join(". ") || status}`}
       aria-haspopup="dialog"
       title={[label, ...(details.length ? details : [data?.error ?? status])].join("\n")}
-      onClick={() => { if (!demo) void toggleWidgetPanel("ai-limits", provider).catch(() => {}); }}
+      onClick={() => { if (!demo) void invoke("toggle_widget_panel", { panel: "ai-limits", provider }).catch(() => {}); }}
     >
       <span className="ai-limit-mark" data-provider={provider}><img src={logo} alt="" draggable={false} /></span>
       <span className="ai-limit-rows">
