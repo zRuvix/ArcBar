@@ -687,6 +687,7 @@ async fn set_hide_taskbar(app: AppHandle, hide: bool) -> Result<(), String> {
         let _change = CHANGE.lock().unwrap();
         let previous = settings::update(&app, |s| std::mem::replace(&mut s.hide_taskbar, hide))?;
         let result = if hide { taskbar::hide() } else { taskbar::show() };
+        let _ = app.run_on_main_thread(appbar::refresh);
         let _ = app.emit("dock-changed", ());
         if let Err(error) = result {
             settings::update(&app, |s| s.hide_taskbar = previous)

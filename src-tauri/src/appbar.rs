@@ -107,6 +107,12 @@ pub fn register(win: &WebviewWindow, edge: Edge) -> Result<(), String> {
     Ok(())
 }
 
+/// Place the bar again (the Windows taskbar was hidden or shown, which
+/// changes whether its strip may push the bar off the screen edge).
+pub fn refresh() {
+    reposition();
+}
+
 pub fn set_edge(edge: Edge) {
     if let Some(s) = STATE.lock().unwrap().as_mut() {
         s.edge = edge;
@@ -155,13 +161,40 @@ fn reposition() {
         };
 
         fit(&mut abd.rc);
+        let at_edge = abd.rc;
         // Shell may shrink/move the rect (e.g. the Windows taskbar is on that edge).
         SHAppBarMessage(ABM_QUERYPOS, &mut abd);
         fit(&mut abd.rc);
-        SHAppBarMessage(ABM_SETPOS, &mut abd);
+
+        // The Windows taskbar on our edge, hidden by Arcbar, still reserves
+        // its strip when Windows won't auto-hide it there (Windows 11 only
+        // auto-hides at the bottom). Don't sit below that empty strip: stay
+        // at the screen edge and reserve only what the taskbar doesn't
+        // already, so maximized windows still stop right under the bar.
+        let pushed = match state.edge {
+            Edge::Top => abd.rc.top - at_edge.top,
+            Edge::Bottom => at_edge.bottom - abd.rc.bottom,
+        };
+        let rc = if pushed > 0 && crate::taskbar::hidden_now() {
+            let rest = (height - pushed).max(1);
+            match state.edge {
+                Edge::Top => {
+                    abd.rc.top = at_edge.top + pushed;
+                    abd.rc.bottom = abd.rc.top + rest;
+                }
+                Edge::Bottom => {
+                    abd.rc.bottom = at_edge.bottom - pushed;
+                    abd.rc.top = abd.rc.bottom - rest;
+                }
+            }
+            SHAppBarMessage(ABM_SETPOS, &mut abd);
+            at_edge
+        } else {
+            SHAppBarMessage(ABM_SETPOS, &mut abd);
+            abd.rc
+        };
 
         // Reserve the full-width strip, but draw the bar floating inside it.
-        let rc = abd.rc;
         let gap = ((rc.right - rc.left) as f64 * SIDE_GAP).round() as i32;
         let _ = SetWindowPos(
             hwnd,
