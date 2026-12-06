@@ -3,7 +3,8 @@ import { invoke } from "@tauri-apps/api/core";
 import { Palette, SidebarBottom, Widget, X } from "reicon-react";
 import { Duo } from "./lib/Duo";
 import { useAppearance, useDock, useWidgets, type DockStyle, type WidgetKind } from "./lib/hooks";
-import { SpotifyLogo } from "./Widgets";
+import { useWallpaper } from "./lib/wallpaper";
+import { WIDGET_VIEWS } from "./Widgets";
 import "./App.css";
 import "./Settings.css";
 
@@ -16,13 +17,8 @@ const PAGES: { id: Page; name: string; icon: typeof Palette }[] = [
 ];
 
 /** Widgets that can be added to the bar. */
-const WIDGETS: { kind: WidgetKind; name: string; hint: string; icon: () => React.JSX.Element }[] = [
-  {
-    kind: "spotify",
-    name: "Spotify",
-    hint: "The song that's playing, with play, pause and skip.",
-    icon: () => <SpotifyLogo size={26} />,
-  },
+const WIDGETS: { kind: WidgetKind; name: string; hint: string }[] = [
+  { kind: "spotify", name: "Spotify", hint: "The song that's playing, with play, pause and skip." },
 ];
 
 const STYLES: { id: DockStyle; name: string }[] = [
@@ -47,6 +43,7 @@ export default function Settings() {
   const [error, setError] = useState("");
   const dock = useDock();
   const widgets = useWidgets();
+  const wall = useWallpaper();
   const close = () => invoke("close_panel", { label: "settings" });
   const save = (change: Promise<unknown>) => {
     setError("");
@@ -194,24 +191,37 @@ export default function Settings() {
         {page === "widgets" && (
           <div className="s-body">
             <h3>Add to the bar</h3>
-            {WIDGETS.map((w) => {
-              const added = widgets.some((x) => x.kind === w.kind);
-              return (
-                <div key={w.kind} className="s-row widget-row">
-                  <span className="widget-icon">{w.icon()}</span>
-                  <span className="s-text">
-                    <span className="s-label">{w.name}</span>
-                    <span className="s-hint">{w.hint}</span>
-                  </span>
-                  <button
-                    className={`s-button${added ? " s-button--quiet" : ""}`}
-                    onClick={() => save(invoke(added ? "remove_widget" : "add_widget", { kind: w.kind }))}
-                  >
-                    {added ? "Remove" : "Add"}
-                  </button>
-                </div>
-              );
-            })}
+            <div className="w-gallery">
+              {WIDGETS.map((w) => {
+                const added = widgets.some((x) => x.kind === w.kind);
+                const View = WIDGET_VIEWS[w.kind];
+                return (
+                  <article key={w.kind} className={`w-card${added ? " is-added" : ""}`}>
+                    {/* The real widget, live, on a strip of the bar over your wallpaper. */}
+                    <div
+                      className="w-stage"
+                      style={wall ? { backgroundImage: `url(${wall.url})` } : undefined}
+                    >
+                      <div className="w-bar">
+                        <View />
+                      </div>
+                    </div>
+                    <div className="w-info">
+                      <span className="s-text">
+                        <span className="s-label">{w.name}</span>
+                        <span className="s-hint">{w.hint}</span>
+                      </span>
+                      <button
+                        className={`s-button${added ? " s-button--quiet" : ""}`}
+                        onClick={() => save(invoke(added ? "remove_widget" : "add_widget", { kind: w.kind }))}
+                      >
+                        {added ? "Remove" : "Add"}
+                      </button>
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
             <p className="s-hint">Drag a widget on the bar to move it to the left, middle or right.</p>
           </div>
         )}

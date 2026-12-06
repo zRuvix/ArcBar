@@ -220,15 +220,48 @@
 .s-button:active { transform: translateY(0) scale(0.97); }
 .s-button--quiet { color: var(--s-ink); background: rgba(255, 255, 255, 0.1); }
 
-/* Widgets page: icon, name and hint, then Add / Remove. */
-.widget-row { justify-content: flex-start; }
-.widget-row .s-text { flex: 1; }
-.widget-icon {
-  width: 40px;
-  height: 40px;
-  flex: none;
+/* Widgets page: a gallery of cards. Each shows the real widget, live, on a
+   strip of the bar over the desktop wallpaper; then its name and Add. */
+.w-gallery {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: 12px;
+}
+.w-card {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border-radius: 14px;
+  background: var(--s-panel);
+  transition: box-shadow 0.2s var(--ease);
+}
+.w-card.is-added { box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--accent) 65%, transparent); }
+.w-stage {
+  height: 112px;
   display: grid;
   place-items: center;
-  border-radius: 10px;
-  background: rgba(0, 0, 0, 0.25);
+  padding: 0 14px;
+  background:
+    radial-gradient(120% 140% at 0% 0%, #2a6f97 0%, transparent 60%),
+    radial-gradient(120% 140% at 100% 100%, #e0a458 0%, transparent 60%),
+    #16324f;
+  background-size: cover;
+  background-position: center;
 }
+.w-bar {
+  height: 64px;
+  display: flex;
+  align-items: center;
+  padding: 0 9px;
+  border-radius: 20px;
+  background: rgba(255, 255, 255, 0.06);
+  backdrop-filter: blur(14px) saturate(1.4);
+  box-shadow: inset 0 0 0 0.5px rgba(255, 255, 255, 0.18), 0 6px 20px rgba(0, 0, 0, 0.25);
+}
+.w-info {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px 14px;
+}
+.w-info .s-text { flex: 1; min-width: 0; }
