@@ -16,13 +16,6 @@
   margin-bottom: 12px;
 }
 .widget-panel-header h1 { flex: 1; margin: 0; font-size: 16px; font-weight: 700; }
-.widget-panel-logo > img {
-  display: block;
-  width: 20px;
-  height: 20px;
-  object-fit: contain;
-}
-.widget-panel-logo > img[data-provider="grok"] { padding: 3px; box-sizing: border-box; border-radius: 5px; background: #eeefef; }
 .widget-panel-button {
   min-height: 28px;
   padding: 4px 9px;

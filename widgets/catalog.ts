@@ -33,7 +33,7 @@ export const builtinWidgets: readonly BuiltinWidget[] = [
     return {
       id: `${provider}-limits`,
       name: `${label} limits`,
-      description: `Remaining ${label} quota. Click to see usage windows and resets.`,
+      description: `${label} quota used. Click to see usage windows and resets.`,
       view: (props: WidgetProps) => createElement(AiLimitWidget, { ...props, provider }),
     };
   }),
