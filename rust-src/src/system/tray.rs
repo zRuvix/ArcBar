@@ -90,20 +90,53 @@ pub fn open(path: &str) {
     }
 }
 
-/// Request a normal close so the app can handle unsaved work. A tray entry
-/// identifies an executable and can't distinguish independently running copies.
+/// Quit a background app the way installers and Windows Update close running
+/// programs: Windows' Restart Manager tells every window of every process of
+/// the app — hidden ones included, which is all a tray-only app has — that it
+/// must close, so it saves what it needs and exits. Nothing is forced: if the
+/// app refuses (say, unsaved work it won't drop), it keeps running and we say
+/// so. All processes of the exe are one app here (a browser runs many).
 pub fn quit(path: &str) -> Result<(), String> {
-    let pids = running_processes().remove(&path.to_lowercase()).unwrap_or_default();
-    let windows = app_windows(&pids);
-    let Some(&(pid, _)) = windows.first() else {
-        return Err("Open the app and use its Quit command.".into());
+    use windows::Win32::{
+        Foundation::{ERROR_SUCCESS, FILETIME},
+        System::{
+            RestartManager::{
+                RmEndSession, RmRegisterResources, RmShutdown, RmStartSession, CCH_RM_SESSION_KEY,
+                RM_UNIQUE_PROCESS,
+            },
+            Threading::GetProcessTimes,
+        },
     };
-    if windows.iter().any(|&(owner, _)| owner != pid) {
-        return Err("Multiple instances are open. Quit the one you want from its own window.".into());
+    let pids = running_processes().remove(&path.to_lowercase()).unwrap_or_default();
+    if pids.is_empty() {
+        return Ok(()); // already gone
     }
-    let handles: Vec<_> = windows.into_iter().map(|(_, hwnd)| hwnd).collect();
-    if apps::close_windows(&handles) != handles.len() {
-        return Err("Couldn't close every window. Use the app's Quit command.".into());
+    // Each process by id and start time, so a recycled id can't be mistaken.
+    let procs: Vec<RM_UNIQUE_PROCESS> = pids
+        .iter()
+        .filter_map(|&pid| unsafe {
+            let h = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid).ok()?;
+            let (mut start, mut a, mut b, mut c) = (FILETIME::default(), FILETIME::default(), FILETIME::default(), FILETIME::default());
+            let ok = GetProcessTimes(h, &mut start, &mut a, &mut b, &mut c);
+            let _ = CloseHandle(h);
+            ok.ok()?;
+            Some(RM_UNIQUE_PROCESS { dwProcessId: pid, ProcessStartTime: start })
+        })
+        .collect();
+    let failed = || "The app didn't close. It may have unsaved work: open it and use its own Quit command.".to_string();
+    unsafe {
+        let mut session = 0u32;
+        let mut key = [0u16; CCH_RM_SESSION_KEY as usize + 1];
+        if RmStartSession(&mut session, None, PWSTR(key.as_mut_ptr())) != ERROR_SUCCESS {
+            return Err("Couldn't ask the app to quit.".into());
+        }
+        let registered = RmRegisterResources(session, None, Some(&procs), None);
+        // 0: ask, never force.
+        let result = if registered == ERROR_SUCCESS { RmShutdown(session, 0, None) } else { registered };
+        let _ = RmEndSession(session);
+        if result != ERROR_SUCCESS {
+            return Err(failed());
+        }
     }
     Ok(())
 }
@@ -259,5 +292,29 @@ pub(crate) fn resolve_known_folder(raw: &str) -> Option<String> {
         let base = p.to_string().ok();
         CoTaskMemFree(Some(p.0 as *const c_void));
         Some(format!("{}{}", base?, tail))
+    }
+}
+
+#[cfg(test)]
+mod quit_tests {
+    /// Opens Notepad and quits it through Restart Manager: run with --ignored.
+    #[test]
+    #[ignore]
+    fn quits_a_running_app_gracefully() {
+        let mut child = std::process::Command::new("notepad.exe").spawn().unwrap();
+        // Notepad hands off to its packaged copy, which takes a moment to start.
+        let find = || super::running_processes().into_keys().find(|p| p.ends_with("\notepad.exe"));
+        let mut path = None;
+        for _ in 0..40 {
+            std::thread::sleep(std::time::Duration::from_millis(200));
+            path = find();
+            if path.is_some() { break; }
+        }
+        let path = path.expect("notepad running");
+        std::thread::sleep(std::time::Duration::from_millis(1000)); // let its window come up
+        super::quit(&path).expect("quit");
+        std::thread::sleep(std::time::Duration::from_millis(800));
+        assert!(!super::running_processes().contains_key(&path), "still running");
+        let _ = child.kill();
     }
 }
