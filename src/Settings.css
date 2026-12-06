@@ -220,48 +220,56 @@
 .s-button:active { transform: translateY(0) scale(0.97); }
 .s-button--quiet { color: var(--s-ink); background: rgba(255, 255, 255, 0.1); }
 
-/* Widgets page: a gallery of cards. Each shows the real widget, live, on a
-   strip of the bar over the desktop wallpaper; then its name and Add. */
+/* Widgets page: a gallery of small cards. Each shows the real widget, live,
+   shrunk onto a strip of the bar; then its name. Add/Remove shows on hover. */
 .w-gallery {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
-  gap: 12px;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 10px;
 }
 .w-card {
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  border-radius: 14px;
+  border-radius: 12px;
   background: var(--s-panel);
   transition: box-shadow 0.2s var(--ease);
 }
 .w-card.is-added { box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--accent) 65%, transparent); }
 .w-stage {
-  height: 112px;
   display: grid;
   place-items: center;
-  padding: 0 14px;
-  background:
-    radial-gradient(120% 140% at 0% 0%, #2a6f97 0%, transparent 60%),
-    radial-gradient(120% 140% at 100% 100%, #e0a458 0%, transparent 60%),
-    #16324f;
-  background-size: cover;
-  background-position: center;
+  padding: 12px 10px 4px;
 }
 .w-bar {
+  zoom: 0.72;
   height: 64px;
   display: flex;
   align-items: center;
   padding: 0 9px;
   border-radius: 20px;
   background: rgba(255, 255, 255, 0.06);
-  backdrop-filter: blur(14px) saturate(1.4);
-  box-shadow: inset 0 0 0 0.5px rgba(255, 255, 255, 0.18), 0 6px 20px rgba(0, 0, 0, 0.25);
+  box-shadow: inset 0 0 0 0.5px rgba(255, 255, 255, 0.18);
 }
 .w-info {
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 12px 14px 14px;
+  gap: 8px;
+  min-height: 30px;
+  padding: 4px 8px 8px 12px;
 }
-.w-info .s-text { flex: 1; min-width: 0; }
+.w-info .s-label { flex: 1; min-width: 0; }
+.w-action {
+  padding: 4px 12px;
+  font-size: 12px;
+  opacity: 0;
+  transform: translateY(3px);
+  pointer-events: none;
+  transition: opacity 0.2s var(--ease), transform 0.2s var(--ease), background 0.2s var(--ease);
+}
+.w-card:hover .w-action,
+.w-card:focus-within .w-action {
+  opacity: 1;
+  transform: none;
+  pointer-events: auto;
+}

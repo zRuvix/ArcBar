@@ -3,7 +3,6 @@ import { invoke } from "@tauri-apps/api/core";
 import { Palette, SidebarBottom, Widget, X } from "reicon-react";
 import { Duo } from "./lib/Duo";
 import { useAppearance, useDock, useWidgets, type DockStyle, type WidgetKind } from "./lib/hooks";
-import { useWallpaper } from "./lib/wallpaper";
 import { WIDGET_VIEWS } from "./Widgets";
 import "./App.css";
 import "./Settings.css";
@@ -43,7 +42,6 @@ export default function Settings() {
   const [error, setError] = useState("");
   const dock = useDock();
   const widgets = useWidgets();
-  const wall = useWallpaper();
   const close = () => invoke("close_panel", { label: "settings" });
   const save = (change: Promise<unknown>) => {
     setError("");
@@ -197,22 +195,16 @@ export default function Settings() {
                 const View = WIDGET_VIEWS[w.kind];
                 return (
                   <article key={w.kind} className={`w-card${added ? " is-added" : ""}`}>
-                    {/* The real widget, live, on a strip of the bar over your wallpaper. */}
-                    <div
-                      className="w-stage"
-                      style={wall ? { backgroundImage: `url(${wall.url})` } : undefined}
-                    >
+                    {/* The real widget, live, on a strip of the bar. */}
+                    <div className="w-stage">
                       <div className="w-bar">
                         <View />
                       </div>
                     </div>
                     <div className="w-info">
-                      <span className="s-text">
-                        <span className="s-label">{w.name}</span>
-                        <span className="s-hint">{w.hint}</span>
-                      </span>
+                      <span className="s-label">{w.name}</span>
                       <button
-                        className={`s-button${added ? " s-button--quiet" : ""}`}
+                        className={`s-button w-action${added ? " s-button--quiet" : ""}`}
                         onClick={() => save(invoke(added ? "remove_widget" : "add_widget", { kind: w.kind }))}
                       >
                         {added ? "Remove" : "Add"}
