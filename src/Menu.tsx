@@ -37,8 +37,11 @@ export default function Menu() {
   useLayoutEffect(() => {
     const el = root.current;
     if (!el || opened === 0) return;
-    const r = el.getBoundingClientRect();
-    invoke("fit_menu", { width: Math.ceil(r.width), height: Math.ceil(r.height) });
+    // Layout size, not getBoundingClientRect: the entrance animation starts
+    // at scale(0.97), which would size the window ~3% short and clip the
+    // right/bottom padding. (.menu is border-box, so this includes padding.)
+    const cs = getComputedStyle(el);
+    invoke("fit_menu", { width: Math.ceil(parseFloat(cs.width)), height: Math.ceil(parseFloat(cs.height)) });
   }, [opened]);
 
   useEffect(() => {
