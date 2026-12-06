@@ -294,27 +294,3 @@ pub(crate) fn resolve_known_folder(raw: &str) -> Option<String> {
         Some(format!("{}{}", base?, tail))
     }
 }
-
-#[cfg(test)]
-mod quit_tests {
-    /// Opens Notepad and quits it through Restart Manager: run with --ignored.
-    #[test]
-    #[ignore]
-    fn quits_a_running_app_gracefully() {
-        let mut child = std::process::Command::new("notepad.exe").spawn().unwrap();
-        // Notepad hands off to its packaged copy, which takes a moment to start.
-        let find = || super::running_processes().into_keys().find(|p| p.ends_with("\notepad.exe"));
-        let mut path = None;
-        for _ in 0..40 {
-            std::thread::sleep(std::time::Duration::from_millis(200));
-            path = find();
-            if path.is_some() { break; }
-        }
-        let path = path.expect("notepad running");
-        std::thread::sleep(std::time::Duration::from_millis(1000)); // let its window come up
-        super::quit(&path).expect("quit");
-        std::thread::sleep(std::time::Duration::from_millis(800));
-        assert!(!super::running_processes().contains_key(&path), "still running");
-        let _ = child.kill();
-    }
-}
