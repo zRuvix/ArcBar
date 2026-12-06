@@ -25,8 +25,8 @@ export default defineConfig(() => ({
         }
       : undefined,
     watch: {
-      // 3. tell Vite to ignore watching `src-tauri`
-      ignored: ["**/src-tauri/**"],
+      // 3. tell Vite to ignore watching `rust-src`
+      ignored: ["**/rust-src/**"],
       // 4. only react once a saved file has stopped changing. Editors and tools
       //    often truncate a file and then write it; reading in between caches an
       //    empty module, and since every window loads one bundle, the whole bar
