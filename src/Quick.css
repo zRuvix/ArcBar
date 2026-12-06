@@ -46,7 +46,8 @@
 }
 .qk-pages:not(.is-main) .qk-page:first-child { transform: translateX(-28%); opacity: 0; }
 .qk-pages.is-bluetooth .qk-page--bluetooth,
-.qk-pages.is-app .qk-page--app { transform: none; }
+.qk-pages.is-app .qk-page--app,
+.qk-pages.is-sound .qk-page--sound { transform: none; }
 
 /* ------------------------------------------------------------- header */
 
@@ -462,3 +463,55 @@ button.qk-head-text { cursor: pointer; }
   .qk-row { animation: none; }
   .qk-page { transition: none; }
 }
+
+/* ------------------------------------------------------------- sound page */
+/* Like Windows' sound output panel: output devices (the one playing marked
+   with an accent bar), then a slider per app. Fits inside the main page's
+   height and scrolls if there's more. */
+
+.qk-sound { overflow-y: auto; scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, 0.25) transparent; }
+.qk-sound .qk-lists { display: flex; flex-direction: column; gap: 12px; }
+.qk-sound-title small { max-width: 220px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+
+.qk-sound-out { width: 100%; cursor: pointer; text-align: left; color: inherit; }
+.qk-sound-out:disabled { cursor: default; }
+.qk-sound-out.is-connected::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 50%;
+  width: 3px;
+  height: 18px;
+  translate: 0 -50%;
+  border-radius: 0 3px 3px 0;
+  background: var(--accent);
+}
+.qk-sound-out .qk-spinner { margin-left: auto; flex: none; }
+
+.qk-sound-empty {
+  padding: 12px;
+  border-radius: 12px;
+  font-size: 12px;
+  color: var(--s-dim);
+  background: rgba(255, 255, 255, 0.045);
+}
+
+/* An app's own icon in place of the slider's glyph. */
+.qk-slider-icon img { display: block; border-radius: 4px; }
+
+/* The arrow after the main Volume slider that opens this page. */
+.qk-slider-more {
+  width: 24px;
+  height: 24px;
+  margin-right: -6px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border-radius: 8px;
+  color: var(--s-dim);
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+.qk-slider-more:hover { color: var(--s-ink); background: rgba(255, 255, 255, 0.08); }
+.qk-slider-more svg { transition: transform 0.25s var(--spring); }
+.qk-slider-more:hover svg { transform: translateX(2px); }

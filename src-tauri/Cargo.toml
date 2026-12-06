@@ -27,6 +27,9 @@ windows = { version = "0.62", features = ["Win32_Foundation", "Win32_Security", 
 png = "0.18.1"
 base64 = "0.23.1"
 windows-collections = "0.3"
+# Already used through `windows`; named directly for its `interface` macro
+# (sound.rs declares Windows' unpublished IPolicyConfig).
+windows-core = "0.62"
 rusqlite = { version = "0.37", features = ["bundled"] }
 
 

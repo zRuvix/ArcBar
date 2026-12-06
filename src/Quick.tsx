@@ -28,7 +28,12 @@ type BtDevice = {
   battery: number | null;
   can_connect: boolean;
 };
-type Page = "main" | "bluetooth" | "app";
+type Page = "main" | "bluetooth" | "app" | "sound";
+
+/** An output device (sound.rs `Output`). */
+type SoundOutput = { id: string; name: string; default: boolean };
+/** One app in the volume mixer (sound.rs `AppVolume`). */
+type AppVolume = { key: string; name: string; icon: string | null; volume: number; muted: boolean };
 
 /** A background app in the notification area (tray.rs `TrayApp`). */
 type TrayApp = { path: string; name: string; icon: string | null };
@@ -266,6 +271,8 @@ export default function Quick() {
                         setS((p) => p && { ...p, volume: v / 100, muted: v === 0 ? p.muted : false });
                         invoke("set_volume", { level: v / 100 });
                       }}
+                      onMore={() => setPage("sound")}
+                      moreTitle="Sound output and volume mixer"
                     />
                   )}
                 </div>
@@ -278,7 +285,7 @@ export default function Quick() {
                 <Shortcut icon={I.Moon} label="Night light" onClick={() => system("ms-settings:nightlight")} />
                 <Shortcut icon={I.Accessibility} label="Access" onClick={() => system("ms-settings:easeofaccess")} />
                 <Shortcut icon={I.Cast} label="Project" onClick={() => system("project")} />
-                <Shortcut icon={I.Speaker} label="Sound" onClick={() => system("ms-settings:sound")} />
+                <Shortcut icon={I.Speaker} label="Sound" onClick={() => setPage("sound")} />
               </div>
             </section>
 
@@ -324,6 +331,16 @@ export default function Quick() {
             onBack={() => setPage("main")}
             onToggle={(on) => radio("bluetooth", on)}
             onSettings={() => system("ms-settings:bluetooth")}
+          />
+        </section>
+
+        {/* ---------------------------------------------------- sound page */}
+        <section className="qk-page qk-page--sound" aria-hidden={page !== "sound"} inert={page !== "sound"}>
+          <SoundPage
+            active={page === "sound"}
+            onBack={() => setPage("main")}
+            onSettings={() => system("ms-settings:apps-volume")}
+            onOutputChanged={load}
           />
         </section>
 
@@ -437,6 +454,8 @@ function Slider({
   value,
   dim,
   onChange,
+  onMore,
+  moreTitle,
 }: {
   title: string;
   icon: React.ReactNode;
@@ -445,6 +464,9 @@ function Slider({
   value: number;
   dim?: boolean;
   onChange: (v: number) => void;
+  /** An arrow after the value that opens more (the Sound page). */
+  onMore?: () => void;
+  moreTitle?: string;
 }) {
   const track = useRef<HTMLDivElement>(null);
   const [drag, setDrag] = useState<number | null>(null);
@@ -509,6 +531,11 @@ function Slider({
         <span className="qk-track-knob" aria-hidden />
       </div>
       <span className="qk-slider-value">{shown}</span>
+      {onMore && (
+        <button className="qk-slider-more" title={moreTitle} onClick={onMore}>
+          <I.ChevronRight size={14} />
+        </button>
+      )}
     </div>
   );
 }
@@ -720,5 +747,162 @@ function BgIcon({ app, size }: { app: TrayApp; size: number }) {
     <span className="qk-bg-letter" style={{ width: size, height: size }}>
       {app.name.charAt(0).toUpperCase()}
     </span>
+  );
+}
+
+/* ------------------------------------------------------------------ sound page */
+
+/** Headphones look for anything worn; everything else is a speaker. */
+function outputIcon(name: string): Icon {
+  return /head(phone|set)|buds|earbud|airpod|earphone|hands-free/i.test(name) ? I.Headphones : I.Speaker;
+}
+
+/**
+ * Like Windows' sound output panel: the output devices (pick one to make it
+ * the default for everything), then a volume slider per app playing on it.
+ * While open it follows changes made elsewhere (a device plugged in, an app
+ * starting to play).
+ */
+function SoundPage({
+  active,
+  onBack,
+  onSettings,
+  onOutputChanged,
+}: {
+  active: boolean;
+  onBack: () => void;
+  onSettings: () => void;
+  onOutputChanged: () => void;
+}) {
+  const [outputs, setOutputs] = useState<SoundOutput[] | null>(null);
+  const [apps, setApps] = useState<AppVolume[]>([]);
+  const [switching, setSwitching] = useState<string | null>(null);
+  const [error, setError] = useState("");
+  const [entered, setEntered] = useState(0);
+
+  const loadOutputs = () => invoke<SoundOutput[]>("sound_outputs").then(setOutputs).catch(() => setOutputs([]));
+  const loadApps = () => invoke<AppVolume[]>("sound_mixer").then(setApps).catch(() => {});
+
+  useEffect(() => {
+    if (!active) return;
+    setError("");
+    setEntered((n) => n + 1);
+    loadOutputs();
+    loadApps();
+    const id = window.setInterval(() => {
+      loadOutputs();
+      loadApps();
+    }, 2000);
+    return () => window.clearInterval(id);
+  }, [active]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const pick = async (o: SoundOutput) => {
+    if (o.default || switching) return;
+    setSwitching(o.id);
+    setError("");
+    // Show the choice at once; the real state follows.
+    setOutputs((list) => list && list.map((x) => ({ ...x, default: x.id === o.id })));
+    try {
+      await invoke("set_sound_output", { id: o.id });
+    } catch (e) {
+      setError(String(e));
+    } finally {
+      setSwitching(null);
+      loadOutputs();
+      loadApps(); // the mixer belongs to the new device
+      onOutputChanged(); // the main page's volume is the new device's
+    }
+  };
+
+  const setApp = (key: string, patch: Partial<AppVolume>) =>
+    setApps((list) => list.map((a) => (a.key === key ? { ...a, ...patch } : a)));
+
+  const current = outputs?.find((o) => o.default);
+
+  return (
+    <div className="qk-sub qk-sound">
+      <header className="qk-head qk-sub-head">
+        <button className="qk-icon-btn qk-back" onClick={onBack} title="Back">
+          <I.ChevronLeft size={18} />
+        </button>
+        <span className="qk-head-text">
+          <span className="qk-eyebrow">Sound</span>
+          <span className="qk-title qk-sound-title">
+            Output<small>{current?.name ?? (outputs === null ? "Looking…" : "No output device")}</small>
+          </span>
+        </span>
+      </header>
+
+      <div className="qk-lists" key={entered}>
+        {outputs !== null && outputs.length > 0 && (
+          <div className="qk-group">
+            <span className="qk-label">Output device</span>
+            <div className="qk-list">
+              {outputs.map((o, i) => {
+                const OutIcon = outputIcon(o.name);
+                return (
+                  <button
+                    key={o.id}
+                    className={`qk-row qk-sound-out${o.default ? " is-connected" : ""}`}
+                    style={{ "--i": i } as React.CSSProperties}
+                    onClick={() => pick(o)}
+                    disabled={switching !== null}
+                    aria-pressed={o.default}
+                  >
+                    <span className="qk-row-icon">
+                      <OutIcon size={17} />
+                    </span>
+                    <span className="qk-row-text">
+                      <span className="qk-row-name">{o.name}</span>
+                      {o.default && <span className="qk-row-status">Playing here</span>}
+                    </span>
+                    {switching === o.id && <span className="qk-spinner" aria-label="Switching" />}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        <div className="qk-group">
+          <span className="qk-label">Volume mixer</span>
+          {apps.length === 0 ? (
+            <div className="qk-sound-empty">No apps are playing sound</div>
+          ) : (
+            <div className="qk-list qk-sliders">
+              {apps.map((a) => (
+                <Slider
+                  key={a.key}
+                  title={`${a.name} volume`}
+                  icon={
+                    a.icon ? (
+                      <img src={a.icon} alt="" width={18} height={18} draggable={false} />
+                    ) : (
+                      <I.Speaker size={18} />
+                    )
+                  }
+                  iconTitle={`${a.muted ? "Unmute" : "Mute"} ${a.name}`}
+                  onIcon={() => {
+                    setApp(a.key, { muted: !a.muted });
+                    invoke("set_app_mute", { key: a.key, muted: !a.muted });
+                  }}
+                  value={a.muted ? 0 : Math.round(a.volume * 100)}
+                  dim={a.muted}
+                  onChange={(v) => {
+                    setApp(a.key, { volume: v / 100, muted: v === 0 ? a.muted : false });
+                    invoke("set_app_volume", { key: a.key, level: v / 100 });
+                  }}
+                />
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+
+      {error && <div className="action-error" role="alert">{error}</div>}
+      <button className="qk-link qk-sub-more" onClick={onSettings}>
+        More volume settings
+      </button>
+    </div>
   );
 }

@@ -6,6 +6,7 @@ mod apps;
 mod settings;
 mod shellhook;
 mod snapshot;
+mod sound;
 mod status;
 mod notifications;
 mod preview;
@@ -533,6 +534,33 @@ async fn set_mute(muted: bool) {
     let _ = tauri::async_runtime::spawn_blocking(move || quick::set_mute(muted)).await;
 }
 
+/// Sound page: output devices, the default one first.
+#[tauri::command]
+async fn sound_outputs() -> Vec<sound::Output> {
+    tauri::async_runtime::spawn_blocking(sound::outputs).await.unwrap_or_default()
+}
+
+#[tauri::command]
+async fn set_sound_output(id: String) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || sound::set_output(&id)).await.map_err(|e| e.to_string())?
+}
+
+/// Sound page: each app's volume on the default output.
+#[tauri::command]
+async fn sound_mixer() -> Vec<sound::AppVolume> {
+    tauri::async_runtime::spawn_blocking(sound::mixer).await.unwrap_or_default()
+}
+
+#[tauri::command]
+async fn set_app_volume(key: String, level: f32) {
+    let _ = tauri::async_runtime::spawn_blocking(move || sound::set_app_volume(&key, level)).await;
+}
+
+#[tauri::command]
+async fn set_app_mute(key: String, muted: bool) {
+    let _ = tauri::async_runtime::spawn_blocking(move || sound::set_app_mute(&key, muted)).await;
+}
+
 #[tauri::command]
 async fn set_brightness(level: u8) {
     let _ = tauri::async_runtime::spawn_blocking(move || quick::set_brightness(level)).await;
@@ -796,6 +824,11 @@ pub fn run() {
             set_volume,
             set_mute,
             set_brightness,
+            sound_outputs,
+            set_sound_output,
+            sound_mixer,
+            set_app_volume,
+            set_app_mute,
             set_radio,
             bt_devices,
             bt_connect,
