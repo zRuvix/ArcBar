@@ -109,7 +109,7 @@ export function useEdge() {
   return { edge, toggle };
 }
 
-export type DockStyle = "liquid" | "black";
+export type DockStyle = "liquid" | "black" | "frost" | "tinted" | "ocean" | "aurora" | "ember";
 export type AppSpacing = "normal" | "compact";
 export type Appearance = {
   style: DockStyle;
@@ -118,6 +118,8 @@ export type Appearance = {
   own_panel: boolean;
   own_quick: boolean;
   app_spacing: AppSpacing;
+  /** Pixels between app icons (0–20); settings/store.rs fills it in. */
+  app_gap: number;
 };
 export const DEFAULT_APPEARANCE: Appearance = {
   style: "liquid",
@@ -126,6 +128,7 @@ export const DEFAULT_APPEARANCE: Appearance = {
   own_panel: true,
   own_quick: true,
   app_spacing: "normal",
+  app_gap: 8,
 };
 
 /** Dock style, accent and icon tiles, synced across windows. */

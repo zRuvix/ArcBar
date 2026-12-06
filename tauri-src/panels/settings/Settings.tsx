@@ -3,7 +3,9 @@ import { invoke } from "@tauri-apps/api/core";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { Palette, SidebarBottom, Widget } from "reicon-react";
 import { Duo } from "../../components/Duo";
-import { useAppearance, useDock, type DockStyle } from "../../shared/hooks";
+import { useAppearance, useDock } from "../../shared/hooks";
+import { AppearanceSettings } from "./AppearanceSettings";
+import { Toggle } from "./Toggle";
 import { WidgetSettings } from "./WidgetSettings";
 import "../../bar/Bar.css";
 import "./Settings.css";
@@ -14,22 +16,6 @@ const PAGES: { id: Page; name: string; icon: typeof Palette }[] = [
   { id: "appearance", name: "Appearance", icon: Palette },
   { id: "dock", name: "Dock", icon: SidebarBottom },
   { id: "widgets", name: "Widgets", icon: Widget },
-];
-
-const STYLES: { id: DockStyle; name: string }[] = [
-  { id: "liquid", name: "Liquid" },
-  { id: "black", name: "Black" },
-];
-
-const ACCENTS = [
-  { name: "Blue", value: "#0a84ff" },
-  { name: "Teal", value: "#30b0c7" },
-  { name: "Green", value: "#30d158" },
-  { name: "Yellow", value: "#ffd60a" },
-  { name: "Orange", value: "#ff9f0a" },
-  { name: "Red", value: "#ff453a" },
-  { name: "Pink", value: "#ff375f" },
-  { name: "Graphite", value: "#8e8e93" },
 ];
 
 export default function Settings() {
@@ -100,69 +86,7 @@ export default function Settings() {
         </header>
         {error && <p className="action-error s-error" role="alert">{error}</p>}
 
-        {page === "appearance" && (
-          <div className="s-body">
-            <h3>Dock style</h3>
-            <div className="styles">
-              {STYLES.map((s) => (
-                <button
-                  key={s.id}
-                  className={`style-card${look.style === s.id ? " is-on" : ""}`}
-                  onClick={() => setLook({ style: s.id })}
-                >
-                  <span className={`mini mini--${s.id}`}>
-                    <i />
-                    <i />
-                    <i />
-                  </span>
-                  <span className="style-name">{s.name}</span>
-                </button>
-              ))}
-            </div>
-
-            <h3>Colour</h3>
-            <div className="s-row">
-              <span className="s-label">Accent</span>
-              <div className="swatches" role="radiogroup" aria-label="Accent colour">
-                {ACCENTS.map((a) => (
-                  <button
-                    key={a.value}
-                    role="radio"
-                    aria-checked={look.accent === a.value}
-                    aria-label={a.name}
-                    title={a.name}
-                    className={`swatch${look.accent === a.value ? " is-on" : ""}`}
-                    style={{ background: a.value }}
-                    onClick={() => setLook({ accent: a.value })}
-                  />
-                ))}
-              </div>
-            </div>
-            <p className="s-hint">The active app, selections and switches use it.</p>
-
-            <h3>App icons</h3>
-            <Toggle
-              label="Tile behind app icons"
-              hint="Off shows bigger icons straight on the glass."
-              on={look.app_tiles}
-              onChange={(v) => setLook({ app_tiles: v })}
-            />
-            <div className="s-row">
-              <span className="s-label">Spacing</span>
-              <div className="segmented">
-                {(["normal", "compact"] as const).map((v) => (
-                  <button
-                    key={v}
-                    className={look.app_spacing === v ? "is-on" : ""}
-                    onClick={() => setLook({ app_spacing: v })}
-                  >
-                    {v === "normal" ? "Normal" : "Compact"}
-                  </button>
-                ))}
-              </div>
-            </div>
-          </div>
-        )}
+        {page === "appearance" && <AppearanceSettings look={look} setLook={setLook} />}
 
         {page === "dock" && (
           <div className="s-body">
@@ -211,29 +135,5 @@ export default function Settings() {
         {page === "widgets" && <WidgetSettings />}
       </main>
     </div>
-  );
-}
-
-function Toggle({
-  label,
-  hint,
-  on,
-  onChange,
-}: {
-  label: string;
-  hint?: string;
-  on: boolean;
-  onChange: (v: boolean) => void;
-}) {
-  return (
-    <button className="s-row s-toggle" role="switch" aria-checked={on} onClick={() => onChange(!on)}>
-      <span className="s-text">
-        <span className="s-label">{label}</span>
-        {hint && <span className="s-hint">{hint}</span>}
-      </span>
-      <span className={`switch${on ? " is-on" : ""}`}>
-        <span className="knob" />
-      </span>
-    </button>
   );
 }

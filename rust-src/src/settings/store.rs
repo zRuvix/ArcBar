@@ -23,13 +23,16 @@ fn read(path: &Path) -> io::Result<Settings> {
         Err(error) if error.kind() == io::ErrorKind::NotFound => Settings::default(),
         Err(error) => return Err(error),
     };
-    if !matches!(s.appearance.style.as_str(), "liquid" | "black") {
+    if !super::THEMES.contains(&s.appearance.style.as_str()) {
         s.appearance.style = "liquid".into();
     }
     s.side_gap = appbar::clamp_side_gap(s.side_gap);
     if !matches!(s.appearance.app_spacing.as_str(), "normal" | "compact") {
         s.appearance.app_spacing = "normal".into();
     }
+    let a = &mut s.appearance;
+    let gap = a.app_gap.unwrap_or(if a.app_spacing == "compact" { 2 } else { super::DEFAULT_APP_GAP });
+    a.app_gap = Some(gap.min(super::MAX_APP_GAP));
     layout::normalize(&mut s);
     Ok(s)
 }

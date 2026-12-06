@@ -33,7 +33,8 @@ pub struct Settings {
 #[derive(Serialize, Deserialize, Clone)]
 #[serde(default)]
 pub struct Appearance {
-    /// "liquid" | "black" (anything else, e.g. a retired style, reads as "liquid")
+    /// The bar's theme: one of `THEMES` (anything else, e.g. a retired one,
+    /// reads as "liquid").
     pub style: String,
     /// CSS colour used for selection, active app, focus.
     pub accent: String,
@@ -45,9 +46,18 @@ pub struct Appearance {
     /// Clicking the battery opens Arcbar's Quick panel (volume, brightness,
     /// Wi-Fi…); off = Windows' Quick Settings.
     pub own_quick: bool,
-    /// Space between app icons: "normal" | "compact".
+    /// Space between app icons: "normal" | "compact". Kept for files from
+    /// before `app_gap`; `app_gap` decides.
     pub app_spacing: String,
+    /// Space between app icons in pixels (0–`MAX_APP_GAP`). Missing in older
+    /// files: then taken from `app_spacing`.
+    pub app_gap: Option<u32>,
 }
+
+/// The bar themes Settings offers (tauri-src/bar/themes.css draws them).
+pub const THEMES: &[&str] = &["liquid", "black", "frost", "tinted", "ocean", "aurora", "ember"];
+pub const DEFAULT_APP_GAP: u32 = 8;
+pub const MAX_APP_GAP: u32 = 20;
 
 #[derive(Deserialize)]
 pub struct AppearancePatch {
@@ -57,22 +67,24 @@ pub struct AppearancePatch {
     own_panel: Option<bool>,
     own_quick: Option<bool>,
     app_spacing: Option<String>,
+    app_gap: Option<u32>,
 }
 
 impl AppearancePatch {
     pub fn apply(self, appearance: &mut Appearance) {
-        if let Some(style) = self.style { appearance.style = style; }
+        if let Some(style) = self.style.filter(|s| THEMES.contains(&s.as_str())) { appearance.style = style; }
         if let Some(accent) = self.accent { appearance.accent = accent; }
         if let Some(app_tiles) = self.app_tiles { appearance.app_tiles = app_tiles; }
         if let Some(own_panel) = self.own_panel { appearance.own_panel = own_panel; }
         if let Some(own_quick) = self.own_quick { appearance.own_quick = own_quick; }
         if let Some(spacing) = self.app_spacing { appearance.app_spacing = spacing; }
+        if let Some(gap) = self.app_gap { appearance.app_gap = Some(gap.min(MAX_APP_GAP)); }
     }
 }
 
 impl Default for Appearance {
     fn default() -> Self {
-        Appearance { style: "liquid".into(), accent: "#0a84ff".into(), app_tiles: true, own_panel: true, own_quick: true, app_spacing: "normal".into() }
+        Appearance { style: "liquid".into(), accent: "#0a84ff".into(), app_tiles: true, own_panel: true, own_quick: true, app_spacing: "normal".into(), app_gap: Some(DEFAULT_APP_GAP) }
     }
 }
 

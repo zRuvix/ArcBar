@@ -50,7 +50,8 @@
   min-width: 0;
   overflow-x: auto;
 }
-.apps { display: flex; gap: 8px; width: max-content; padding: 3px; }
+/* --app-gap: Settings › Appearance › Spacing (Bar.tsx). */
+.apps { display: flex; gap: var(--app-gap, 8px); width: max-content; padding: 3px; }
 .app-error {
   position: fixed;
   z-index: 5;
@@ -327,18 +328,7 @@
   }
 }
 
-/* ------------------------------------------------------------- dock styles */
-/* "liquid" is the default clear glass defined in :root. */
-
-.stage[data-style="black"] {
-  --slab: rgba(8, 8, 10, 0.9);
-  --pane: rgba(255, 255, 255, 0.07);
-  --pane-hover: rgba(255, 255, 255, 0.13);
-  --pane-active: rgba(255, 255, 255, 0.2);
-}
-
-/* Solid styles hide the wallpaper, so drop the rim-light gradient's sparkle. */
-.stage[data-style="black"] .glass { background: var(--slab); }
+/* Themes (the glass tint and tile shades) live in themes.css. */
 
 /* ------------------------------------------------------------- bare app icons */
 /* No tile behind app icons: bigger icons standing on the glass. */
@@ -546,9 +536,9 @@
 
 /* ------------------------------------------------------------- app spacing */
 
-/* Compact: icons sit close together (Settings › Appearance › Spacing). */
-.compact-apps .apps { gap: 2px; }
-.compact-apps.bare-apps .app { width: 46px; }
+/* Spacing between app icons is --app-gap (Settings › Appearance › Spacing). */
+/* Bare icons sit a little tighter when the spacing is small. */
+.tight-apps.bare-apps .app { width: 46px; }
 
 /* ------------------------------------------------------------- widgets */
 

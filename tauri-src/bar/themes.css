@@ -1,0 +1,60 @@
+/*
+  Bar themes. Each sets the glass tint behind the bar (--slab, painted by
+  LiquidGlass under the refracted desktop) and the shades of the tiles on it.
+  They key off [data-style] alone, so the bar (.stage) and the previews in
+  Settings draw from the same values. "liquid" is the clear glass in :root.
+
+  Add a theme: a block here, its id in settings/mod.rs THEMES, and an entry
+  in Settings' THEMES list.
+*/
+
+/* Black: an opaque, near-black bar. */
+[data-style="black"] {
+  --slab: rgba(8, 8, 10, 0.9);
+  --pane: rgba(255, 255, 255, 0.07);
+  --pane-hover: rgba(255, 255, 255, 0.13);
+  --pane-active: rgba(255, 255, 255, 0.2);
+}
+
+/* Frost: milky, bright glass. */
+[data-style="frost"] {
+  --slab: linear-gradient(180deg, rgba(255, 255, 255, 0.3), rgba(255, 255, 255, 0.17));
+  --pane: rgba(255, 255, 255, 0.16);
+  --pane-hover: rgba(255, 255, 255, 0.26);
+  --pane-active: rgba(255, 255, 255, 0.34);
+}
+
+/* Tinted: dark glass washed with the accent colour. */
+[data-style="tinted"] {
+  --slab: color-mix(in srgb, var(--focus, var(--accent, #0a84ff)) 36%, rgba(12, 12, 16, 0.74));
+  --pane: rgba(255, 255, 255, 0.1);
+  --pane-hover: rgba(255, 255, 255, 0.17);
+  --pane-active: rgba(255, 255, 255, 0.24);
+}
+
+/* Ocean: deep blue into teal. */
+[data-style="ocean"] {
+  --slab: linear-gradient(100deg, rgba(8, 40, 92, 0.8), rgba(8, 96, 122, 0.72));
+  --pane: rgba(255, 255, 255, 0.1);
+  --pane-hover: rgba(255, 255, 255, 0.17);
+  --pane-active: rgba(255, 255, 255, 0.24);
+}
+
+/* Aurora: violet through teal to green. */
+[data-style="aurora"] {
+  --slab: linear-gradient(100deg, rgba(72, 30, 142, 0.76), rgba(20, 108, 150, 0.7) 55%, rgba(26, 150, 108, 0.66));
+  --pane: rgba(255, 255, 255, 0.1);
+  --pane-hover: rgba(255, 255, 255, 0.17);
+  --pane-active: rgba(255, 255, 255, 0.24);
+}
+
+/* Ember: deep red into burnt orange. */
+[data-style="ember"] {
+  --slab: linear-gradient(100deg, rgba(92, 16, 26, 0.82), rgba(158, 58, 18, 0.72));
+  --pane: rgba(255, 255, 255, 0.1);
+  --pane-hover: rgba(255, 255, 255, 0.17);
+  --pane-active: rgba(255, 255, 255, 0.24);
+}
+
+/* Black hides the wallpaper: drop the rim-light gradient's sparkle. */
+.stage[data-style="black"] .glass { background: var(--slab); }
