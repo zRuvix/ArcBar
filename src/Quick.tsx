@@ -28,7 +28,10 @@ type BtDevice = {
   battery: number | null;
   can_connect: boolean;
 };
-type Page = "main" | "bluetooth";
+type Page = "main" | "bluetooth" | "app";
+
+/** A background app in the notification area (tray.rs `TrayApp`). */
+type TrayApp = { path: string; name: string; icon: string | null };
 
 /**
  * Quick panel (click the battery), in the Today panel's style: an accent
@@ -55,6 +58,13 @@ export default function Quick() {
   const radioBusy = useRef(false);
   const requestId = useRef(0);
 
+  // Background apps (what the bar's app tray used to show).
+  const [bgApps, setBgApps] = useState<TrayApp[]>([]);
+  const [bgFocus, setBgFocus] = useState<TrayApp | null>(null); // right-clicked
+  const [bgError, setBgError] = useState("");
+  const [bgQuitting, setBgQuitting] = useState(false);
+  const loadBg = () => invoke<TrayApp[]>("get_tray_apps").then(setBgApps).catch(() => {});
+
   const load = () => {
     const request = ++requestId.current;
     return invoke<State>("quick_state").then((state) => {
@@ -63,6 +73,7 @@ export default function Quick() {
   };
   useEffect(() => {
     load();
+    loadBg();
   }, []);
 
   useEvent("quick-opened", () => {
@@ -73,7 +84,10 @@ export default function Quick() {
     setArmed(true);
     showNext.current = true;
     setOpens((n) => n + 1);
+    setBgFocus(null);
+    setBgError("");
     load();
+    loadBg();
   });
 
   // While open, follow changes made elsewhere (volume keys, Windows' own panel).
@@ -135,6 +149,20 @@ export default function Quick() {
     }
   };
   const system = (target: string) => invoke("open_system", { target });
+  const openBg = (app: TrayApp) => invoke("tray_open", { path: app.path });
+  const quitBg = async (app: TrayApp) => {
+    setBgQuitting(true);
+    setBgError("");
+    try {
+      await invoke("tray_quit", { path: app.path });
+      setPage("main");
+    } catch (error) {
+      setBgError(String(error));
+    } finally {
+      setBgQuitting(false);
+      window.setTimeout(loadBg, 600);
+    }
+  };
 
   if (!s) return <div ref={root} className="menu quick" />;
 
@@ -254,9 +282,33 @@ export default function Quick() {
               </div>
             </section>
 
+            {bgApps.length > 0 && (
+              <section className="qk-section" style={{ "--i": 4 } as React.CSSProperties}>
+                <span className="qk-label">Background apps</span>
+                <div className="qk-bg-apps">
+                  {bgApps.map((app) => (
+                    <button
+                      key={app.path}
+                      className="qk-bg-app"
+                      title={`${app.name}\nRight-click to quit`}
+                      onClick={() => openBg(app)}
+                      onContextMenu={(e) => {
+                        e.preventDefault();
+                        setBgError("");
+                        setBgFocus(app);
+                        setPage("app");
+                      }}
+                    >
+                      <BgIcon app={app} size={22} />
+                    </button>
+                  ))}
+                </div>
+              </section>
+            )}
+
             <button
               className="qk-link qk-system"
-              style={{ "--i": 4 } as React.CSSProperties}
+              style={{ "--i": 5 } as React.CSSProperties}
               onClick={() => invoke("system_panel", { kind: "quick" })}
             >
               Open Windows Quick Settings
@@ -265,7 +317,7 @@ export default function Quick() {
         </section>
 
         {/* ---------------------------------------------------- Bluetooth page */}
-        <section className="qk-page" aria-hidden={page !== "bluetooth"} inert={page !== "bluetooth"}>
+        <section className="qk-page qk-page--bluetooth" aria-hidden={page !== "bluetooth"} inert={page !== "bluetooth"}>
           <BluetoothPage
             active={page === "bluetooth"}
             on={!!s.bluetooth}
@@ -273,6 +325,45 @@ export default function Quick() {
             onToggle={(on) => radio("bluetooth", on)}
             onSettings={() => system("ms-settings:bluetooth")}
           />
+        </section>
+
+        {/* ---------------------------------------------------- background app page */}
+        <section className="qk-page qk-page--app" aria-hidden={page !== "app"} inert={page !== "app"}>
+          {bgFocus && (
+            <div className="qk-sub">
+              <header className="qk-head qk-sub-head">
+                <button className="qk-icon-btn qk-back" onClick={() => setPage("main")} title="Back">
+                  <I.ChevronLeft size={18} />
+                </button>
+                <span className="qk-head-text">
+                  <span className="qk-eyebrow">Background app</span>
+                  <span className="qk-title qk-bg-title">
+                    <BgIcon app={bgFocus} size={24} />
+                    <span>{bgFocus.name}</span>
+                  </span>
+                </span>
+              </header>
+              <div className="qk-list">
+                <button className="qk-row qk-bg-action" onClick={() => openBg(bgFocus)}>
+                  <span className="qk-row-icon">
+                    <I.Open size={17} />
+                  </span>
+                  <span className="qk-row-name">Open</span>
+                </button>
+                <button
+                  className="qk-row qk-bg-action is-danger"
+                  disabled={bgQuitting}
+                  onClick={() => quitBg(bgFocus)}
+                >
+                  <span className="qk-row-icon">
+                    <I.Power size={17} />
+                  </span>
+                  <span className="qk-row-name">{bgQuitting ? "Quitting…" : "Quit"}</span>
+                </button>
+              </div>
+              {bgError && <div className="action-error" role="alert">{bgError}</div>}
+            </div>
+          )}
         </section>
       </div>
       {radioError && <div className="action-error qk-error" role="alert">{radioError}</div>}
@@ -616,5 +707,18 @@ function BluetoothPage({
         More Bluetooth settings
       </button>
     </div>
+  );
+}
+
+/* ------------------------------------------------------------------ background apps */
+
+/** A background app's icon, or its first letter when it has none. */
+function BgIcon({ app, size }: { app: TrayApp; size: number }) {
+  return app.icon ? (
+    <img src={app.icon} alt="" width={size} height={size} draggable={false} />
+  ) : (
+    <span className="qk-bg-letter" style={{ width: size, height: size }}>
+      {app.name.charAt(0).toUpperCase()}
+    </span>
   );
 }

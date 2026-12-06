@@ -44,8 +44,9 @@
   inset: 2px;
   transform: translateX(105%);
 }
-.qk-pages.is-bluetooth .qk-page:first-child { transform: translateX(-28%); opacity: 0; }
-.qk-pages.is-bluetooth .qk-page + .qk-page { transform: none; }
+.qk-pages:not(.is-main) .qk-page:first-child { transform: translateX(-28%); opacity: 0; }
+.qk-pages.is-bluetooth .qk-page--bluetooth,
+.qk-pages.is-app .qk-page--app { transform: none; }
 
 /* ------------------------------------------------------------- header */
 
@@ -410,6 +411,49 @@ button.qk-head-text { cursor: pointer; }
 @keyframes qk-spin { to { transform: rotate(360deg); } }
 
 .qk-sub-more { align-self: center; }
+
+/* ------------------------------------------------------------- background apps */
+/* The apps in the notification area, as a grid of icons on the same soft card
+   as the shortcuts. Click opens one; right-click opens its page (Open / Quit). */
+
+.qk-bg-apps {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, 40px);
+  justify-content: space-between;
+  gap: 4px;
+  padding: 6px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.045);
+  box-shadow: inset 0 0 0 0.5px rgba(255, 255, 255, 0.06);
+}
+.qk-bg-app {
+  width: 40px;
+  height: 40px;
+  display: grid;
+  place-items: center;
+  border-radius: 10px;
+  cursor: pointer;
+  transition: background-color 0.15s ease, transform 0.15s ease;
+}
+.qk-bg-app img { transition: transform 0.25s var(--spring); }
+.qk-bg-app:hover,
+.qk-bg-app:focus-visible { outline: none; background: rgba(255, 255, 255, 0.08); }
+.qk-bg-app:hover img { transform: scale(1.1); }
+.qk-bg-app:active { transform: scale(0.92); }
+.qk-bg-letter {
+  display: grid;
+  place-items: center;
+  border-radius: 7px;
+  background: rgba(255, 255, 255, 0.16);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.qk-bg-title { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.qk-bg-title > span:last-child { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.qk-bg-action { width: 100%; cursor: pointer; text-align: left; color: inherit; }
+.qk-bg-action:disabled { cursor: default; opacity: 0.6; }
+.qk-bg-action.is-danger .qk-row-icon { color: var(--hot, #ff453a); }
 
 @media (prefers-reduced-motion: reduce) {
   .qk-stack > *,

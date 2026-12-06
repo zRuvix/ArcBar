@@ -222,7 +222,7 @@ export default function Settings() {
                 );
               })}
             </div>
-            <p className="s-hint">Drag widgets, the tray, battery and clock along the bar to arrange them in any order.</p>
+            <p className="s-hint">Drag widgets, the control button, battery and clock along the bar to arrange them in any order.</p>
           </div>
         )}
       </main>

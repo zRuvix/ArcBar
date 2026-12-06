@@ -370,7 +370,7 @@ fn preview_close_window(hwnd: isize) {
 /// quick switch back, hence the position.
 type Closed = Option<(std::time::Instant, (f64, f64))>;
 static FLYOUTS: std::sync::Mutex<Vec<(&'static str, (f64, f64), Closed)>> = std::sync::Mutex::new(Vec::new());
-const FLYOUT_LABELS: [&str; 3] = ["tray", "today", "quick"];
+const FLYOUT_LABELS: [&str; 2] = ["today", "quick"];
 
 fn flyout_state<R>(label: &'static str, f: impl FnOnce(&mut (f64, f64), &mut Closed) -> R) -> R {
     let mut all = FLYOUTS.lock().unwrap();
@@ -455,19 +455,6 @@ fn fit_flyout(app: &AppHandle, label: &'static str, width: f64, height: f64, sho
     if show && *OPENING.lock().unwrap() == Some(label) {
         show_popup(&w);
     }
-}
-
-// ------------------------------------------------------------- app tray
-
-#[tauri::command]
-async fn toggle_tray(app: AppHandle) {
-    toggle_flyout(&app, "tray", "tray-opened");
-}
-
-/// The tray page reports its content size; size, place and show it.
-#[tauri::command]
-async fn fit_tray(app: AppHandle, width: f64, height: f64, show: bool) {
-    fit_flyout(&app, "tray", width, height, show);
 }
 
 // ------------------------------------------------------------- Today panel
@@ -580,8 +567,9 @@ async fn get_tray_apps() -> Vec<tray::TrayApp> {
 }
 
 #[tauri::command]
+/// Clicked a background app in the Quick panel: close the panel, open the app.
 async fn tray_open(app: AppHandle, path: String) {
-    if let Some(w) = app.get_webview_window("tray") {
+    if let Some(w) = app.get_webview_window("quick") {
         let _ = w.hide();
     }
     let _ = tauri::async_runtime::spawn_blocking(move || tray::open(&path)).await;
@@ -793,7 +781,6 @@ pub fn run() {
             preview_hide,
             preview_activate,
             preview_close_window,
-            toggle_tray,
             toggle_today,
             toggle_quick,
             fit_quick,
@@ -809,7 +796,6 @@ pub fn run() {
             get_notes,
             open_note,
             system_panel,
-            fit_tray,
             get_tray_apps,
             tray_open,
             tray_quit,
@@ -857,7 +843,6 @@ pub fn run() {
             bar.show()?;
 
             create_popup_menu(app.handle())?;
-            create_flyout(app.handle(), "tray", "Arcbar tray")?;
             create_flyout(app.handle(), "today", "Arcbar today")?;
             create_flyout(app.handle(), "quick", "Arcbar quick settings")?;
             preview::create(app.handle())?;

@@ -177,8 +177,9 @@ button {
 .tile--small { width: 40px; color: var(--ink-dim); }
 .tile--small:hover { color: var(--ink); }
 
-/* Tray button: just the duotone arrow on the glass, no tile behind it. */
-.tile.tray-button {
+/* Control panel button: two switches straight on the glass, the top one on
+   (accent), the bottom one off. On hover the knobs slide across. */
+.tile.control-button {
   align-self: center;
   width: 40px;
   height: 46px;
@@ -186,8 +187,13 @@ button {
   color: var(--ink);
   background: none;
 }
-.tile.tray-button:hover { background: var(--pane); }
-.tray-button .duo-base { opacity: 0.4; }
+.tile.control-button:hover { background: var(--pane); }
+.control-button .cc-track { fill: currentColor; opacity: 0.28; }
+.control-button .cc-track.is-on { fill: var(--focus, #0a84ff); opacity: 1; }
+.control-button .cc-knob { fill: #fff; transition: translate 0.35s cubic-bezier(0.34, 1.4, 0.5, 1); }
+.control-button .cc-knob.is-off { fill: currentColor; opacity: 0.95; }
+.control-button:hover .cc-knob { translate: -2px 0; }
+.control-button:hover .cc-knob.is-off { translate: 2px 0; }
 
 .start svg { filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.4)); }
 
