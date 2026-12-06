@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { invoke } from "@tauri-apps/api/core";
-import { useAppearance, useEdge, useEvent } from "../../shared/hooks";
+import { useAppearance, useEdge, usePopupEvent } from "../../shared/hooks";
 import "./Toasts.css";
 
 /** A notification as notifications.rs sends it. */
@@ -24,7 +24,7 @@ export default function Toasts() {
   const [notes, setNotes] = useState<Note[]>([]);
   const root = useRef<HTMLDivElement>(null);
 
-  useEvent<Note>("toast", (note) =>
+  usePopupEvent<Note>("toast", (note) =>
     setNotes((list) => [note, ...list.filter((n) => n.order !== note.order)].slice(0, MAX)),
   );
   const dismiss = (order: number) => setNotes((list) => list.filter((n) => n.order !== order));

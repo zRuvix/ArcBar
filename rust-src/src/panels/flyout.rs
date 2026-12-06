@@ -70,14 +70,14 @@ pub(crate) fn create_flyout(app: &AppHandle, label: &'static str, title: &str) -
 }
 
 /// Bar button: open the flyout (it shows itself once measured), or close it.
-pub(crate) fn toggle_flyout(app: &AppHandle, label: &'static str, opened_event: &str) {
+pub(crate) fn toggle_flyout(app: &AppHandle, label: &'static str, opened_event: &'static str) {
     toggle_flyout_selection(app, label, opened_event, None);
 }
 
 pub(crate) fn toggle_flyout_selection(
     app: &AppHandle,
     label: &'static str,
-    opened_event: &str,
+    opened_event: &'static str,
     selection: Option<&'static str>,
 ) {
     let same_selection = flyout_state(label, |state| state.selection == selection);

@@ -1,7 +1,7 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { I } from "../../shared/icons";
-import { useAppearance, useClock, useEdge, useEvent } from "../../shared/hooks";
+import { useAppearance, useClock, useEdge, useEvent, usePopupEvent } from "../../shared/hooks";
 import "../../bar/Bar.css";
 import "../menu/Menu.css";
 import "./Today.css";
@@ -42,7 +42,7 @@ export default function Today() {
     load();
   }, []);
 
-  useEvent("today-opened", () => {
+  usePopupEvent("today-opened", () => {
     (document.activeElement as HTMLElement | null)?.blur();
     setMonth(startOfMonth(new Date()));
     setArmed(true);

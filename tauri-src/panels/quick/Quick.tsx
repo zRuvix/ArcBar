@@ -2,7 +2,7 @@ import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { I, type Icon } from "../../shared/icons";
 import { BatteryIcon } from "../../components/BatteryIcon";
-import { isCharged, powerState, useAppearance, useEdge, useEvent, usePoll, type Battery } from "../../shared/hooks";
+import { isCharged, powerState, useAppearance, useEdge, usePoll, usePopupEvent, type Battery } from "../../shared/hooks";
 import "../../bar/Bar.css";
 import "../menu/Menu.css";
 import "./Quick.css";
@@ -82,7 +82,7 @@ export default function Quick() {
     loadBg();
   }, []);
 
-  useEvent("quick-opened", () => {
+  usePopupEvent("quick-opened", () => {
     (document.activeElement as HTMLElement | null)?.blur();
     open.current = true;
     setPage("main");

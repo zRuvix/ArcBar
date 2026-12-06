@@ -63,14 +63,30 @@ export function usePoll<T>(cmd: string | null, ms: number, refresh = 0, args?: I
 
 /** Subscribe to a backend event for the component's lifetime. */
 export function useEvent<T>(name: string, cb: (payload: T) => void) {
+  useBackendEvent(name, cb, false);
+}
+
+/** Release the queued first open after its listener is registered. */
+export function usePopupEvent<T>(name: string, cb: (payload: T) => void) {
+  useBackendEvent(name, cb, true);
+}
+
+function useBackendEvent<T>(name: string, cb: (payload: T) => void, popup: boolean) {
   const ref = useRef(cb);
   ref.current = cb;
   useEffect(() => {
-    const un = listen<T>(name, (e) => ref.current(e.payload)).catch(() => () => {});
+    let active = true;
+    const un = listen<T>(name, (e) => {
+      if (active) ref.current(e.payload);
+    }).then((unlisten) => {
+      if (active && popup) void invoke("popup_ready").catch(() => {});
+      return unlisten;
+    }).catch(() => () => {});
     return () => {
+      active = false;
       un.then((f) => f());
     };
-  }, [name]);
+  }, [name, popup]);
 }
 
 /** The current time, updated exactly when the minute changes (nothing here

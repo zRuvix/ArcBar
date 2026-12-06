@@ -1,7 +1,7 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { I, type Icon } from "../../shared/icons";
-import { useAppearance, useEvent } from "../../shared/hooks";
+import { useAppearance, usePopupEvent } from "../../shared/hooks";
 import "../../bar/Bar.css";
 import "./Menu.css";
 
@@ -27,7 +27,7 @@ export default function Menu() {
   const [opened, setOpened] = useState(0); // replays the entrance each time it opens
   const root = useRef<HTMLDivElement>(null);
 
-  useEvent<Entry[]>("menu-opened", (next) => {
+  usePopupEvent<Entry[]>("menu-opened", (next) => {
     // Nothing is pre-selected: drop focus left on a button from last time.
     (document.activeElement as HTMLElement | null)?.blur();
     setItems(next);

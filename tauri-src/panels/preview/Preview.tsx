@@ -1,7 +1,7 @@
 import React, { useLayoutEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { I } from "../../shared/icons";
-import { useAppearance, useEdge, useEvent } from "../../shared/hooks";
+import { useAppearance, useEdge, useEvent, usePopupEvent } from "../../shared/hooks";
 import "../../bar/Bar.css";
 import "../menu/Menu.css";
 import "./Preview.css";
@@ -39,7 +39,7 @@ export default function Preview() {
   const animate = useRef(true); // first layout of a new hover animates in
   const latest = useRef(0);
 
-  useEvent<Show>("preview-show", (next) => {
+  usePopupEvent<Show>("preview-show", (next) => {
     if (next.seq <= latest.current) return;
     latest.current = next.seq;
     animate.current = true;
