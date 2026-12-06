@@ -20,6 +20,9 @@ pub struct Settings {
     pub side_gap: f64,
     /// Widgets on the bar, in order within each zone.
     pub widgets: Vec<WidgetPlace>,
+    /// Default items (control button, battery, clock) taken off the bar in
+    /// Settings, so loading the file doesn't put them back.
+    pub removed_defaults: Vec<String>,
 }
 
 /// One item on the bar after the apps: what it is and which part of the bar
@@ -34,8 +37,8 @@ pub struct WidgetPlace {
 
 /// Widgets you add and remove in Settings.
 pub const WIDGET_KINDS: &[&str] = &["spotify", "system", "network", "focus"];
-/// Items that are always on the bar: they can be moved, never removed. In
-/// their default order, at the right end.
+/// Items on the bar by default, in their default order at the right end.
+/// Like any widget they can be moved or removed (and added back) in Settings.
 pub const BUILTIN_KINDS: &[&str] = &["tray", "battery", "clock"];
 pub const ZONES: &[&str] = &["left", "center", "right"];
 
@@ -43,28 +46,38 @@ pub fn is_builtin(kind: &str) -> bool {
     BUILTIN_KINDS.contains(&kind)
 }
 
-/// Put back any built-in item missing from the list (a file from before they
-/// could move, or a hand-edited one), at the right end.
-fn ensure_builtins(widgets: &mut Vec<WidgetPlace>) {
+/// Put back any default item missing from the list (a file from before they
+/// could move, or a hand-edited one), at the right end — unless it was removed
+/// on purpose.
+fn ensure_builtins(widgets: &mut Vec<WidgetPlace>, removed: &[String]) {
     for kind in BUILTIN_KINDS {
-        if !widgets.iter().any(|w| w.kind == *kind) {
+        if !widgets.iter().any(|w| w.kind == *kind) && !removed.iter().any(|r| r == kind) {
             widgets.push(WidgetPlace { kind: (*kind).into(), zone: "right".into() });
         }
     }
 }
 
-/// Add a widget at the right, just before the built-in items there (so it
-/// lands where widgets always have, before the tray); a no-op if it's already there.
-pub fn add_widget(widgets: &mut Vec<WidgetPlace>, kind: &str) {
+/// Add a widget at the right; a no-op if it's already there. A widget lands
+/// just before the default items there (where widgets always have, before the
+/// control button); a default item goes back into its default order.
+pub fn add_widget(s: &mut Settings, kind: &str) {
+    s.removed_defaults.retain(|r| r != kind);
+    let widgets = &mut s.widgets;
     if widgets.iter().any(|w| w.kind == kind) { return; }
-    let at = widgets.iter().position(|w| w.zone == "right" && is_builtin(&w.kind)).unwrap_or(widgets.len());
-    widgets.insert(at, WidgetPlace { kind: kind.into(), zone: "right".into() });
+    let rank = |k: &str| BUILTIN_KINDS.iter().position(|b| *b == k);
+    let at = match rank(kind) {
+        // Before the first default item at the right that comes after it.
+        Some(mine) => widgets.iter().position(|w| w.zone == "right" && rank(&w.kind).is_some_and(|r| r > mine)),
+        None => widgets.iter().position(|w| w.zone == "right" && is_builtin(&w.kind)),
+    };
+    widgets.insert(at.unwrap_or(widgets.len()), WidgetPlace { kind: kind.into(), zone: "right".into() });
 }
 
-/// Take a widget off the bar. Built-in items stay.
-pub fn remove_widget(widgets: &mut Vec<WidgetPlace>, kind: &str) {
-    if !is_builtin(kind) {
-        widgets.retain(|w| w.kind != kind);
+/// Take a widget off the bar. A default item is remembered as removed.
+pub fn remove_widget(s: &mut Settings, kind: &str) {
+    s.widgets.retain(|w| w.kind != kind);
+    if is_builtin(kind) && !s.removed_defaults.iter().any(|r| r == kind) {
+        s.removed_defaults.push(kind.into());
     }
 }
 
@@ -135,9 +148,10 @@ impl Default for Settings {
             side_gap: crate::appbar::DEFAULT_SIDE_GAP,
             widgets: {
                 let mut w = Vec::new();
-                ensure_builtins(&mut w);
+                ensure_builtins(&mut w, &[]);
                 w
             },
+            removed_defaults: Vec::new(),
         }
     }
 }
@@ -174,7 +188,8 @@ fn read(path: &Path) -> io::Result<Settings> {
     for w in &mut s.widgets {
         if !ZONES.contains(&w.zone.as_str()) { w.zone = "right".into(); }
     }
-    ensure_builtins(&mut s.widgets);
+    s.removed_defaults.retain(|r| is_builtin(r));
+    ensure_builtins(&mut s.widgets, &s.removed_defaults);
     Ok(s)
 }
 
@@ -287,14 +302,15 @@ mod tests {
 
     #[test]
     fn widgets_add_once_and_move_between_zones() {
-        let mut widgets = Vec::new();
-        add_widget(&mut widgets, "spotify");
-        add_widget(&mut widgets, "spotify");
+        let mut s = Settings { widgets: Vec::new(), ..Settings::default() };
+        add_widget(&mut s, "spotify");
+        add_widget(&mut s, "spotify");
+        let widgets = &mut s.widgets;
         assert_eq!(widgets.len(), 1);
         assert_eq!(widgets[0].zone, "right");
-        move_widget(&mut widgets, "spotify", "center", None);
+        move_widget(widgets, "spotify", "center", None);
         assert_eq!(widgets[0].zone, "center");
-        move_widget(&mut widgets, "missing", "left", None);
+        move_widget(widgets, "missing", "left", None);
         assert_eq!(widgets[0].zone, "center");
     }
 
@@ -306,21 +322,30 @@ mod tests {
     }
 
     #[test]
-    fn builtins_are_always_there_move_freely_and_never_go() {
-        let mut widgets = Settings::default().widgets;
-        let kinds = |w: &Vec<WidgetPlace>| w.iter().map(|x| x.kind.clone()).collect::<Vec<_>>();
-        assert_eq!(kinds(&widgets), ["tray", "battery", "clock"]);
-        // A new widget lands before the built-ins, as it always has.
-        add_widget(&mut widgets, "spotify");
-        assert_eq!(kinds(&widgets), ["spotify", "tray", "battery", "clock"]);
+    fn defaults_move_freely_and_can_be_removed_and_added_back() {
+        let mut s = Settings::default();
+        let kinds = |s: &Settings| s.widgets.iter().map(|x| x.kind.clone()).collect::<Vec<_>>();
+        assert_eq!(kinds(&s), ["tray", "battery", "clock"]);
+        // A new widget lands before the defaults, as it always has.
+        add_widget(&mut s, "spotify");
+        assert_eq!(kinds(&s), ["spotify", "tray", "battery", "clock"]);
         // Any order: the clock to the middle, the battery before Spotify.
-        move_widget(&mut widgets, "clock", "center", None);
-        move_widget(&mut widgets, "battery", "right", Some("spotify"));
-        assert_eq!(kinds(&widgets), ["battery", "spotify", "tray", "clock"]);
-        assert_eq!(widgets[3].zone, "center");
-        remove_widget(&mut widgets, "clock");
-        remove_widget(&mut widgets, "spotify");
-        assert_eq!(kinds(&widgets), ["battery", "tray", "clock"]);
+        move_widget(&mut s.widgets, "clock", "center", None);
+        move_widget(&mut s.widgets, "battery", "right", Some("spotify"));
+        assert_eq!(kinds(&s), ["battery", "spotify", "tray", "clock"]);
+        assert_eq!(s.widgets[3].zone, "center");
+        // Removing a default sticks…
+        remove_widget(&mut s, "tray");
+        remove_widget(&mut s, "spotify");
+        assert_eq!(kinds(&s), ["battery", "clock"]);
+        let mut widgets = s.widgets.clone();
+        ensure_builtins(&mut widgets, &s.removed_defaults);
+        assert_eq!(widgets.len(), 2);
+        // …until it's added back, into its default place at the right.
+        move_widget(&mut s.widgets, "battery", "right", None);
+        add_widget(&mut s, "tray");
+        assert_eq!(kinds(&s), ["clock", "tray", "battery"]);
+        assert!(s.removed_defaults.is_empty());
     }
 
     #[test]

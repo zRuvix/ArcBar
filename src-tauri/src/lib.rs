@@ -623,6 +623,13 @@ fn close_panel(app: AppHandle, label: String) {
     }
 }
 
+#[tauri::command]
+fn minimize_panel(app: AppHandle, label: String) {
+    if let Some(w) = app.get_webview_window(&label) {
+        let _ = w.minimize();
+    }
+}
+
 /// Title of the Settings window. It's a normal app window, so the bar lists
 /// it (apps.rs lets this one Arcbar window through).
 pub(crate) const SETTINGS_TITLE: &str = "Arcbar Settings";
@@ -641,11 +648,15 @@ fn open_settings(app: &AppHandle) {
         .additional_browser_args(BROWSER_ARGS)
         .title(SETTINGS_TITLE)
         .inner_size(820.0, 520.0)
+        .min_inner_size(640.0, 420.0)
         .center()
         .decorations(false)
         .transparent(true)
         .shadow(true) // Windows 11: rounded corners + soft shadow
-        .resizable(false)
+        // Resize from any edge; no maximize (there's no button for it, and
+        // double-clicking the header doesn't do it either).
+        .resizable(true)
+        .maximizable(false)
         // Hidden until the page has painted (`settings_ready`), so opening
         // never flashes an empty white window while the page loads.
         .visible(false)
@@ -755,9 +766,9 @@ fn get_widgets(app: AppHandle) -> Vec<settings::WidgetPlace> {
     settings::load(&app).widgets
 }
 
-fn save_widgets(app: &AppHandle, edit: impl FnOnce(&mut Vec<settings::WidgetPlace>)) -> Result<(), String> {
+fn save_widgets(app: &AppHandle, edit: impl FnOnce(&mut settings::Settings)) -> Result<(), String> {
     let widgets = settings::update(app, |s| {
-        edit(&mut s.widgets);
+        edit(s);
         s.widgets.clone()
     })?;
     let _ = app.emit("widgets-changed", widgets);
@@ -766,15 +777,15 @@ fn save_widgets(app: &AppHandle, edit: impl FnOnce(&mut Vec<settings::WidgetPlac
 
 #[tauri::command]
 fn add_widget(app: AppHandle, kind: String) -> Result<(), String> {
-    if !settings::WIDGET_KINDS.contains(&kind.as_str()) {
+    if !settings::WIDGET_KINDS.contains(&kind.as_str()) && !settings::is_builtin(&kind) {
         return Err(format!("Unknown widget: {kind}"));
     }
-    save_widgets(&app, |w| settings::add_widget(w, &kind))
+    save_widgets(&app, |s| settings::add_widget(s, &kind))
 }
 
 #[tauri::command]
 fn remove_widget(app: AppHandle, kind: String) -> Result<(), String> {
-    save_widgets(&app, |w| settings::remove_widget(w, &kind))
+    save_widgets(&app, |s| settings::remove_widget(s, &kind))
 }
 
 #[tauri::command]
@@ -782,7 +793,7 @@ fn move_widget(app: AppHandle, kind: String, zone: String, before: Option<String
     if !settings::ZONES.contains(&zone.as_str()) {
         return Err(format!("Unknown place on the bar: {zone}"));
     }
-    save_widgets(&app, |w| settings::move_widget(w, &kind, &zone, before.as_deref()))
+    save_widgets(&app, |s| settings::move_widget(&mut s.widgets, &kind, &zone, before.as_deref()))
 }
 
 #[tauri::command]
@@ -873,6 +884,7 @@ pub fn run() {
             tray_open,
             tray_quit,
             close_panel,
+            minimize_panel,
             open_settings_window,
             get_appearance,
             set_appearance,

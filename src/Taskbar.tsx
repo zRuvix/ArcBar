@@ -448,12 +448,12 @@ const sameOrder = (list: RunningApp[], { keys }: Placement) =>
 /** Opens the control panel (Quick settings, which also lists the background
  *  apps that used to sit behind the tray arrow). Its icon is two switches,
  *  one on and one off. Saved in the bar layout as "tray". */
-export function ControlButton() {
+export function ControlButton({ demo }: { demo?: boolean }) {
   const [look] = useAppearance();
   return (
     <button
       className="tile tile--small control-button"
-      onClick={() => (look.own_quick ? invoke("toggle_quick") : invoke("system_panel", { kind: "quick" }))}
+      onClick={() => !demo && (look.own_quick ? invoke("toggle_quick") : invoke("system_panel", { kind: "quick" }))}
       title="Control panel"
     >
       <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden>
@@ -471,15 +471,27 @@ export function ControlButton() {
 /** Short weekday (SUN, MON…) over the date, then the time. Click: the Today
  *  panel (calendar + notifications), or Windows' notification centre if
  *  that's chosen in Settings. */
-export function ClockWidget() {
+export function ClockWidget({ demo }: { demo?: boolean }) {
+  return demo ? <ClockFace now={DEMO_TIME} /> : <LiveClock />;
+}
+
+/** The Settings preview's clock: a fixed time, no timer running. */
+const DEMO_TIME = new Date(2026, 0, 4, 9, 41);
+
+function LiveClock() {
   const now = useClock();
   const [look] = useAppearance();
   return (
-    <button
-      className="cell clock is-button"
-      title={now.toLocaleDateString([], { dateStyle: "full" })}
+    <ClockFace
+      now={now}
       onClick={() => (look.own_panel ? invoke("toggle_today") : invoke("system_panel", { kind: "notifications" }))}
-    >
+    />
+  );
+}
+
+function ClockFace({ now, onClick }: { now: Date; onClick?: () => void }) {
+  return (
+    <button className="cell clock is-button" title={now.toLocaleDateString([], { dateStyle: "full" })} onClick={onClick}>
       <div className="clock-date">
         <span className="eyebrow">{now.toLocaleDateString("en-US", { weekday: "short" }).toUpperCase()}</span>
         <span className="clock-md">{now.toLocaleDateString([], { month: "short", day: "numeric" })}</span>
@@ -493,8 +505,12 @@ export function ClockWidget() {
 
 /** The battery, which also opens Quick settings. A desktop has no battery,
  *  so there it isn't shown at all: the control button opens the panel. */
-export function BatteryWidget() {
-  const b = usePoll<Battery>("get_battery", 5_000);
+/** The Settings preview's battery: a fixed level, nothing polled. */
+const DEMO_BATTERY = { percent: 80, charging: false, plugged: false } as Battery;
+
+export function BatteryWidget({ demo }: { demo?: boolean }) {
+  const polled = usePoll<Battery>(demo ? null : "get_battery", 5_000);
+  const b = demo ? DEMO_BATTERY : polled;
   const [look] = useAppearance();
   const pct = b?.percent ?? null;
   if (!b || pct === null) return <></>;
@@ -504,7 +520,7 @@ export function BatteryWidget() {
       className="cell battery is-button"
       aria-label={title}
       title={`${title} · ${pct}% · ${powerState(b)}`}
-      onClick={() => (look.own_quick ? invoke("toggle_quick") : invoke("system_panel", { kind: "quick" }))}
+      onClick={() => !demo && (look.own_quick ? invoke("toggle_quick") : invoke("system_panel", { kind: "quick" }))}
     >
       <TallBattery pct={pct} charging={b.charging} plugged={b.plugged} full={isCharged(b)} />
     </button>

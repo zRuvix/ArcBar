@@ -469,7 +469,7 @@ button.qk-head-text { cursor: pointer; }
    with an accent bar), then a slider per app. Fits inside the main page's
    height and scrolls if there's more. */
 
-.qk-sound { overflow-y: auto; scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, 0.25) transparent; }
+.qk-sound { overflow-y: auto; }
 .qk-sound .qk-lists { display: flex; flex-direction: column; gap: 12px; }
 .qk-sound-title small { max-width: 220px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 

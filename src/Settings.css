@@ -56,24 +56,29 @@
 
 /* ------------------------------------------------------------- main */
 
-.s-main { display: flex; flex-direction: column; min-width: 0; }
+.s-main { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
 .s-head { display: flex; align-items: center; padding: 20px 20px 6px 28px; }
 .s-head h2 { margin: 0; font-size: 20px; font-weight: 700; }
-.s-close {
-  margin-left: auto;
+/* Window controls: minimize and close, line icons with no background until
+   hovered. Close turns red. */
+.s-controls { margin-left: auto; display: flex; gap: 4px; }
+.s-ctl {
   width: 32px;
   height: 32px;
   display: grid;
   place-items: center;
   border-radius: 50%;
-  color: var(--s-ink);
-  background: var(--s-panel);
-  transition: background-color 0.15s var(--ease), transform 0.15s var(--ease);
+  color: var(--s-dim);
+  background: none;
+  transition: background-color 0.15s var(--ease), color 0.15s var(--ease), transform 0.15s var(--ease);
 }
-.s-close:hover { background: var(--s-panel-hover); }
-.s-close:active { transform: scale(0.92); }
+.s-ctl svg { fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; }
+.s-ctl:hover { color: var(--s-ink); background: var(--s-panel-hover); }
+.s-ctl--close:hover { color: #fff; background: #e81123; }
+.s-ctl:active { transform: scale(0.92); }
+.s-ctl:focus-visible { outline: none; box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 60%, transparent); }
 
-.s-body { padding: 4px 28px 28px; overflow-y: auto; }
+.s-body { flex: 1; min-height: 0; padding: 4px 28px 28px; overflow-y: auto; }
 .s-error { margin: 0 28px 8px; }
 .s-body h3 { margin: 18px 0 10px; font-size: 13px; font-weight: 600; color: var(--s-dim); }
 

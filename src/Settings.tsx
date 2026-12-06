@@ -1,8 +1,10 @@
 import { useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
-import { Palette, SidebarBottom, Widget, X } from "reicon-react";
+import { getCurrentWindow } from "@tauri-apps/api/window";
+import { Palette, SidebarBottom, Widget } from "reicon-react";
 import { Duo } from "./lib/Duo";
-import { useAppearance, useDock, useWidgets, type DockStyle, type WidgetKind } from "./lib/hooks";
+import { useAppearance, useDock, useWidgets, type BuiltinKind, type DockStyle, type WidgetKind } from "./lib/hooks";
+import { BatteryWidget, ClockWidget, ControlButton } from "./Taskbar";
 import { WIDGET_VIEWS } from "./Widgets";
 import "./App.css";
 import "./Settings.css";
@@ -16,7 +18,19 @@ const PAGES: { id: Page; name: string; icon: typeof Palette }[] = [
 ];
 
 /** Widgets that can be added to the bar. */
-const WIDGETS: { kind: WidgetKind; name: string; hint: string }[] = [
+/** Every item the gallery offers, as it draws on the bar. */
+const GALLERY_VIEWS: Record<WidgetKind | BuiltinKind, (props: { demo?: boolean }) => React.JSX.Element> = {
+  ...WIDGET_VIEWS,
+  tray: ControlButton,
+  battery: BatteryWidget,
+  clock: ClockWidget,
+};
+
+/** The gallery: the bar's default items first (on the bar until removed), then the rest. */
+const WIDGETS: { kind: WidgetKind | BuiltinKind; name: string; hint: string }[] = [
+  { kind: "tray", name: "Control button", hint: "Opens the Quick panel: Wi-Fi, Bluetooth, sound and more." },
+  { kind: "battery", name: "Battery", hint: "Battery level and charging. Hidden on PCs without a battery." },
+  { kind: "clock", name: "Clock", hint: "Day, date and time. Click for the Today panel." },
   { kind: "spotify", name: "Spotify", hint: "The song that's playing, with play, pause and skip." },
   { kind: "system", name: "System stats", hint: "CPU and memory use. Click to open Task Manager." },
   { kind: "network", name: "Network speed", hint: "Download and upload speed, every second." },
@@ -46,6 +60,13 @@ export default function Settings() {
   const dock = useDock();
   const widgets = useWidgets();
   const close = () => invoke("close_panel", { label: "settings" });
+  const minimize = () => invoke("minimize_panel", { label: "settings" });
+  // Drag the window by the sidebar and header (not by their buttons). Done
+  // here rather than with data-tauri-drag-region, whose double-click maximizes.
+  const drag = (e: React.MouseEvent) => {
+    if (e.button !== 0 || (e.target as HTMLElement).closest("button")) return;
+    getCurrentWindow().startDragging().catch(() => {});
+  };
   const save = (change: Promise<unknown>) => {
     setError("");
     change.catch((error) => setError(String(error)));
@@ -68,9 +89,9 @@ export default function Settings() {
 
   return (
     <div className="settings" style={{ "--accent": look.accent } as React.CSSProperties}>
-      <aside className="s-side" data-tauri-drag-region>
-        <h1 className="s-brand" data-tauri-drag-region>
-          <img src="/arcbar-logo.png" alt="" width={26} height={26} draggable={false} data-tauri-drag-region />
+      <aside className="s-side" onMouseDown={drag}>
+        <h1 className="s-brand">
+          <img src="/arcbar-logo.png" alt="" width={26} height={26} draggable={false} />
           Settings
         </h1>
         <nav>
@@ -84,11 +105,20 @@ export default function Settings() {
       </aside>
 
       <main className="s-main">
-        <header className="s-head" data-tauri-drag-region>
-          <h2 data-tauri-drag-region>{PAGES.find((p) => p.id === page)?.name}</h2>
-          <button className="s-close" onClick={close} title="Close (Esc)">
-            <X size={18} />
-          </button>
+        <header className="s-head" onMouseDown={drag}>
+          <h2>{PAGES.find((p) => p.id === page)?.name}</h2>
+          <div className="s-controls">
+            <button className="s-ctl" onClick={minimize} title="Minimize" aria-label="Minimize">
+              <svg viewBox="0 0 12 12" width="12" height="12" aria-hidden>
+                <path d="M2 6h8" />
+              </svg>
+            </button>
+            <button className="s-ctl s-ctl--close" onClick={close} title="Close (Esc)" aria-label="Close">
+              <svg viewBox="0 0 12 12" width="12" height="12" aria-hidden>
+                <path d="M2.5 2.5l7 7M9.5 2.5l-7 7" />
+              </svg>
+            </button>
+          </div>
         </header>
         {error && <p className="action-error s-error" role="alert">{error}</p>}
 
@@ -206,7 +236,7 @@ export default function Settings() {
             <div className="w-gallery">
               {WIDGETS.map((w) => {
                 const added = widgets.some((x) => x.kind === w.kind);
-                const View = WIDGET_VIEWS[w.kind];
+                const View = GALLERY_VIEWS[w.kind];
                 return (
                   <article key={w.kind} className={`w-card${added ? " is-added" : ""}`}>
                     {/* A still preview with sample data: nothing polls or moves here. */}
@@ -228,7 +258,7 @@ export default function Settings() {
                 );
               })}
             </div>
-            <p className="s-hint">Drag widgets, the control button, battery and clock along the bar to arrange them in any order.</p>
+            <p className="s-hint">Drag any widget along the bar to arrange them in any order.</p>
           </div>
         )}
       </main>

@@ -38,6 +38,11 @@
   cursor: default;
 }
 
+/* No scrollbars anywhere in Arcbar (every window loads this file): lists
+   still scroll with the wheel, touch and keys, they just don't show a bar. */
+* { scrollbar-width: none; }
+*::-webkit-scrollbar { display: none; }
+
 html,
 body,
 #root {
@@ -107,8 +112,6 @@ button {
 .apps-scroll {
   min-width: 0;
   overflow-x: auto;
-  scrollbar-width: thin;
-  scrollbar-color: rgba(255, 255, 255, 0.45) transparent;
 }
 .apps { display: flex; gap: 8px; width: max-content; padding: 3px; }
 .app-error {
