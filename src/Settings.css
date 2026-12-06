@@ -271,3 +271,7 @@
   transform: none;
   pointer-events: auto;
 }
+
+/* Previews are still pictures: nothing in them moves or takes clicks. */
+.w-bar, .w-bar * { animation: none !important; transition: none !important; }
+.w-bar { pointer-events: none; }

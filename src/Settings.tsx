@@ -18,6 +18,9 @@ const PAGES: { id: Page; name: string; icon: typeof Palette }[] = [
 /** Widgets that can be added to the bar. */
 const WIDGETS: { kind: WidgetKind; name: string; hint: string }[] = [
   { kind: "spotify", name: "Spotify", hint: "The song that's playing, with play, pause and skip." },
+  { kind: "system", name: "System stats", hint: "CPU and memory use. Click to open Task Manager." },
+  { kind: "network", name: "Network speed", hint: "Download and upload speed, every second." },
+  { kind: "focus", name: "Focus timer", hint: "Click to start or pause. Scroll to change the length." },
 ];
 
 const STYLES: { id: DockStyle; name: string }[] = [
@@ -206,14 +209,14 @@ export default function Settings() {
                 const View = WIDGET_VIEWS[w.kind];
                 return (
                   <article key={w.kind} className={`w-card${added ? " is-added" : ""}`}>
-                    {/* The real widget, live, on a strip of the bar. */}
+                    {/* A still preview with sample data: nothing polls or moves here. */}
                     <div className="w-stage">
-                      <div className="w-bar">
-                        <View />
+                      <div className="w-bar" inert>
+                        <View demo />
                       </div>
                     </div>
                     <div className="w-info">
-                      <span className="s-label">{w.name}</span>
+                      <span className="s-label" title={w.hint}>{w.name}</span>
                       <button
                         className={`s-button w-action${added ? " s-button--quiet" : ""}`}
                         onClick={() => save(invoke(added ? "remove_widget" : "add_widget", { kind: w.kind }))}

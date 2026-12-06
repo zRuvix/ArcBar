@@ -8,6 +8,7 @@ mod shellhook;
 mod snapshot;
 mod sound;
 mod status;
+mod sysinfo;
 mod notifications;
 mod preview;
 mod quick;
@@ -770,6 +771,22 @@ fn move_widget(app: AppHandle, kind: String, zone: String, before: Option<String
 }
 
 #[tauri::command]
+fn sys_stats() -> sysinfo::Stats {
+    sysinfo::stats()
+}
+
+#[tauri::command]
+fn net_speed() -> sysinfo::NetSpeed {
+    sysinfo::net_speed()
+}
+
+/// System stats widget: click opens Task Manager.
+#[tauri::command]
+fn open_task_manager() {
+    apps::launch("taskmgr.exe");
+}
+
+#[tauri::command]
 async fn spotify_state() -> media::NowPlaying {
     tauri::async_runtime::spawn_blocking(media::spotify).await.unwrap_or_default()
 }
@@ -852,6 +869,9 @@ pub fn run() {
             move_widget,
             spotify_state,
             spotify_control,
+            sys_stats,
+            net_speed,
+            open_task_manager,
             open_spotify,
             wallpaper::wallpaper_info,
             wallpaper::wallpaper_image

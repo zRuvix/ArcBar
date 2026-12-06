@@ -31,7 +31,7 @@ pub struct WidgetPlace {
 }
 
 /// Widgets you add and remove in Settings.
-pub const WIDGET_KINDS: &[&str] = &["spotify"];
+pub const WIDGET_KINDS: &[&str] = &["spotify", "system", "network", "focus"];
 /// Items that are always on the bar: they can be moved, never removed. In
 /// their default order, at the right end.
 pub const BUILTIN_KINDS: &[&str] = &["tray", "battery", "clock"];

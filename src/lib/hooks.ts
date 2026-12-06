@@ -140,7 +140,7 @@ export function useAppearance() {
 }
 
 /** Widgets you add and remove in Settings. */
-export type WidgetKind = "spotify";
+export type WidgetKind = "spotify" | "system" | "network" | "focus";
 /** Items always on the bar: they move like widgets but can't be removed. */
 export type BuiltinKind = "tray" | "battery" | "clock";
 export type Zone = "left" | "center" | "right";

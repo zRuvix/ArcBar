@@ -3,12 +3,12 @@ import { invoke } from "@tauri-apps/api/core";
 import { LiquidGlass } from "./components/LiquidGlass";
 import { useAppearance, useEdge, useWidgets, type WidgetPlace, type Zone } from "./lib/hooks";
 import { AppsWidget, BatteryWidget, ClockWidget, ControlButton, StartWidget } from "./Taskbar";
-import { WIDGET_VIEWS } from "./Widgets";
+import { WIDGET_VIEWS, type WidgetProps } from "./Widgets";
 import "./App.css";
 
 /** Everything after the apps, by kind: widgets from Settings and the
  *  built-in tray, battery and clock. */
-const ITEM_VIEWS: Record<WidgetPlace["kind"], () => React.JSX.Element> = {
+const ITEM_VIEWS: Record<WidgetPlace["kind"], (props: WidgetProps) => React.JSX.Element> = {
   ...WIDGET_VIEWS,
   tray: ControlButton, // the control panel button (kept as "tray" in saved layouts)
   battery: BatteryWidget,
