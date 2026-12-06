@@ -1,11 +1,11 @@
-use super::window::{BROWSER_ARGS, place_popup, show_popup};
+use super::{popup, window::{BROWSER_ARGS, place_popup, show_popup}};
 use tauri::{
     window::{Color, Effect, EffectsBuilder},
-    AppHandle, Emitter, Manager, Theme, WebviewUrl, WebviewWindowBuilder, WindowEvent,
+    AppHandle, Manager, Theme, WebviewUrl, WebviewWindowBuilder, WindowEvent,
 };
 
-/// Flyouts are the popups opened from a bar button (app tray, Today panel):
-/// a frosted window made once at startup and hidden; the page measures its
+/// Flyouts are the popups opened from a bar button (app tray, Today panel).
+/// The window is created on first use and the page measures its
 /// content and calls `fit_*`, which sizes, places and shows it; it hides when
 /// it loses focus.
 ///
@@ -80,10 +80,11 @@ pub(crate) fn toggle_flyout_selection(
     opened_event: &str,
     selection: Option<&'static str>,
 ) {
-    let Some(w) = app.get_webview_window(label) else { return };
     let same_selection = flyout_state(label, |state| state.selection == selection);
-    if same_selection && w.is_visible().unwrap_or(false) {
-        let _ = w.hide();
+    let opening = *OPENING.lock().unwrap() == Some(label);
+    let visible = app.get_webview_window(label).is_some_and(|w| w.is_visible().unwrap_or(false));
+    if same_selection && (opening || visible) {
+        dismiss_flyout(app, label);
         return;
     }
     let Ok(cursor) = app.cursor_position() else { return };
@@ -101,18 +102,27 @@ pub(crate) fn toggle_flyout_selection(
     }
     // Switching panels: put the other one away now rather than when focus moves.
     for other in FLYOUT_LABELS.iter().filter(|&&l| l != label) {
-        if let Some(o) = app.get_webview_window(other) {
-            if o.is_visible().unwrap_or(false) {
-                let _ = o.hide();
-            }
-        }
+        dismiss_flyout(app, other);
     }
     flyout_state(label, |state| {
         state.anchor = (cursor.x, cursor.y);
         state.selection = selection;
     });
     *OPENING.lock().unwrap() = Some(label);
-    let _ = app.emit_to(label, opened_event, selection);
+    popup::send(app, label, opened_event, selection);
+}
+
+pub(crate) fn dismiss_flyout(app: &AppHandle, label: &str) {
+    {
+        let mut opening = OPENING.lock().unwrap();
+        if *opening == Some(label) {
+            *opening = None;
+        }
+    }
+    popup::cancel(label);
+    if let Some(window) = app.get_webview_window(label) {
+        let _ = window.hide();
+    }
 }
 
 /// The flyout most recently asked to open. A page shows itself only after it
@@ -124,7 +134,16 @@ pub(crate) fn fit_flyout(app: &AppHandle, label: &'static str, width: f64, heigh
     let Some(w) = app.get_webview_window(label) else { return };
     let anchor = flyout_state(label, |state| state.anchor);
     place_popup(app, &w, anchor, width.clamp(48.0, 520.0), height.clamp(40.0, 720.0));
-    if show && *OPENING.lock().unwrap() == Some(label) {
+    let should_show = show && {
+        let mut opening = OPENING.lock().unwrap();
+        if *opening == Some(label) {
+            opening.take();
+            true
+        } else {
+            false
+        }
+    };
+    if should_show {
         show_popup(&w);
     }
 }

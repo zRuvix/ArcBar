@@ -1,4 +1,4 @@
-use super::{settings::open_settings, window::{BROWSER_ARGS, place_popup, show_popup}};
+use super::{popup, settings::open_settings, window::{BROWSER_ARGS, place_popup, show_popup}};
 use crate::{apps, settings};
 use tauri::{
     window::{Effect, EffectsBuilder},
@@ -129,8 +129,8 @@ pub(crate) async fn menu_action(app: AppHandle, id: String) {
     }
 }
 
-/// The menu is a small frosted webview (styled like Settings), made once at
-/// startup and hidden; it hides itself again as soon as it loses focus.
+/// The menu is a small frosted webview (styled like Settings). It hides
+/// itself as soon as it loses focus.
 pub(crate) fn create_popup_menu(app: &AppHandle) -> tauri::Result<()> {
     let w = WebviewWindowBuilder::new(app, "menu", WebviewUrl::App("index.html".into()))
         .additional_browser_args(BROWSER_ARGS)
@@ -165,7 +165,7 @@ static MENU_ANCHOR: std::sync::Mutex<(f64, f64)> = std::sync::Mutex::new((0.0, 0
 fn open_popup_menu(app: &AppHandle, items: Vec<MenuEntry>) {
     let Ok(cursor) = app.cursor_position() else { return };
     *MENU_ANCHOR.lock().unwrap() = (cursor.x, cursor.y);
-    let _ = app.emit_to("menu", "menu-opened", items);
+    popup::send(app, "menu", "menu-opened", items);
 }
 
 #[tauri::command]

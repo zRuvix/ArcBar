@@ -46,6 +46,7 @@ use windows::Win32::{
 };
 
 use crate::apps;
+use crate::panels::popup;
 
 /// One card, sent to the page.
 #[derive(Serialize, Clone)]
@@ -118,7 +119,7 @@ const SWITCH_STAGGER_MS: f64 = 25.0;
 
 pub fn create(app: &AppHandle) -> tauri::Result<()> {
     use tauri::window::{Effect, EffectsBuilder};
-    let w = tauri::WebviewWindowBuilder::new(app, LABEL, tauri::WebviewUrl::App("index.html".into()))
+    tauri::WebviewWindowBuilder::new(app, LABEL, tauri::WebviewUrl::App("index.html".into()))
         .additional_browser_args(crate::panels::window::BROWSER_ARGS)
         .title("Arcbar preview")
         .inner_size(240.0, 160.0)
@@ -135,14 +136,12 @@ pub fn create(app: &AppHandle) -> tauri::Result<()> {
         .effects(EffectsBuilder::new().effect(Effect::Acrylic).build())
         .disable_drag_drop_handler()
         .build()?;
-    drop(w);
-    create_signal_window();
     Ok(())
 }
 
 /// A 1×1, fully transparent, click-through window of the taskbar preview's
 /// class. Made on the main thread so it lives with the app's message loop.
-fn create_signal_window() {
+pub(crate) fn create_signal_window() {
     unsafe extern "system" fn proc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT {
         unsafe { DefWindowProcW(h, m, w, l) }
     }
@@ -215,22 +214,9 @@ pub fn open(app: &AppHandle, windows: Vec<isize>, path: String) {
     // time the preview appears.
     signal(true);
     let icon = apps::icon(&path);
-    let hwnds: Vec<isize> = items.iter().map(|i| i.hwnd).collect();
-    let _ = app.emit_to(LABEL, "preview-show", Show { seq, icon, items, switching, dir });
-
-    // Refresh the snapshots now (they may be from when you last left the app)
-    // and hand each to the page as it's ready.
-    let app = app.clone();
-    std::thread::spawn(move || {
-        for h in hwnds {
-            if STATE.lock().unwrap().seq != seq {
-                return; // moved on to another app
-            }
-            if let Some(url) = crate::apps::snapshot::grab_now(h) {
-                let _ = app.emit_to(LABEL, "preview-snapshot", Snap { seq, hwnd: h, url });
-            }
-        }
-    });
+    if STATE.lock().unwrap().seq == seq {
+        popup::send(app, LABEL, "preview-show", Show { seq, icon, items, switching, dir });
+    }
 }
 
 /// The page laid out `seq`: size and place the window, then put the live
@@ -294,6 +280,21 @@ pub fn fit(app: &AppHandle, seq: u64, width: f64, height: f64, rects: Vec<ThumbR
         let up = if bar_below(app, anchor) { 1.0 } else { -1.0 };
         animate_in(seq, thumbs, (0.0, RISE * scale * up), 0.92, STAGGER_MS);
     }
+    if animate {
+        // The page is subscribed and has laid out this hover. Refresh its
+        // cached fallback pictures without spending time on abandoned hovers.
+        let app = app.clone();
+        thread::spawn(move || {
+            for rect in rects {
+                if STATE.lock().unwrap().seq != seq {
+                    return;
+                }
+                if let Some(url) = crate::apps::snapshot::grab_now(rect.hwnd) {
+                    let _ = app.emit_to(LABEL, "preview-snapshot", Snap { seq, hwnd: rect.hwnd, url });
+                }
+            }
+        });
+    }
 }
 
 /// Pointer left the app tile or the preview: close after a short grace period,
@@ -325,6 +326,8 @@ pub fn hide(app: &AppHandle, fade: bool) {
     if !VISIBLE.load(Ordering::SeqCst) {
         // Closed before it appeared: invalidate the pending layout, stop waking apps.
         STATE.lock().unwrap().seq += 1;
+        popup::cancel(LABEL);
+        let _ = app.emit("preview-closed", ());
         signal(false);
         return;
     }

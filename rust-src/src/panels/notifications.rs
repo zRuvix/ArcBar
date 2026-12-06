@@ -88,7 +88,7 @@ fn pop_up(app: &AppHandle, note: Note) {
         return;
     }
     crate::system::banners::cover(&note.aumid);
-    let _ = app.emit_to("toasts", "toast", note);
+    super::popup::send(app, "toasts", "toast", note);
 }
 
 /// Rows added since `after` (by insertion order). Returns the newest order and

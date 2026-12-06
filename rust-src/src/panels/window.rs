@@ -81,9 +81,7 @@ pub(crate) fn minimize_panel(app: AppHandle, label: String) {
 #[tauri::command]
 pub(crate) async fn system_panel(app: AppHandle, kind: String) {
     for label in ["today", "quick"] {
-        if let Some(w) = app.get_webview_window(label) {
-            let _ = w.hide();
-        }
+        super::flyout::dismiss_flyout(&app, label);
     }
     apps::press_win(if kind == "quick" { 0x41 } else { 0x4E });
 }

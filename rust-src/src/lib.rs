@@ -7,7 +7,7 @@ mod widgets;
 
 use apps::{discord, preview, shell_hook};
 use bar::{appbar, taskbar};
-use panels::{flyout, menu, notifications};
+use panels::{menu, notifications, popup};
 use tauri::{
     tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
     Manager, RunEvent, WindowEvent,
@@ -40,6 +40,7 @@ pub fn run() {
             panels::menu::show_menu,
             panels::menu::menu_action,
             panels::menu::fit_menu,
+            popup::popup_ready,
             apps::preview::preview_open,
             apps::preview::preview_fit,
             apps::preview::preview_leave,
@@ -136,13 +137,8 @@ pub fn run() {
             discord::start(); // Discord's unread mentions → red count on its icon
             bar.show()?;
 
-            menu::create_popup_menu(app.handle())?;
-            flyout::create_flyout(app.handle(), "today", "Arcbar today")?;
-            flyout::create_flyout(app.handle(), "quick", "Arcbar quick settings")?;
-            flyout::create_flyout(app.handle(), "spotify", "Arcbar Spotify")?;
-            flyout::create_flyout(app.handle(), "ai-limits", "Arcbar AI limits")?;
-            preview::create(app.handle())?;
-            panels::toasts::create(app.handle())?;
+            preview::create_signal_window();
+            popup::start_idle_cleanup(app.handle());
 
             // Pin / unpin / close on app tiles still use the native context menu.
             TrayIconBuilder::new()
@@ -164,10 +160,14 @@ pub fn run() {
         })
         .build(tauri::generate_context!())
         .expect("error while building tauri application")
-        .run(|_app, event| {
+        .run(|app, event| {
             // Give the screen space and the Windows taskbar back.
-            if let RunEvent::Exit = event {
-                restore_desktop();
+            match event {
+                RunEvent::WindowEvent { label, event: WindowEvent::Destroyed, .. } => {
+                    popup::window_destroyed(app, &label);
+                }
+                RunEvent::Exit => restore_desktop(),
+                _ => {}
             }
         });
 }

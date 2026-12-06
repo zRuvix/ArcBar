@@ -1,6 +1,6 @@
 //! The window Arcbar's notification toasts show in (tauri-src/panels/toasts).
 //!
-//! One frosted window, made once at startup and hidden. New toasts arrive as
+//! One frosted window, created when the first toast arrives. Toasts arrive as
 //! "toast" events (notifications.rs); the page stacks them, measures itself
 //! and calls `fit_toasts`, which sizes the window and puts it at the bar's
 //! right end, just off the bar. It never takes focus: what you're typing
@@ -16,6 +16,8 @@ use windows::Win32::{
     Foundation::HWND,
     UI::WindowsAndMessaging::{ShowWindow, SW_HIDE, SW_SHOWNOACTIVATE},
 };
+
+pub(super) const STACK_SIZE: usize = 3;
 
 pub(crate) fn create(app: &AppHandle) -> tauri::Result<()> {
     WebviewWindowBuilder::new(app, "toasts", WebviewUrl::App("index.html".into()))

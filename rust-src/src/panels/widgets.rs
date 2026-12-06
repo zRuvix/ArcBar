@@ -1,6 +1,6 @@
-use super::flyout::{fit_flyout, toggle_flyout, toggle_flyout_selection};
+use super::flyout::{dismiss_flyout, fit_flyout, toggle_flyout, toggle_flyout_selection};
 use crate::widgets::limits::LimitProvider;
-use tauri::{AppHandle, Manager};
+use tauri::AppHandle;
 
 #[derive(serde::Deserialize)]
 #[serde(rename_all = "kebab-case")]
@@ -48,7 +48,5 @@ pub(crate) async fn fit_widget_panel(
 
 #[tauri::command]
 pub(crate) async fn dismiss_widget_panel(app: AppHandle, panel: WidgetPanel) {
-    if let Some(window) = app.get_webview_window(panel.window().0) {
-        let _ = window.hide();
-    }
+    dismiss_flyout(&app, panel.window().0);
 }
