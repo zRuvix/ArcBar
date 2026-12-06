@@ -96,36 +96,3 @@ pub(crate) async fn set_own_toasts(app: AppHandle, on: bool) -> Result<(), Strin
     let _ = tauri::Emitter::emit(&app, "appearance-changed", saved);
     result
 }
-
-/// Settings › Notifications › Send test: a real Windows notification, so it
-/// travels the same way as any app's (into Windows' store, then Arcbar's toast
-/// or Windows' banner). It goes out under Windows PowerShell's registered app
-/// ID, because Arcbar itself isn't registered as a sender when run unpackaged.
-#[tauri::command]
-pub(crate) async fn send_test_toast() -> Result<(), String> {
-    tauri::async_runtime::spawn_blocking(|| {
-        use windows::{
-            core::HSTRING,
-            Data::Xml::Dom::XmlDocument,
-            UI::Notifications::{ToastNotification, ToastNotificationManager},
-            Win32::System::Com::{CoInitializeEx, COINIT_MULTITHREADED},
-        };
-        const SENDER: &str = r"{1AC14E77-02E7-4E5D-B744-2EB1AE5198B7}\WindowsPowerShell\v1.0\powershell.exe";
-        const XML: &str = "<toast><visual><binding template=\"ToastGeneric\">\
-            <text>Arcbar test notification</text>\
-            <text>This is how your notifications will look.</text>\
-            </binding></visual></toast>";
-        unsafe {
-            let _ = CoInitializeEx(None, COINIT_MULTITHREADED);
-        }
-        let send = || -> windows::core::Result<()> {
-            let doc = XmlDocument::new()?;
-            doc.LoadXml(&HSTRING::from(XML))?;
-            let toast = ToastNotification::CreateToastNotification(&doc)?;
-            ToastNotificationManager::CreateToastNotifierWithId(&HSTRING::from(SENDER))?.Show(&toast)
-        };
-        send().map_err(|error| format!("Couldn't send a test notification. {error}"))
-    })
-    .await
-    .map_err(|e| e.to_string())?
-}
