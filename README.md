@@ -1,7 +1,28 @@
-# Tauri + React + Typescript
+# Arcbar
 
-This template should help get you started developing with Tauri, React and Typescript in Vite.
+Arcbar is a Windows desktop bar built with Tauri and React.
 
-## Recommended IDE Setup
+| Folder | Contents |
+| --- | --- |
+| `tauri-src/` | React entry point in `app/`, the dock in `bar/`, window views in `panels/`, and reusable UI in `components/` |
+| `rust-src/` | Tauri configuration and Rust modules for apps, the bar, panels, settings, system services, and widgets |
+| `widgets/` | Built-in widget components, community widget runtime, and shareable examples |
 
-- [VS Code](https://code.visualstudio.com/) + [Tauri](https://marketplace.visualstudio.com/items?itemName=tauri-apps.tauri-vscode) + [rust-analyzer](https://marketplace.visualstudio.com/items?itemName=rust-lang.rust-analyzer)
+The original dock design references live in `tauri-src/reference/dock/`.
+
+## Run from source
+
+```sh
+npm ci
+npm run tauri dev
+```
+
+Run `npm run build` to build the frontend or `npm run tauri build` to build the Windows installer. The Tauri commands build the taskbar recovery helper.
+
+Run `cargo test --locked --manifest-path rust-src/Cargo.toml --lib` after building the helper with `node scripts/sidecar.mjs debug`.
+
+## Install a widget
+
+Open **Settings → Widgets → Install widget…** and choose a widget JSON file. Select **Add** on its card, then drag the widget to any bar zone. **Remove** takes it off the bar and keeps it available in Settings. **Uninstall** removes its card and placement.
+
+Try the [UTC clock](widgets/examples/utc-clock.json) or [CPU meter](widgets/examples/cpu-meter.json). Anyone can create and share a widget by writing a JSON file. See [Widget authoring](widgets/README.md).
