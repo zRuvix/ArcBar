@@ -1,26 +1,15 @@
-/* Spotify: the same glass pill as the clock. */
-/* One fixed size whatever is playing (or nothing): a long title ends in
-   "…" instead of stretching the bar. */
+/* Keep track changes from stretching the bar. */
 .spotify {
   width: 226px;
   box-sizing: border-box;
   gap: 6px;
   padding: 0 6px 0 5px;
-  color: var(--ink);
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.18), rgba(255, 255, 255, 0.06));
-  backdrop-filter: blur(10px) saturate(1.5) brightness(1.04);
-  box-shadow:
-    inset 0 1px 0.5px rgba(255, 255, 255, 0.35),
-    inset 0 -1px 1px rgba(255, 255, 255, 0.08),
-    inset 0 0 0 0.5px rgba(255, 255, 255, 0.16),
-    0 2px 8px rgba(0, 0, 0, 0.12);
 }
-.stage[data-style="black"] .spotify {
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.1), rgba(255, 255, 255, 0.04));
-  backdrop-filter: none;
+.spotify.is-idle {
+  width: var(--bar-item-size);
+  padding: 0;
+  justify-content: center;
 }
-.spotify.is-idle { gap: 8px; padding: 0 14px 0 10px; justify-content: center; }
-.spotify-idle { font-size: 13px; font-weight: 600; }
 
 .spotify-now {
   flex: 1;
@@ -59,6 +48,8 @@
   transition: background-color 0.15s var(--ease), transform 0.12s var(--ease), opacity 0.15s var(--ease);
 }
 .spotify-controls button:hover:not(:disabled) { filter: brightness(1.25); }
+.spotify-now:focus-visible,
+.spotify-controls button:focus-visible { background: var(--pane-hover); }
 .spotify-controls button:active:not(:disabled) { transform: scale(0.9); }
 .spotify-controls button:disabled { opacity: 0.35; cursor: default; }
 /* Plain filled icons: no circle behind play, just Spotify green. */
@@ -71,11 +62,7 @@
   color: var(--ink);
   background: linear-gradient(180deg, rgba(255, 255, 255, 0.18), rgba(255, 255, 255, 0.06));
   backdrop-filter: blur(10px) saturate(1.5) brightness(1.04);
-  box-shadow:
-    inset 0 1px 0.5px rgba(255, 255, 255, 0.35),
-    inset 0 -1px 1px rgba(255, 255, 255, 0.08),
-    inset 0 0 0 0.5px rgba(255, 255, 255, 0.16),
-    0 2px 8px rgba(0, 0, 0, 0.12);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12);
 }
 .stage[data-style="black"] .widget-pill {
   background: linear-gradient(180deg, rgba(255, 255, 255, 0.1), rgba(255, 255, 255, 0.04));
@@ -190,3 +177,63 @@
 }
 .community-widget-name { color: var(--ink-dim); font-size: 10.5px; }
 .community-widget-value { font-size: 14px; font-weight: 700; font-variant-numeric: tabular-nums; }
+
+.ai-limits {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 10px;
+  padding-inline: 12px;
+  text-align: left;
+}
+.ai-limit-mini {
+  display: grid;
+  gap: 3px;
+  min-width: 34px;
+  font-size: 12px;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+.ai-limit-mini-name { color: var(--ink-dim); font-size: 10px; }
+.ai-limit-progress {
+  display: block;
+  height: 4px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.13);
+}
+.ai-limit-progress > span { display: block; height: 100%; border-radius: inherit; background: var(--quota-color); }
+
+.ai-limits-list { display: grid; gap: 7px; }
+.ai-limit-card { display: grid; gap: 8px; padding: 9px 11px; border-radius: 12px; background: var(--pane); }
+.ai-limit-card-header,
+.ai-limit-window > div:first-child { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+.ai-limit-card-header h2 { margin: 0; color: var(--quota-color); font-size: 13px; }
+.ai-limit-card-header > span,
+.ai-limit-window small,
+.ai-limit-checked { color: var(--ink-dim); font-size: 11px; }
+.ai-limit-window { display: grid; gap: 4px; font-size: 12px; }
+.ai-limit-window b { font-size: 11px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+
+.spotify-expanded { display: flex; align-items: center; gap: 14px; }
+.spotify-expanded > svg { flex: none; }
+.spotify-expanded-art { flex: none; width: 92px; height: 92px; border-radius: 12px; object-fit: cover; }
+.spotify-expanded-track { min-width: 0; }
+.spotify-expanded-track h2 {
+  display: -webkit-box;
+  margin: 0;
+  overflow: hidden;
+  font-size: 16px;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.spotify-expanded-track p {
+  margin: 4px 0 5px;
+  overflow: hidden;
+  color: var(--ink-dim);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.spotify-expanded .spotify-controls { gap: 5px; }
+.spotify-expanded .spotify-controls button { width: 32px; height: 30px; background: var(--pane); }
+.spotify-expanded .spotify-controls button:hover,
+.spotify-expanded .spotify-controls button:focus-visible { background: var(--pane-hover); }

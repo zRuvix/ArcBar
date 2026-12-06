@@ -9,11 +9,11 @@ export function ControlButton({ demo }: WidgetProps) {
   const [look] = useAppearance();
   return (
     <button
-      className="tile tile--small control-button"
+      className="tile control-button"
       onClick={() => !demo && (look.own_quick ? invoke("toggle_quick") : invoke("system_panel", { kind: "quick" }))}
       title="Control panel"
     >
-      <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden>
+      <svg viewBox="0 0 24 24" width="32" height="32" aria-hidden>
         <rect className="cc-track is-on" x="2" y="3.5" width="20" height="7.5" rx="3.75" />
         <circle className="cc-knob" cx="18.25" cy="7.25" r="2.4" />
         <rect className="cc-track" x="2" y="13" width="20" height="7.5" rx="3.75" />
