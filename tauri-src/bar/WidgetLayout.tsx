@@ -6,12 +6,12 @@ import { WidgetView } from "../../widgets/WidgetView";
 import type { WidgetPlace, Zone } from "../../widgets/types";
 
 /**
- * Widgets sit in three zones (after the apps, the middle, before the tray).
- * Dragging one works like the app row (Taskbar.tsx): the widget follows the
- * pointer exactly, the bar re-lays itself live as it passes its neighbours (or
- * crosses into another zone), and everything else glides to its new place.
- * On release the widget settles into its gap; Escape or a lost pointer puts
- * it back where it started.
+ * Widgets sit packed together at the end of the bar, with no gaps between
+ * them. Dragging one works like the app row (Taskbar.tsx): the widget follows
+ * the pointer exactly, the row re-lays itself live as it passes its
+ * neighbours, and everything else glides to its new place. On release the
+ * widget settles into its gap; Escape or a lost pointer puts it back where it
+ * started.
  */
 
 type Drag = {
@@ -25,7 +25,8 @@ type Drag = {
 };
 
 const NO_WIDGETS: WidgetPlace[] = [];
-const ZONES: Zone[] = ["left", "center", "right"];
+/** Every widget sits in this one zone (settings normalize older layouts). */
+const ZONE: Zone = "right";
 const GLIDE = { duration: 260, easing: "cubic-bezier(0.22, 1, 0.36, 1)" };
 
 export function WidgetLayout({ children }: { children: ReactNode }) {
@@ -90,33 +91,14 @@ export function WidgetLayout({ children }: { children: ReactNode }) {
     follow();
   });
 
-  const zoneAt = (x: number): Zone => {
-    const element = bar.current;
-    if (!element) return "right";
-    for (const zone of element.querySelectorAll<HTMLElement>("[data-zone]")) {
-      const rect = zone.getBoundingClientRect();
-      if (rect.width > 0 && x >= rect.left && x < rect.right) return zone.dataset.zone as Zone;
-    }
-    const bounds = element.getBoundingClientRect();
-    const fraction = (x - bounds.left) / bounds.width;
-    return fraction < 1 / 3 ? "left" : fraction < 2 / 3 ? "center" : "right";
-  };
-
-  /** Where the dragged widget belongs for pointer `x`: its zone, and the widget it goes before. */
+  /** Where the dragged widget belongs for pointer `x`: before the first widget whose middle is past it. */
   const placeAt = (current: WidgetPlace[], kind: string, x: number): WidgetPlace[] => {
-    const zone = zoneAt(x);
-    const before = current.find((place) => {
-      if (place.kind === kind || place.zone !== zone) return false;
-      const el = slots.current.get(place.kind);
-      if (!el) return false;
-      return laidLeft(el) + el.offsetWidth / 2 > x;
-    });
     const rest = current.filter((place) => place.kind !== kind);
-    const at = before ? rest.indexOf(before) : -1;
-    // No neighbour to go before: the end of that zone.
-    const end = rest.reduce((last, place, i) => (place.zone === zone ? i + 1 : last), -1);
-    const index = at >= 0 ? at : end >= 0 ? end : ZONES.indexOf(zone) <= 0 ? 0 : rest.length;
-    rest.splice(index, 0, { kind, zone });
+    const at = rest.findIndex((place) => {
+      const el = slots.current.get(place.kind);
+      return !!el && laidLeft(el) + el.offsetWidth / 2 > x;
+    });
+    rest.splice(at < 0 ? rest.length : at, 0, { kind, zone: ZONE });
     return rest;
   };
 
@@ -180,10 +162,9 @@ export function WidgetLayout({ children }: { children: ReactNode }) {
     if (cancelled || !final || same(final, pending ?? saved)) return;
 
     const index = final.findIndex(({ kind }) => kind === current.kind);
-    const zone = final[index].zone;
-    const before = final.slice(index + 1).find((place) => place.zone === zone)?.kind ?? null;
+    const before = final[index + 1]?.kind ?? null;
     setPending(final);
-    void invoke("move_widget", { kind: current.kind, zone, before }).catch(() => {
+    void invoke("move_widget", { kind: current.kind, zone: ZONE, before }).catch(() => {
       setPending((value) => (value === final ? null : value));
     });
   };
@@ -205,51 +186,39 @@ export function WidgetLayout({ children }: { children: ReactNode }) {
     return () => window.removeEventListener("keydown", onKey);
   }, [dragging]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const group = (zone: Zone) => {
-    const here = layout.filter((widget) => widget.zone === zone);
-    if (!here.length && !dragging) return null;
-    const cls = ["zone", `zone--${zone}`, dragging && "is-dropping"].filter(Boolean).join(" ");
+  const widgets = layout.map((place) => {
+    const widget = definitions.get(place.kind);
+    if (!widget) return null;
     return (
-      <div className={cls} data-zone={zone}>
-        {here.map((place) => {
-          const widget = definitions.get(place.kind);
-          if (!widget) return null;
-          return (
-            <div
-              key={place.kind}
-              ref={(el) => {
-                if (el) slots.current.set(place.kind, el);
-                else slots.current.delete(place.kind);
-              }}
-              data-widget={place.kind}
-              className={`slot widget${dragging === place.kind ? " is-dragging" : ""}`}
-              onPointerDown={(event) => down(event, place)}
-              onPointerMove={move}
-              onPointerUp={(event) => up(event)}
-              onPointerCancel={(event) => up(event, true)}
-              onLostPointerCapture={(event) => up(event, true)}
-              onClickCapture={(event) => {
-                if (!justDragged.current) return;
-                event.stopPropagation();
-                event.preventDefault();
-              }}
-            >
-              <WidgetView widget={widget} />
-            </div>
-          );
-        })}
+      <div
+        key={place.kind}
+        ref={(el) => {
+          if (el) slots.current.set(place.kind, el);
+          else slots.current.delete(place.kind);
+        }}
+        data-widget={place.kind}
+        className={`slot widget${dragging === place.kind ? " is-dragging" : ""}`}
+        onPointerDown={(event) => down(event, place)}
+        onPointerMove={move}
+        onPointerUp={(event) => up(event)}
+        onPointerCancel={(event) => up(event, true)}
+        onLostPointerCapture={(event) => up(event, true)}
+        onClickCapture={(event) => {
+          if (!justDragged.current) return;
+          event.stopPropagation();
+          event.preventDefault();
+        }}
+      >
+        <WidgetView widget={widget} />
       </div>
     );
-  };
+  });
 
   return (
     <div className={`bar${dragging ? " is-moving-widget" : ""}`} ref={bar}>
       {children}
-      {group("left")}
       <div className="spacer" />
-      {group("center")}
-      <div className="spacer" />
-      {group("right")}
+      {layout.length > 0 && <div className="zone" data-zone={ZONE}>{widgets}</div>}
     </div>
   );
 }

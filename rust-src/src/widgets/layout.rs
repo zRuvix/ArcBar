@@ -99,8 +99,13 @@ pub(crate) fn normalize(settings: &mut Settings) {
         seen.push(w.kind.clone());
         keep
     });
+    // Widgets sit packed together at the bar's end (WidgetLayout.tsx), so
+    // every one goes in "right". Layouts from when they could spread across
+    // three zones keep the order they showed in, left to right.
+    let rank = |zone: &str| ZONES.iter().position(|z| *z == zone).unwrap_or(ZONES.len() - 1);
+    settings.widgets.sort_by_key(|w| rank(&w.zone));
     for w in &mut settings.widgets {
-        if !ZONES.contains(&w.zone.as_str()) { w.zone = "right".into(); }
+        w.zone = "right".into();
     }
     settings.removed_defaults.retain(|r| is_builtin(r));
     ensure_builtins(&mut settings.widgets, &settings.removed_defaults);
@@ -121,8 +126,8 @@ mod tests {
         normalize(&mut settings);
         assert_eq!(
             settings.widgets.iter().take(5).map(|widget| (widget.kind.as_str(), widget.zone.as_str())).collect::<Vec<_>>(),
-            [("spotify", "center"), ("claude-limits", "center"), ("grok-limits", "center"),
-             ("antigravity-limits", "center"), ("codex-limits", "left")],
+            [("codex-limits", "right"), ("spotify", "right"), ("claude-limits", "right"),
+             ("grok-limits", "right"), ("antigravity-limits", "right")],
         );
         let migrated = settings.widgets.clone();
         normalize(&mut settings);
