@@ -24,15 +24,16 @@ pub(crate) fn open_settings(app: &AppHandle) {
     let built = WebviewWindowBuilder::new(app, "settings", WebviewUrl::App("index.html".into()))
         .additional_browser_args(BROWSER_ARGS)
         .title(SETTINGS_TITLE)
+        // One fixed size on every screen: logical pixels, so it scales with
+        // each display's DPI and looks the same everywhere. It can't be
+        // resized from its edges or maximized (there's no button for it, and
+        // double-clicking the header doesn't do it either).
         .inner_size(820.0, 520.0)
-        .min_inner_size(640.0, 420.0)
         .center()
         .decorations(false)
         .transparent(true)
         .shadow(true) // Windows 11: rounded corners + soft shadow
-        // Resize from any edge; no maximize (there's no button for it, and
-        // double-clicking the header doesn't do it either).
-        .resizable(true)
+        .resizable(false)
         .maximizable(false)
         // Hidden until the page has painted (`settings_ready`), so opening
         // never flashes an empty white window while the page loads.
