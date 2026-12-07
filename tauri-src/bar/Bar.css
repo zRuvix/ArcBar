@@ -529,20 +529,14 @@
   border-radius: 16px;
   transition: background-color 0.15s var(--ease);
 }
-/* While a widget is dragged, every zone shows as a drop target. */
-.zone.is-dropping {
-  min-width: 64px;
-  justify-content: center;
-  background: rgba(255, 255, 255, 0.06);
-}
-.zone.is-target {
-  background: color-mix(in srgb, var(--focus) 22%, transparent);
-}
+/* While a widget is dragged (WidgetLayout.tsx) the bar re-lays itself live and
+   the others glide aside in script, so no zone needs drawing as a target. The
+   dragged one follows the pointer through `translate`, lifted a little. */
 .widget { align-self: center; cursor: grab; touch-action: none; }
 .widget.is-dragging {
   z-index: 3;
   cursor: grabbing;
-  transition: none;
+  transform: scale(1.04);
   filter: drop-shadow(0 6px 14px rgba(0, 0, 0, 0.35));
 }
 .bar.is-moving-widget,
