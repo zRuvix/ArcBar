@@ -803,9 +803,12 @@ fn launch_via_explorer(path: &str) -> windows::core::Result<()> {
                 Com::{CoCreateInstance, CoInitializeEx, CoUninitialize, IDispatch, IServiceProvider, CLSCTX_LOCAL_SERVER, COINIT_APARTMENTTHREADED},
                 Variant::VARIANT,
             },
-            UI::Shell::{
-                IShellBrowser, IShellDispatch2, IShellFolderViewDual, IShellView, IShellWindows, ShellWindows, CSIDL_DESKTOP,
-                SID_STopLevelBrowser, SVGIO_BACKGROUND, SWC_DESKTOP, SWFO_NEEDDISPATCH,
+            UI::{
+                Shell::{
+                    IShellBrowser, IShellDispatch2, IShellFolderViewDual, IShellView, IShellWindows, ShellWindows, CSIDL_DESKTOP,
+                    SID_STopLevelBrowser, SVGIO_BACKGROUND, SWC_DESKTOP, SWFO_NEEDDISPATCH,
+                },
+                WindowsAndMessaging::{AllowSetForegroundWindow, ASFW_ANY},
             },
         },
     };
@@ -817,6 +820,15 @@ fn launch_via_explorer(path: &str) -> windows::core::Result<()> {
             let desktop = VARIANT::from(CSIDL_DESKTOP as i32);
             let mut hwnd = 0i32;
             let found: IDispatch = windows.FindWindowSW(&desktop, &VARIANT::default(), SWC_DESKTOP, &mut hwnd, SWFO_NEEDDISPATCH)?;
+            // Windows lets only the process you just clicked bring a window to
+            // the front, and that's Arcbar, not Explorer. Hand that right on to
+            // Explorer and what it starts, or the app opens behind everything.
+            let mut explorer = 0u32;
+            GetWindowThreadProcessId(HWND(hwnd as isize as _), Some(&mut explorer));
+            if explorer != 0 {
+                let _ = AllowSetForegroundWindow(explorer);
+            }
+            let _ = AllowSetForegroundWindow(ASFW_ANY);
             let services: IServiceProvider = found.cast()?;
             let browser: IShellBrowser = services.QueryService(&SID_STopLevelBrowser)?;
             let view: IShellView = browser.QueryActiveShellView()?;
