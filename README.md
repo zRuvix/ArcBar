@@ -1,37 +1,51 @@
-<p align="center">
-  <img src="tauri-src/public/arcbar-logo.png" alt="" width="80" height="80">
-</p>
+<div align="center">
+  <img src="tauri-src/public/arcbar-logo.png" alt="" width="72" height="72">
+  <h1>Arcbar</h1>
+  <p><strong>A glass dock for Windows.</strong> Keep your apps, system controls, and widgets within reach.</p>
+  <p>
+    <a href="https://github.com/zRuvix/ArcBar/releases">Windows releases</a> ·
+    <a href="#appearance">Appearance</a> ·
+    <a href="#widgets">Widgets</a> ·
+    <a href="CHANGELOG.md">Changelog</a> ·
+    <a href="#verify-the-source">Source</a>
+  </p>
+</div>
 
-<h1 align="center">Arcbar</h1>
+![Arcbar along the bottom of a Windows desktop, with pinned apps, Spotify controls, network speed, Claude Code quota, battery, and the clock](docs/images/arcbar-desktop.png)
 
-<p align="center">
-  A customizable Windows dock with glass themes, live window previews, and widgets.
-</p>
+## The dock
 
-<p align="center">
-  <a href="#widgets">Widgets</a> ·
-  <a href="CHANGELOG.md">Changelog</a> ·
-  <a href="#verify-the-source">Verify the source</a> ·
-  <a href="#license">License</a>
-</p>
+Pin your apps, drag to reorder them, and hover over an app for live previews of its windows. Place Arcbar at the top or bottom of the screen and choose whether to show the Windows taskbar alongside it.
 
-![Arcbar docked along the bottom of a Windows desktop, showing pinned apps, Spotify controls, network speed, Claude Code limits, battery, and the clock](docs/images/arcbar-desktop.png)
+**Quick settings** brings sound, display, and connectivity controls to the dock. **Today** shows your calendar and recent notifications. Both panels open on demand.
 
-## Features
+## Appearance
 
-- **Dock and apps.** Place the bar at the top or bottom of the screen. Pin and reorder apps, hover for live previews, and choose whether to show the Windows taskbar alongside it.
-- **Appearance.** Pick a glass theme, set the dock height, accent color, and icon spacing, and use your own Start icon.
-- **Quick access.** Open sound, display, and connectivity controls from Quick settings. See your calendar and recent notifications in Today. Panels load on demand.
+Right-click the dock and choose **Settings → Appearance** to preview themes, change the accent color, and pick a built-in Start icon or upload your own.
 
-Open **Settings** by right-clicking the dock.
+![Arcbar Appearance settings showing the theme preview, Start icon gallery, custom icon, and accent colors, with the dock visible below](docs/images/arcbar-appearance.png)
+
+Use **Settings → Dock → Bar height** to resize Arcbar from 56 to 104 px. Toggle **Wallpaper behind widgets** in Appearance to switch between showing your wallpaper and using plain glass for widgets and their panels.
 
 ## Widgets
 
-Use **Settings → Widgets** to add Spotify, system stats, network speed, a focus timer, or AI quota tiles. Widgets sit together at the end of the dock and rearrange as you drag them.
+Add widgets from **Settings → Widgets**. They sit together at the end of the dock and rearrange as you drag them.
 
-- **Spotify.** Use the playback buttons on the dock or click the cover or track name to open expanded controls.
-- **AI quotas.** Add Claude Code, Codex, Grok, and Antigravity independently. Each tile shows up to three usage windows with the percentage used and time until reset. Click a tile to see the full breakdown. Claude Code, Codex, and Antigravity use Genkai. Antigravity also requires a signed-in `agy` CLI. For Grok, run `/usage` in Grok Build and select **Refresh** in its Arcbar panel. [Genkai CLI](https://github.com/zRuvix/genkai)
-- **Community widgets.** Use **Install widget…** to import a JSON file, then select **Add** to place it on the dock. The manifest reference and examples show how Arcbar reads widget definitions. [Widget format](widgets/README.md) · [UTC clock](widgets/examples/utc-clock.json) · [CPU meter](widgets/examples/cpu-meter.json)
+| Widget | On the dock |
+| --- | --- |
+| **Spotify** | See the current track and control playback. Click its cover or track name for more controls. |
+| **System stats, network speed, and focus timer** | See CPU and memory usage, check connection speeds, or start a focus session. |
+| **AI quotas** | Track Claude Code, Codex, Grok, and Antigravity independently. Each tile shows usage and reset time for up to three windows. Click a tile for the full breakdown. |
+| **Community widgets** | Import a JSON manifest with **Install widget…**, then select **Add** to place it on the dock. |
+
+<details>
+<summary>AI quota setup</summary>
+
+Claude Code, Codex, and Antigravity use Genkai. Antigravity also requires a signed-in `agy` CLI. For Grok, run `/usage` in Grok Build and select **Refresh** in its Arcbar panel. [Genkai CLI](https://github.com/zRuvix/genkai)
+
+</details>
+
+Inspect the community widget format and two sample manifests. [Widget format](widgets/README.md) · [UTC clock](widgets/examples/utc-clock.json) · [CPU meter](widgets/examples/cpu-meter.json)
 
 ## Verify the source
 
