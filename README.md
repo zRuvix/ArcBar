@@ -10,6 +10,7 @@
 
 <p align="center">
   <a href="#widgets">Widgets</a> ·
+  <a href="CHANGELOG.md">Changelog</a> ·
   <a href="#verify-the-source">Verify the source</a> ·
   <a href="#license">License</a>
 </p>
@@ -19,14 +20,14 @@
 ## Features
 
 - **Dock and apps.** Place the bar at the top or bottom of the screen. Pin and reorder apps, hover for live previews, and choose whether to show the Windows taskbar alongside it.
-- **Appearance.** Pick a glass theme, set the accent color and icon spacing, and use your own Start icon.
+- **Appearance.** Pick a glass theme, set the dock height, accent color, and icon spacing, and use your own Start icon.
 - **Quick access.** Open sound, display, and connectivity controls from Quick settings. See your calendar and recent notifications in Today. Panels load on demand.
 
 Open **Settings** by right-clicking the dock.
 
 ## Widgets
 
-Use **Settings → Widgets** to add Spotify, system stats, network speed, a focus timer, or AI quota tiles. Drag widgets on the dock to reorder them or move them between zones.
+Use **Settings → Widgets** to add Spotify, system stats, network speed, a focus timer, or AI quota tiles. Widgets sit together at the end of the dock and rearrange as you drag them.
 
 - **Spotify.** Use the playback buttons on the dock or click the cover or track name to open expanded controls.
 - **AI quotas.** Add Claude Code, Codex, Grok, and Antigravity independently. Each tile shows up to three usage windows with the percentage used and time until reset. Click a tile to see the full breakdown. Claude Code, Codex, and Antigravity use Genkai. Antigravity also requires a signed-in `agy` CLI. For Grok, run `/usage` in Grok Build and select **Refresh** in its Arcbar panel. [Genkai CLI](https://github.com/zRuvix/genkai)
