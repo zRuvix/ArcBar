@@ -6,7 +6,7 @@ import { Duo } from "../../components/Duo";
 import { useAppearance, useDock } from "../../shared/hooks";
 import { AppearanceSettings, Slider } from "./AppearanceSettings";
 import { Toggle } from "./Toggle";
-import { WidgetSettings } from "./WidgetSettings";
+import { WidgetMarket } from "./WidgetMarket";
 import "../../bar/Bar.css";
 import "./Settings.css";
 import "../../../widgets/widgets.css";
@@ -77,6 +77,30 @@ export default function Settings() {
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
+  const controls = (
+    <div className="s-controls">
+      <button className="s-ctl" onClick={minimize} title="Minimize" aria-label="Minimize">
+        <svg viewBox="0 0 12 12" width="12" height="12" aria-hidden>
+          <path d="M2 6h8" />
+        </svg>
+      </button>
+      <button className="s-ctl s-ctl--close" onClick={close} title="Close (Esc)" aria-label="Close">
+        <svg viewBox="0 0 12 12" width="12" height="12" aria-hidden>
+          <path d="M2.5 2.5l7 7M9.5 2.5l-7 7" />
+        </svg>
+      </button>
+    </div>
+  );
+
+  // Widgets: the marketplace takes the whole window, with its own sidebar.
+  if (page === "widgets") {
+    return (
+      <div className="settings settings--market" style={{ "--accent": look.accent } as React.CSSProperties}>
+        <WidgetMarket dockStyle={look.style} onBack={() => setPage("appearance")} controls={controls} onDrag={drag} />
+      </div>
+    );
+  }
+
   return (
     <div className="settings" style={{ "--accent": look.accent } as React.CSSProperties}>
       <aside className="s-side" onMouseDown={drag}>
@@ -97,18 +121,7 @@ export default function Settings() {
       <main className="s-main">
         <header className="s-head" onMouseDown={drag}>
           <h2>{PAGES.find((p) => p.id === page)?.name}</h2>
-          <div className="s-controls">
-            <button className="s-ctl" onClick={minimize} title="Minimize" aria-label="Minimize">
-              <svg viewBox="0 0 12 12" width="12" height="12" aria-hidden>
-                <path d="M2 6h8" />
-              </svg>
-            </button>
-            <button className="s-ctl s-ctl--close" onClick={close} title="Close (Esc)" aria-label="Close">
-              <svg viewBox="0 0 12 12" width="12" height="12" aria-hidden>
-                <path d="M2.5 2.5l7 7M9.5 2.5l-7 7" />
-              </svg>
-            </button>
-          </div>
+          {controls}
         </header>
         {error && <p className="action-error s-error" role="alert">{error}</p>}
 
@@ -193,7 +206,6 @@ export default function Settings() {
           </div>
         )}
 
-        {page === "widgets" && <WidgetSettings dockStyle={look.style} />}
       </main>
     </div>
   );

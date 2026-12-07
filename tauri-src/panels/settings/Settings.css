@@ -167,25 +167,8 @@
 .s-button:disabled { opacity: 0.55; cursor: default; filter: none; transform: none; }
 .s-button--quiet { color: var(--s-ink); background: rgba(255, 255, 255, 0.1); }
 
-.w-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.w-gallery {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
-  gap: 10px;
-}
-.w-card {
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-  border-radius: 12px;
-  background: var(--s-panel);
-  transition: box-shadow 0.2s var(--ease);
-}
-.w-stage {
-  display: grid;
-  place-items: center;
-  padding: 12px 10px 4px;
-}
+/* A widget's preview (Settings › Widgets): the widget as it draws on the bar,
+   smaller. */
 .w-bar {
   zoom: 0.72;
   height: 64px;
@@ -196,20 +179,6 @@
   height: var(--bar-item-size);
   border-radius: var(--r-tile);
   background: var(--slab);
-}
-.w-info {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-  min-height: 30px;
-  padding: 4px 8px 8px 12px;
-}
-.w-details { flex: 1; min-width: 0; display: grid; gap: 2px; overflow-wrap: anywhere; }
-.w-actions { display: flex; flex-wrap: wrap; gap: 4px; margin-left: auto; }
-.w-actions .s-button {
-  padding: 4px 12px;
-  font-size: 12px;
 }
 
 /* Previews are still pictures: nothing in them moves or takes clicks. */
@@ -586,3 +555,269 @@
 }
 .ap-custom-thumb.is-empty:hover { border-color: var(--accent); }
 .ap-custom .s-button:disabled { opacity: 0.6; cursor: default; }
+
+/* ============================================================= widgets */
+/* Settings › Widgets (WidgetMarket.tsx): a marketplace over the whole window.
+   Categories and search on the left; a collapsible section per category on
+   the right, each a grid of preview tiles. Surfaces use squircle corners
+   (`corner-shape`), falling back to plain rounded ones where unsupported. */
+
+.settings--market { grid-template-columns: 1fr; }
+.wm {
+  display: grid;
+  grid-template-columns: 220px 1fr;
+  height: 100vh;
+  min-height: 0;
+}
+
+.wm-side {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-height: 0;
+  padding: 18px 12px 14px;
+  background: rgba(255, 255, 255, 0.03);
+}
+.wm-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 38px;
+  padding: 0 12px;
+  border-radius: 14px;
+  corner-shape: squircle;
+  color: var(--s-dim);
+  background: var(--s-panel);
+  transition: background-color 0.15s var(--ease), box-shadow 0.15s var(--ease);
+}
+.wm-search:focus-within {
+  background: var(--s-panel-hover);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 55%, transparent);
+}
+.wm-search input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: none;
+  font: inherit;
+  font-size: 13.5px;
+  color: var(--s-ink);
+  background: none;
+}
+.wm-search input::placeholder { color: var(--s-dim); }
+.wm-side nav {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  overflow-y: auto;
+}
+.wm-nav {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: none;
+  height: 40px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 14px;
+  corner-shape: squircle;
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--s-ink);
+  background: none;
+  text-align: left;
+  transition: background-color 0.15s var(--ease), transform 0.15s var(--ease);
+}
+.wm-nav .duo-line { filter: none; }
+.wm-nav:hover { background: var(--s-panel-hover); }
+.wm-nav:active { transform: scale(0.98); }
+.wm-nav.is-on {
+  color: #fff;
+  background: var(--accent);
+  box-shadow: 0 4px 14px color-mix(in srgb, var(--accent) 35%, transparent);
+}
+.wm-nav-name { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.wm-nav-count { font-size: 11.5px; font-variant-numeric: tabular-nums; opacity: 0.6; }
+.wm-back {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 12px;
+  border: 0;
+  border-radius: 12px;
+  corner-shape: squircle;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--s-dim);
+  background: var(--s-panel);
+  transition: color 0.15s var(--ease), background-color 0.15s var(--ease);
+}
+.wm-back:hover { color: var(--s-ink); background: var(--s-panel-hover); }
+
+.wm-main { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.wm-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 18px 16px 10px 26px;
+}
+.wm-head h2 { margin: 0; font-size: 20px; font-weight: 700; letter-spacing: -0.01em; }
+.wm-count {
+  padding: 2px 8px;
+  border-radius: 8px;
+  corner-shape: squircle;
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--s-dim);
+  background: var(--s-panel);
+}
+.wm-onbar { font-size: 12.5px; color: var(--s-dim); }
+.wm-install {
+  margin-left: auto;
+  padding: 6px 14px;
+  font-size: 12.5px;
+  border-radius: 12px;
+  corner-shape: squircle;
+}
+.wm-head .s-controls { margin-left: 4px; }
+.wm-status { margin: 0 26px 6px; font-size: 12.5px; color: var(--s-dim); }
+
+.wm-body { flex: 1; min-height: 0; overflow-y: auto; padding: 2px 26px 26px; }
+.wm-empty,
+.wm-hint { margin: 14px 4px; font-size: 12.5px; color: var(--s-dim); }
+
+/* Accordion sections. */
+.wm-section + .wm-section { margin-top: 6px; }
+.wm-section-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 8px 6px;
+  border: 0;
+  border-radius: 12px;
+  corner-shape: squircle;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--s-dim);
+  background: none;
+  transition: color 0.15s var(--ease), background-color 0.15s var(--ease);
+}
+.wm-section-head .duo-line { filter: none; }
+.wm-section-head:hover { color: var(--s-ink); background: rgba(255, 255, 255, 0.04); }
+.wm-section-count { font-size: 11.5px; font-variant-numeric: tabular-nums; opacity: 0.7; }
+.wm-chevron { margin-left: auto; transition: rotate 0.28s var(--ease); }
+.wm-section:not(.is-open) .wm-chevron { rotate: -90deg; }
+.wm-section-body {
+  display: grid;
+  grid-template-rows: 1fr;
+  transition: grid-template-rows 0.32s var(--ease), opacity 0.24s var(--ease);
+}
+.wm-section:not(.is-open) .wm-section-body { grid-template-rows: 0fr; opacity: 0; }
+/* No padding here: it would stay behind when the row closes to 0. */
+.wm-section-clip { min-height: 0; overflow: hidden; }
+
+/* Tiles. */
+.wm-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(168px, 1fr));
+  gap: 14px 12px;
+  padding: 6px 2px 12px;
+}
+.wm-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.wm-card {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 92px;
+  padding: 0 6px;
+  overflow: hidden;
+  border: 0;
+  border-radius: 26px;
+  corner-shape: squircle;
+  background: var(--s-panel);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.05);
+  transition:
+    transform 0.18s var(--ease),
+    background-color 0.18s var(--ease),
+    box-shadow 0.18s var(--ease);
+}
+.wm-card:hover:not(:disabled) { background: var(--s-panel-hover); transform: translateY(-2px); }
+.wm-card:active:not(:disabled) { transform: translateY(0) scale(0.98); }
+.wm-card:disabled { cursor: default; }
+.wm-card:focus-visible { outline: none; box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--accent) 60%, transparent); }
+.wm-tile.is-added .wm-card {
+  box-shadow:
+    inset 0 0 0 2px var(--accent),
+    0 6px 18px color-mix(in srgb, var(--accent) 22%, transparent);
+}
+.wm-preview {
+  display: grid;
+  place-items: center;
+  max-width: 100%;
+  overflow: hidden;
+  pointer-events: none;
+}
+.wm-badge {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  color: var(--s-ink);
+  background: rgba(255, 255, 255, 0.16);
+  opacity: 0;
+  scale: 0.8;
+  transition: opacity 0.15s var(--ease), scale 0.15s var(--ease), background-color 0.15s var(--ease);
+}
+.wm-badge path { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.wm-card:hover .wm-badge,
+.wm-card:focus-visible .wm-badge { opacity: 1; scale: 1; }
+.wm-tile.is-added .wm-badge { opacity: 1; scale: 1; color: #fff; background: var(--accent); }
+.wm-name {
+  max-width: 100%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--s-dim);
+}
+.wm-tile.is-added .wm-name { color: var(--s-ink); }
+.wm-meta { margin-top: -4px; font-size: 11px; color: var(--s-dim); opacity: 0.75; }
+.wm-uninstall {
+  margin-top: -2px;
+  padding: 2px 8px;
+  border: 0;
+  border-radius: 8px;
+  corner-shape: squircle;
+  font: inherit;
+  font-size: 11.5px;
+  color: var(--s-dim);
+  background: none;
+  transition: color 0.15s var(--ease), background-color 0.15s var(--ease);
+}
+.wm-uninstall:hover:not(:disabled) { color: #ff6b6b; background: rgba(255, 107, 107, 0.12); }
+
+@media (prefers-reduced-motion: reduce) {
+  .wm-section-body,
+  .wm-chevron,
+  .wm-card,
+  .wm-badge { transition: none; }
+}
