@@ -63,15 +63,25 @@
 
 /* ---- Arcbar additions ---------------------------------------- */
 
-/* Dock slide IN/OUT from its screen edge (the site's translate-y-24). */
-.dock-shell.is-out { opacity: 0; }
-.dock-shell.is-out.from-bottom { translate: 0 96px; }
-.dock-shell.is-out.from-top { translate: 0 -96px; }
-/* First open (Bar.tsx): a quicker glide in, so the apps that follow aren't kept waiting. */
-.dock-shell.is-intro {
+/* First open (Bar.tsx): the bar starts as a small pill in the middle of the
+   screen and opens out to both ends at once. It's a clip, not a scale, so the
+   rounded ends and the glass never stretch, and only the clip animates: the
+   glass underneath is drawn once, not every frame. Once the opening has
+   played (.is-intro goes) the clip goes too. */
+.dock-shell.is-intro .bar-glass {
+  /* Past every edge, so the drop shadow shows; the same shape as no clip. */
+  clip-path: inset(-24px round 46px);
   transition:
-    translate 900ms cubic-bezier(0.16, 1, 0.3, 1),
-    opacity 600ms cubic-bezier(0.22, 1, 0.36, 1);
+    clip-path 760ms cubic-bezier(0.16, 1, 0.3, 1),
+    opacity 220ms ease-out;
+  will-change: clip-path;
+}
+.dock-shell.is-out .bar-glass {
+  clip-path: inset(0 calc(50% - 28px) round 22px);
+  opacity: 0;
+}
+@media (prefers-reduced-motion: reduce) {
+  .dock-shell.is-intro .bar-glass { transition: opacity 220ms ease-out; }
 }
 
 /* Plain-CSS stand-ins for the Tailwind utilities in the original. */

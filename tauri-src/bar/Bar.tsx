@@ -14,15 +14,16 @@ export default function Bar() {
   const [look] = useAppearance();
 
   // First open: wait until the apps and their icons are loaded (at most a
-  // second), then slide in from the screen edge while the apps and widgets
-  // settle in one after another ("is-intro", Bar.css). The intro styles go
-  // once it has played, so apps opened later just grow in.
+  // second), then open out from a small pill in the middle of the screen to
+  // both ends (dock.css) while the apps and widgets settle in one after
+  // another ("is-intro", Bar.css). The intro styles go once it has played, so
+  // apps opened later just grow in.
   const [shown, setShown] = useState(false);
   const [intro, setIntro] = useState(true);
   useEffect(() => {
     let raf = 0;
     const show = () => {
-      // Two frames: the hidden layout is painted before the slide starts.
+      // Two frames: the closed pill is painted before it opens.
       raf = requestAnimationFrame(() => (raf = requestAnimationFrame(() => setShown(true))));
     };
     window.addEventListener(APPS_READY, show, { once: true });
@@ -44,7 +45,6 @@ export default function Bar() {
       className={[
         "stage dock-shell",
         `stage--${edge}`,
-        edge === "top" ? "from-top" : "from-bottom",
         !shown && "is-out",
         intro && "is-intro",
         !look.app_tiles && "bare-apps",
