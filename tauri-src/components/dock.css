@@ -63,26 +63,11 @@
 
 /* ---- Arcbar additions ---------------------------------------- */
 
-/* First open (Bar.tsx): the bar starts as a small pill in the middle of the
-   screen and opens out to both ends at once. It's a clip, not a scale, so the
-   rounded ends and the glass never stretch, and only the clip animates: the
-   glass underneath is drawn once, not every frame. Once the opening has
-   played (.is-intro goes) the clip goes too. */
-.dock-shell.is-intro .bar-glass {
-  /* Past every edge, so the drop shadow shows; the same shape as no clip. */
-  clip-path: inset(-24px round 46px);
-  transition:
-    clip-path 760ms cubic-bezier(0.16, 1, 0.3, 1),
-    opacity 220ms ease-out;
-  will-change: clip-path;
-}
-.dock-shell.is-out .bar-glass {
-  clip-path: inset(0 calc(50% - 28px) round 22px);
-  opacity: 0;
-}
-@media (prefers-reduced-motion: reduce) {
-  .dock-shell.is-intro .bar-glass { transition: opacity 220ms ease-out; }
-}
+/* First open: hidden until Bar.tsx plays the opening (a small pill pops up in
+   the middle of the screen, then opens out to both ends). The opening is a
+   script animation, so nothing here may transition. */
+.dock-shell.is-out { opacity: 0; }
+.dock-shell.is-intro { transition: none; }
 
 /* Plain-CSS stand-ins for the Tailwind utilities in the original. */
 .lg-root {

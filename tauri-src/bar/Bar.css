@@ -582,20 +582,24 @@
    end, comes in as the opening reaches it. Nothing moves until the bar is on
    its way (.is-out holds them). */
 
+/* Timed to the opening (1.8 s, Bar.tsx): the bar pops up by 0.45 s, then
+   opens out until 1.8 s. Apps, just left of the middle, come in from 0.65 s,
+   one after another outwards; the widgets, further right, from 1 s; the Start
+   button, at the far end, last. */
 .is-intro .app:not(.is-vanishing) {
-  animation: app-intro 520ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
-  animation-delay: calc(160ms + min(var(--i, 0), 14) * 38ms);
+  animation: app-intro 640ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  animation-delay: calc(650ms + min(var(--i, 0), 14) * 45ms);
 }
 .is-intro [data-zone] > *,
 .is-intro .start {
-  animation: item-intro 560ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  animation: item-intro 680ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
 }
-.is-intro .start { animation-delay: 380ms; }
-.is-intro [data-zone] > * { animation-delay: 380ms; }
-.is-intro [data-zone] > :nth-child(2) { animation-delay: 430ms; }
-.is-intro [data-zone] > :nth-child(3) { animation-delay: 480ms; }
-.is-intro [data-zone] > :nth-child(4) { animation-delay: 530ms; }
-.is-intro [data-zone] > :nth-child(n + 5) { animation-delay: 580ms; }
+.is-intro .start { animation-delay: 1250ms; }
+.is-intro [data-zone] > * { animation-delay: 1000ms; }
+.is-intro [data-zone] > :nth-child(2) { animation-delay: 1060ms; }
+.is-intro [data-zone] > :nth-child(3) { animation-delay: 1120ms; }
+.is-intro [data-zone] > :nth-child(4) { animation-delay: 1180ms; }
+.is-intro [data-zone] > :nth-child(n + 5) { animation-delay: 1240ms; }
 .is-out .app,
 .is-out [data-zone] > *,
 .is-out .start { animation-play-state: paused; }
