@@ -46,6 +46,14 @@ pub(crate) fn apply_bar_size(app: &AppHandle, size: u32, reserve: bool) {
         let _ = bar.set_zoom(appbar::bar_zoom(size));
     }
     appbar::set_bar_size(size, reserve);
+    // Widget panels already made take the new zoom; new ones zoom as they're
+    // made (panels/flyout.rs). None is open now (they close when Settings
+    // takes focus), and the next one sizes itself to the new zoom as it opens.
+    for label in crate::panels::flyout::SCALED_PANELS {
+        if let Some(panel) = app.get_webview_window(label) {
+            let _ = panel.set_zoom(appbar::bar_zoom(size));
+        }
+    }
 }
 
 /// Settings › Dock › Size: dragging previews it (`save` false, only the bar
