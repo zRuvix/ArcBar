@@ -134,6 +134,7 @@ export function LiquidGlass({
   className = "",
   fallbackBackground = "rgba(0, 0, 0, 0.28)",
   onSettled,
+  wallpaper = true,
   children,
 }: {
   filterId: string;
@@ -144,6 +145,8 @@ export function LiquidGlass({
    *  or plain because there's no wallpaper to show. Heavy first-time work
    *  (decoding the wallpaper, building the map) is done by then. */
   onSettled?: () => void;
+  /** Show the desktop wallpaper through the glass (default); false = the tint alone. */
+  wallpaper?: boolean;
   children: ReactNode;
 }) {
   const glassRef = useRef<HTMLDivElement | null>(null);
@@ -151,7 +154,8 @@ export function LiquidGlass({
   const [map, setMap] = useState<ReturnType<typeof refractionMap>>(null);
   const [backdrop, setBackdrop] = useState<CSSProperties | null>(null);
   const [room, setRoom] = useState<Room | null>(null);
-  const { wall, settled: wallSettled } = useWallpaperState();
+  const { wall: found, settled: wallSettled } = useWallpaperState();
+  const wall = wallpaper ? found : null;
   const [hovering, setHovering] = useState(false);
   const [prefersReducedMotion] = useState(
     () => typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches,
@@ -201,8 +205,11 @@ export function LiquidGlass({
     const win = getCurrentWindow();
     const place = async () => {
       try {
-        const [pos, sf, mon] = await Promise.all([win.innerPosition(), win.scaleFactor(), primaryMonitor()]);
+        const [pos, mon] = await Promise.all([win.innerPosition(), primaryMonitor()]);
         if (!alive || !mon) return;
+        // Device px per CSS px, page zoom included (the bar's size zooms it),
+        // so the wallpaper lines up at any bar size.
+        const sf = window.devicePixelRatio || 1;
         const r = wallpaperRect(wall, {
           x: mon.position.x,
           y: mon.position.y,
@@ -244,8 +251,11 @@ export function LiquidGlass({
     };
     place();
     const unlisten = [win.onMoved(place), win.onResized(place), win.onScaleChanged(place)];
+    // A new page zoom changes the pixel ratio without moving the window.
+    window.addEventListener("resize", place);
     return () => {
       alive = false;
+      window.removeEventListener("resize", place);
       unlisten.forEach((p) => p.then((f) => f()).catch(() => {}));
     };
   }, [wall, margin, size.width, size.height]);

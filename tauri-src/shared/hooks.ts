@@ -140,6 +140,8 @@ export type Appearance = {
   app_gap: number;
   /** The Start button's artwork (bar/StartIcons.tsx). */
   start_icon: string;
+  /** Widgets and their panels show the wallpaper behind them (plain glass when off). */
+  widget_wallpaper: boolean;
 };
 export const DEFAULT_APPEARANCE: Appearance = {
   style: "liquid",
@@ -151,6 +153,7 @@ export const DEFAULT_APPEARANCE: Appearance = {
   app_spacing: "normal",
   app_gap: 8,
   start_icon: "classic",
+  widget_wallpaper: true,
 };
 
 /** Dock style, accent and icon tiles, synced across windows. */

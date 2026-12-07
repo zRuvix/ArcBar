@@ -63,6 +63,9 @@ pub struct Appearance {
     pub app_gap: Option<u32>,
     /// The Start button's artwork: one of `START_ICONS`.
     pub start_icon: String,
+    /// Widgets on the bar and their panels show the desktop wallpaper behind
+    /// them; off = plain tinted glass.
+    pub widget_wallpaper: bool,
 }
 
 /// Start button artwork Settings offers: tauri-src/public/start-icons/<id>.svg.
@@ -91,6 +94,7 @@ pub struct AppearancePatch {
     app_spacing: Option<String>,
     app_gap: Option<u32>,
     start_icon: Option<String>,
+    widget_wallpaper: Option<bool>,
 }
 
 impl AppearancePatch {
@@ -103,12 +107,13 @@ impl AppearancePatch {
         if let Some(spacing) = self.app_spacing { appearance.app_spacing = spacing; }
         if let Some(gap) = self.app_gap { appearance.app_gap = Some(gap.min(MAX_APP_GAP)); }
         if let Some(icon) = self.start_icon.filter(|i| START_ICONS.contains(&i.as_str())) { appearance.start_icon = icon; }
+        if let Some(on) = self.widget_wallpaper { appearance.widget_wallpaper = on; }
     }
 }
 
 impl Default for Appearance {
     fn default() -> Self {
-        Appearance { style: "liquid".into(), accent: "#0a84ff".into(), app_tiles: true, own_panel: true, own_quick: true, own_toasts: false, app_spacing: "normal".into(), app_gap: Some(DEFAULT_APP_GAP), start_icon: "classic".into() }
+        Appearance { style: "liquid".into(), accent: "#0a84ff".into(), app_tiles: true, own_panel: true, own_quick: true, own_toasts: false, app_spacing: "normal".into(), app_gap: Some(DEFAULT_APP_GAP), start_icon: "classic".into(), widget_wallpaper: true }
     }
 }
 
@@ -145,6 +150,20 @@ pub fn place_pin(pinned: &mut Vec<String>, path: String, before: Option<&str>) -
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn widget_wallpaper_is_on_for_old_files_and_patches() {
+        let old: Appearance = serde_json::from_str(r#"{"style":"frost"}"#).unwrap();
+        assert!(old.widget_wallpaper);
+        let mut look = Appearance::default();
+        let off: AppearancePatch = serde_json::from_str(r#"{"widget_wallpaper":false}"#).unwrap();
+        off.apply(&mut look);
+        assert!(!look.widget_wallpaper);
+        // A patch without it leaves it alone.
+        let other: AppearancePatch = serde_json::from_str(r##"{"accent":"#ff0000"}"##).unwrap();
+        other.apply(&mut look);
+        assert!(!look.widget_wallpaper);
+    }
 
     #[test]
     fn moving_one_pin_keeps_other_pins() {

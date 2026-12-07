@@ -3,6 +3,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { BarResize } from "./BarResize";
 import { LiquidGlass } from "../components/LiquidGlass";
 import { useAppearance, useEdge } from "../shared/hooks";
+import { useWallpaperBackdrop } from "../shared/wallpaper";
 import { APPS_READY, AppsWidget, StartWidget, appsAnnounced } from "./Taskbar";
 import { WidgetLayout } from "./WidgetLayout";
 import "./Bar.css";
@@ -20,6 +21,8 @@ const READY_CAP_MS = 1500;
 export default function Bar() {
   const { edge } = useEdge();
   const [look] = useAppearance();
+  // Settings › Appearance › Wallpaper behind widgets (Bar.css paints it).
+  const wallpaper = useWallpaperBackdrop(look.widget_wallpaper);
 
   // First open: the opening (below) waits until it can run without a hitch.
   // The apps and their icons are in, the glass has finished its heavy first
@@ -157,11 +160,12 @@ export default function Bar() {
         !shown && "is-out",
         intro && "is-intro",
         !look.app_tiles && "bare-apps",
+        wallpaper && "widget-wallpaper",
       ]
         .filter(Boolean)
         .join(" ")}
       data-style={look.style}
-      style={{ "--focus": look.accent, "--app-gap": `${look.app_gap ?? 8}px` } as CSSProperties}
+      style={{ ...wallpaper, "--focus": look.accent, "--app-gap": `${look.app_gap ?? 8}px` } as CSSProperties}
       onContextMenu={(e) => {
         e.preventDefault();
         invoke("show_menu");

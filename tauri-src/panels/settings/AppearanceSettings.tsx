@@ -135,6 +135,14 @@ export function AppearanceSettings({ look, setLook }: { look: Appearance; setLoo
           if (v !== look.app_gap) setLook({ app_gap: v });
         }}
       />
+
+      <h3>Widgets</h3>
+      <Toggle
+        label="Wallpaper behind widgets"
+        hint="Widgets on the bar and their panels show your wallpaper, as if cut out of it. Off gives them plain glass."
+        on={look.widget_wallpaper}
+        onChange={(v) => setLook({ widget_wallpaper: v })}
+      />
     </div>
   );
 }

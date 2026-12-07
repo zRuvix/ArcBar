@@ -48,10 +48,17 @@ export function WidgetPanel({ panel, title, logo, actions, onOpen, children }: {
   }, [panel]);
 
   // The bar's own liquid glass (the wallpaper behind the window, bent at the
-  // rim), tinted by the bar's theme; the panel sits on it.
+  // rim), tinted by the bar's theme; the panel sits on it. Settings ›
+  // Appearance › Wallpaper behind widgets off: the tint alone.
   return (
     <div className="widget-panel-shell" data-style={look.style} style={{ "--focus": look.accent } as CSSProperties}>
-      <LiquidGlass filterId={`arcbar-${panel}-glass`} radius={18} className="widget-panel-glass" fallbackBackground="var(--slab)">
+      <LiquidGlass
+        filterId={`arcbar-${panel}-glass`}
+        radius={18}
+        className="widget-panel-glass"
+        fallbackBackground="var(--slab)"
+        wallpaper={look.widget_wallpaper}
+      >
     <section className="widget-panel" role="dialog" aria-label={title} ref={root}>
       <header className="widget-panel-header">
         {logo && <span className="widget-panel-logo">{logo}</span>}

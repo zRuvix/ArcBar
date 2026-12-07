@@ -542,6 +542,24 @@
 .bar.is-moving-widget,
 .bar.is-moving-widget * { cursor: grabbing; }
 
+/* ------------------------------------------------------------- wallpaper behind widgets */
+/* Settings › Appearance › Wallpaper behind widgets: each widget shows the
+   slice of the desktop wallpaper where it sits, as if cut out of it, under the
+   usual frosted sheen. The image is fixed to the window (Bar.tsx and
+   shared/wallpaper.ts line it up with the real desktop), so a widget being
+   dragged slides over the wallpaper rather than carrying it along. It's one
+   still image, not a live blur, so it costs nothing to keep on screen. */
+.stage.widget-wallpaper [data-widget] .cell {
+  background-image:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0.04)),
+    var(--wall-image);
+  background-size: auto, var(--wall-size);
+  background-position: 0 0, var(--wall-pos);
+  background-repeat: no-repeat, var(--wall-repeat);
+  background-attachment: scroll, fixed;
+  backdrop-filter: none;
+}
+
 /* ------------------------------------------------------------- resize grips */
 
 /* Each end of the bar: drag to make the bar longer or shorter. A short pill
