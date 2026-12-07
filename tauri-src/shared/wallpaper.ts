@@ -8,11 +8,26 @@ export type Wallpaper = { url: string; width: number; height: number; fit: Wallp
  *  changes. `null` for a solid-colour background, while a live wallpaper
  *  plays (the glass is then plainly see-through), or outside Tauri. */
 export function useWallpaper(): Wallpaper | null {
+  return useWallpaperState().wall;
+}
+
+/** `useWallpaper`, plus `settled`: true once the first look has finished
+ *  (found a wallpaper, found none, or failed), so a caller can tell "no
+ *  wallpaper" from "not loaded yet". */
+export function useWallpaperState(): { wall: Wallpaper | null; settled: boolean } {
   const [wall, setWall] = useState<Wallpaper | null>(null);
+  const [settled, setSettled] = useState(false);
   useEffect(() => {
     let alive = true;
     let lastKey: string | null = null;
     const tick = async () => {
+      try {
+        await look();
+      } finally {
+        if (alive) setSettled(true);
+      }
+    };
+    const look = async () => {
       try {
         const info = await invoke<{ key: string; fit: WallpaperFit }>("wallpaper_info");
         if (info.key === lastKey) return;
@@ -42,7 +57,7 @@ export function useWallpaper(): Wallpaper | null {
       window.clearInterval(id);
     };
   }, []);
-  return wall;
+  return { wall, settled };
 }
 
 /** Where Windows draws the image, in physical screen pixels, for a monitor. */

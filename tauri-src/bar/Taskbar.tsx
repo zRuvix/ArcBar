@@ -15,6 +15,9 @@ import {
 
 /** Fired on window once the app row has its apps and icons (first open). */
 export const APPS_READY = "arcbar-apps-ready";
+let announced = false;
+/** Whether APPS_READY has fired, for a listener that may have come too late. */
+export const appsAnnounced = () => announced;
 
 /** Start button: click opens Start, click again closes it (handled in Rust).
  *  Its artwork is picked in Settings › Appearance (StartIcons.tsx). */
@@ -48,6 +51,7 @@ export function AppsWidget() {
     const announce = () => {
       if (announced.current) return;
       announced.current = true;
+      markAnnounced();
       window.dispatchEvent(new Event(APPS_READY));
     };
     if (items.every((a) => icons[a.path] !== undefined)) return announce();
@@ -411,6 +415,10 @@ export function AppsWidget() {
       </div>
     </div>
   );
+}
+
+function markAnnounced() {
+  announced = true;
 }
 
 /** A drag in progress on the app row (pixel offsets along the row). */

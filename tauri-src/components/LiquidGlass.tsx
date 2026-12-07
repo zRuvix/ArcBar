@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { CSSProperties, ReactNode } from "react";
 import { getCurrentWindow, primaryMonitor } from "@tauri-apps/api/window";
-import { useWallpaper, wallpaperRect } from "../shared/wallpaper";
+import { useWallpaperState, wallpaperRect } from "../shared/wallpaper";
 import "./dock.css";
 
 // Liquid glass for a transparent desktop window.
@@ -133,12 +133,17 @@ export function LiquidGlass({
   radius,
   className = "",
   fallbackBackground = "rgba(0, 0, 0, 0.28)",
+  onSettled,
   children,
 }: {
   filterId: string;
   radius: number;
   className?: string;
   fallbackBackground?: string;
+  /** Called once the glass looks the way it will: refracting the wallpaper,
+   *  or plain because there's no wallpaper to show. Heavy first-time work
+   *  (decoding the wallpaper, building the map) is done by then. */
+  onSettled?: () => void;
   children: ReactNode;
 }) {
   const glassRef = useRef<HTMLDivElement | null>(null);
@@ -146,7 +151,7 @@ export function LiquidGlass({
   const [map, setMap] = useState<ReturnType<typeof refractionMap>>(null);
   const [backdrop, setBackdrop] = useState<CSSProperties | null>(null);
   const [room, setRoom] = useState<Room | null>(null);
-  const wall = useWallpaper();
+  const { wall, settled: wallSettled } = useWallpaperState();
   const [hovering, setHovering] = useState(false);
   const [prefersReducedMotion] = useState(
     () => typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches,
@@ -246,6 +251,15 @@ export function LiquidGlass({
   }, [wall, margin, size.width, size.height]);
 
   const refracting = backdrop !== null && map !== null;
+
+  const settledOnce = useRef(false);
+  const onSettledRef = useRef(onSettled);
+  onSettledRef.current = onSettled;
+  useEffect(() => {
+    if (settledOnce.current || !(refracting || (wallSettled && !wall))) return;
+    settledOnce.current = true;
+    onSettledRef.current?.();
+  }, [refracting, wallSettled, wall]);
   const style: CSSProperties = {
     borderRadius: radius,
     boxShadow: hovering
