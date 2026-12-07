@@ -582,24 +582,33 @@
    end, comes in as the opening reaches it. Nothing moves until the bar is on
    its way (.is-out holds them). */
 
-/* Timed to the opening (1.8 s, Bar.tsx): the bar pops up by 0.45 s, then
-   opens out until 1.8 s. Apps, just left of the middle, come in from 0.65 s,
-   one after another outwards; the widgets, further right, from 1 s; the Start
-   button, at the far end, last. */
+/* Timed to the opening (Bar.tsx): the bar fades in over its stand-in from
+   1.45 s, and its contents settle in as it does. Apps first, one after
+   another outwards; then the Start button; the widgets last. */
 .is-intro .app:not(.is-vanishing) {
-  animation: app-intro 640ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
-  animation-delay: calc(650ms + min(var(--i, 0), 14) * 45ms);
+  animation: app-intro 600ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  animation-delay: calc(1500ms + min(var(--i, 0), 14) * 35ms);
 }
 .is-intro [data-zone] > *,
 .is-intro .start {
-  animation: item-intro 680ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  animation: item-intro 620ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
 }
-.is-intro .start { animation-delay: 1250ms; }
-.is-intro [data-zone] > * { animation-delay: 1000ms; }
-.is-intro [data-zone] > :nth-child(2) { animation-delay: 1060ms; }
-.is-intro [data-zone] > :nth-child(3) { animation-delay: 1120ms; }
-.is-intro [data-zone] > :nth-child(4) { animation-delay: 1180ms; }
-.is-intro [data-zone] > :nth-child(n + 5) { animation-delay: 1240ms; }
+.is-intro .start { animation-delay: 1540ms; }
+.is-intro [data-zone] > * { animation-delay: 1600ms; }
+.is-intro [data-zone] > :nth-child(2) { animation-delay: 1650ms; }
+.is-intro [data-zone] > :nth-child(3) { animation-delay: 1700ms; }
+.is-intro [data-zone] > :nth-child(4) { animation-delay: 1750ms; }
+.is-intro [data-zone] > :nth-child(n + 5) { animation-delay: 1800ms; }
+
+/* The opening's stand-in (Bar.tsx): the glass's shape in the theme's tint and
+   nothing else, so it costs almost nothing to animate. */
+.intro-shape {
+  position: absolute;
+  pointer-events: none;
+  background: var(--slab);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12);
+  will-change: transform, opacity, clip-path;
+}
 .is-out .app,
 .is-out [data-zone] > *,
 .is-out .start { animation-play-state: paused; }
