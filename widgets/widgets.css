@@ -305,3 +305,142 @@
 .spotify-expanded .spotify-controls button { width: 32px; height: 30px; background: var(--pane); }
 .spotify-expanded .spotify-controls button:hover,
 .spotify-expanded .spotify-controls button:focus-visible { background: var(--pane-hover); }
+
+/* ------------------------------------------------------------- more clocks */
+/* widgets/builtin/Clocks.tsx: the same frosted pill as the other widgets.
+   Every style comes with and without the date. */
+.clock-x { gap: 10px; padding: 0 14px; color: var(--ink); }
+.clock-x-date { display: flex; flex-direction: column; align-items: flex-end; gap: 3px; line-height: 1; }
+.clock-x-date .eyebrow { font-size: 10px; letter-spacing: 0.06em; }
+.clock-x-md { font-size: 12.5px; font-weight: 600; white-space: nowrap; }
+
+/* Digital: seven-segment digits; unlit segments stay faintly visible. */
+.seg-time { display: flex; align-items: center; gap: 2px; }
+.seg-digit { width: 14px; height: 26px; }
+.seg-digit path { fill: rgba(255, 255, 255, 0.08); }
+.seg-digit path.is-lit { fill: currentColor; }
+.seg-colon {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  margin: 0 2px;
+  transition: opacity 0.2s var(--ease);
+}
+.seg-colon i { width: 3px; height: 3px; border-radius: 1px; background: currentColor; }
+.seg-colon.is-off { opacity: 0.25; }
+.seg-side { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; line-height: 1; }
+.seg-period { font-size: 10px; font-weight: 700; letter-spacing: 0.04em; color: var(--ink-dim); }
+.seg-seconds { font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--focus, var(--accent, #0a84ff)); }
+
+/* Analog: a dial with ticks and three hands; with the date, the day beside. */
+.clock-analog { gap: 9px; padding: 0 10px; }
+.analog-face { width: 42px; height: 42px; flex: none; }
+.analog-dial { fill: rgba(255, 255, 255, 0.1); stroke: rgba(255, 255, 255, 0.22); stroke-width: 1; }
+.analog-tick { stroke: rgba(255, 255, 255, 0.45); stroke-width: 1; stroke-linecap: round; }
+.analog-tick.is-major { stroke: var(--ink); stroke-width: 1.6; }
+.analog-hour { stroke: var(--ink); stroke-width: 2.6; stroke-linecap: round; }
+.analog-minute { stroke: var(--ink); stroke-width: 1.8; stroke-linecap: round; }
+.analog-second { stroke: var(--focus, var(--accent, #0a84ff)); stroke-width: 1; stroke-linecap: round; }
+.analog-pin { fill: var(--focus, var(--accent, #0a84ff)); }
+.analog-date { display: flex; flex-direction: column; align-items: center; gap: 2px; padding-right: 4px; line-height: 1; }
+.analog-date .eyebrow { font-size: 10px; letter-spacing: 0.06em; }
+.analog-day { font-size: 17px; font-weight: 700; font-variant-numeric: tabular-nums; }
+
+/* Flip: dark cards split by a hinge. A changed digit's old top leaf folds
+   down and away, then its new bottom leaf folds into place. */
+.flip-time { display: flex; align-items: center; gap: 6px; }
+.flip-pair { display: flex; gap: 2px; }
+.flip-card {
+  position: relative;
+  width: 19px;
+  height: 30px;
+  perspective: 120px;
+  font-family: "Segoe UI Variable Display", "Segoe UI", sans-serif;
+  font-size: 22px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 30px;
+  text-align: center;
+  color: #f5f5f7;
+}
+.flip-half {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 50%;
+  overflow: hidden;
+  background: linear-gradient(180deg, #2c2c30, #1f1f23);
+  backface-visibility: hidden;
+}
+.flip-half > span { position: absolute; left: 0; right: 0; height: 200%; }
+.flip-top { top: 0; border-radius: 4px 4px 0 0; }
+.flip-top > span { top: 0; }
+.flip-bottom { bottom: 0; border-radius: 0 0 4px 4px; background: linear-gradient(180deg, #232327, #1a1a1d); }
+.flip-bottom > span { bottom: 0; }
+/* The hinge. */
+.flip-card::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(50% - 0.5px);
+  height: 1px;
+  background: rgba(0, 0, 0, 0.55);
+  z-index: 3;
+}
+.flip-leaves { position: absolute; inset: 0; z-index: 2; }
+.flip-out { transform-origin: 50% 100%; animation: flip-out 0.26s cubic-bezier(0.55, 0, 0.9, 0.4) both; }
+.flip-in { transform-origin: 50% 0; animation: flip-in 0.3s cubic-bezier(0.1, 0.6, 0.4, 1) 0.26s both; }
+@keyframes flip-out { to { transform: rotateX(-90deg); } }
+@keyframes flip-in { from { transform: rotateX(90deg); } }
+.flip-period { margin-left: 2px; font-size: 10px; font-weight: 700; letter-spacing: 0.04em; color: var(--ink-dim); }
+
+/* Typefaces: the time large; with the date, the day small beneath. All ship
+   with Windows. */
+.clock-font {
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 2px;
+  line-height: 1;
+}
+.font-time { display: flex; align-items: baseline; gap: 4px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.font-time small { font-size: 0.45em; font-weight: 700; letter-spacing: 0.04em; opacity: 0.7; }
+.font-day { font-size: 10.5px; font-weight: 600; color: var(--ink-dim); white-space: nowrap; }
+
+.clock-font--condensed .font-time {
+  font-family: "Bahnschrift", "Segoe UI Variable Display", sans-serif;
+  font-stretch: condensed;
+  font-weight: 700;
+  font-size: 27px;
+  letter-spacing: 0.01em;
+}
+.clock-font--condensed .font-day { font-family: "Bahnschrift", sans-serif; text-transform: uppercase; letter-spacing: 0.08em; }
+
+.clock-font--serif .font-time {
+  font-family: Georgia, "Cambria", serif;
+  font-style: italic;
+  font-weight: 400;
+  font-size: 24px;
+}
+.clock-font--serif .font-day { font-family: Georgia, serif; font-style: italic; font-weight: 400; font-size: 11px; }
+
+.clock-font--mono .font-time {
+  font-family: "Cascadia Mono", "Cascadia Code", Consolas, monospace;
+  font-weight: 600;
+  font-size: 20px;
+  letter-spacing: -0.02em;
+}
+.clock-font--mono .font-day { font-family: "Cascadia Mono", Consolas, monospace; font-weight: 400; text-transform: uppercase; }
+
+.clock-font--handwritten .font-time {
+  font-family: "Ink Free", "Segoe Print", cursive;
+  font-weight: 400;
+  font-size: 26px;
+}
+.clock-font--handwritten .font-day { font-family: "Ink Free", "Segoe Print", cursive; font-size: 12px; font-weight: 400; }
+
+@media (prefers-reduced-motion: reduce) {
+  .flip-out,
+  .flip-in { animation-duration: 1ms; animation-delay: 0s; }
+}

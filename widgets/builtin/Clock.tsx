@@ -14,13 +14,15 @@ const DEMO_TIME = new Date(2026, 0, 4, 9, 41);
 
 function LiveClock() {
   const now = useClock();
+  const openToday = useOpenToday();
+  return <ClockFace now={now} onClick={openToday} />;
+}
+
+/** What clicking any clock does: Arcbar's Today panel, or Windows'
+ *  notification centre if that's chosen in Settings. */
+export function useOpenToday() {
   const [look] = useAppearance();
-  return (
-    <ClockFace
-      now={now}
-      onClick={() => (look.own_panel ? invoke("toggle_today") : invoke("system_panel", { kind: "notifications" }))}
-    />
-  );
+  return () => (look.own_panel ? invoke("toggle_today") : invoke("system_panel", { kind: "notifications" }));
 }
 
 function ClockFace({ now, onClick }: { now: Date; onClick?: () => void }) {

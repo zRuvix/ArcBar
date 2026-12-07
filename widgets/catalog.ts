@@ -3,6 +3,7 @@ import { LIMIT_PROVIDERS, isLimitProvider } from "./aiLimits";
 import { AiLimitWidget } from "./builtin/AiLimits";
 import { BatteryWidget } from "./builtin/Battery";
 import { ClockWidget } from "./builtin/Clock";
+import { MORE_CLOCKS } from "./builtin/Clocks";
 import { ControlButton } from "./builtin/ControlButton";
 import { FocusWidget } from "./builtin/Focus";
 import { NetworkWidget } from "./builtin/Network";
@@ -28,6 +29,7 @@ export const builtinWidgets: readonly BuiltinWidget[] = [
   { id: "tray", name: "Control button", description: "Opens the Quick panel.", category: "system", view: ControlButton, default: true },
   { id: "battery", name: "Battery", description: "Battery level and charging on PCs with a battery.", category: "system", view: BatteryWidget, default: true },
   { id: "clock", name: "Clock", description: "Day, date and time. Click for the Today panel.", category: "clocks", view: ClockWidget, default: true },
+  ...MORE_CLOCKS,
   { id: "spotify", name: "Spotify", description: "The song that's playing, with playback controls.", category: "media", view: SpotifyWidget },
   { id: "system", name: "System stats", description: "CPU and memory use. Click to open Task Manager.", category: "system", view: SystemWidget },
   { id: "network", name: "Network speed", description: "Download and upload speed.", category: "system", view: NetworkWidget },

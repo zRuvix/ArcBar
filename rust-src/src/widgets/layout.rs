@@ -14,7 +14,14 @@ pub struct WidgetPlace {
 }
 
 /// Widgets you add and remove in Settings.
-const WIDGET_KINDS: &[&str] = &["spotify", "system", "network", "focus"];
+const WIDGET_KINDS: &[&str] = &[
+    "spotify", "system", "network", "focus",
+    // More clocks (widgets/builtin/Clocks.tsx): each style with and without the date.
+    "digital-clock", "digital-clock-date", "analog-clock", "analog-clock-date",
+    "flip-clock", "flip-clock-date", "condensed-clock", "condensed-clock-date",
+    "serif-clock", "serif-clock-date", "mono-clock", "mono-clock-date",
+    "handwritten-clock", "handwritten-clock-date",
+];
 const LIMIT_WIDGETS: [&str; 4] = ["claude-limits", "codex-limits", "grok-limits", "antigravity-limits"];
 /// Items on the bar by default, in their default order at the right end.
 /// Like any widget they can be moved or removed (and added back) in Settings.
@@ -132,6 +139,19 @@ mod tests {
         let migrated = settings.widgets.clone();
         normalize(&mut settings);
         assert_eq!(settings.widgets, migrated);
+    }
+
+    #[test]
+    fn the_new_clocks_can_be_added() {
+        let mut s = Settings { widgets: Vec::new(), ..Settings::default() };
+        for style in ["digital", "analog", "flip", "condensed", "serif", "mono", "handwritten"] {
+            for kind in [format!("{style}-clock"), format!("{style}-clock-date")] {
+                assert!(is_shipped_widget(&kind), "{kind}");
+                add_widget(&mut s, &kind);
+            }
+        }
+        normalize(&mut s);
+        assert!(s.widgets.iter().any(|w| w.kind == "analog-clock"), "normalize keeps them");
     }
 
     #[test]
