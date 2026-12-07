@@ -96,6 +96,7 @@ pub fn run() {
             bar::set_hide_taskbar,
             widgets::get_widget_state,
             bar::set_side_gap,
+            bar::set_bar_size,
             bar::get_side_gap,
             widgets::add_widget,
             widgets::remove_widget,
@@ -136,6 +137,8 @@ pub fn run() {
 
             let bar = app.get_webview_window("bar").expect("bar window missing");
             appbar::set_side_gap(cfg.side_gap);
+            // Size before registering, so the first strip is already right.
+            bar::apply_bar_size(app.handle(), cfg.bar_size, false);
             appbar::register(&bar, cfg.edge)?;
             // Anything that asks the bar to close (Windows shutting down, a
             // polite `taskkill`) quits Arcbar properly, so the Windows taskbar

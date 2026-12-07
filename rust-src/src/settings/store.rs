@@ -32,6 +32,7 @@ fn read(path: &Path) -> io::Result<Settings> {
         s.appearance.style = "liquid".into();
     }
     s.side_gap = appbar::clamp_side_gap(s.side_gap);
+    s.bar_size = appbar::clamp_bar_size(s.bar_size);
     if !matches!(s.appearance.app_spacing.as_str(), "normal" | "compact") {
         s.appearance.app_spacing = "normal".into();
     }
@@ -141,6 +142,19 @@ mod tests {
     }
 
     #[test]
+    fn bar_size_defaults_for_old_files_and_stays_in_range() {
+        let path = TestFile::new();
+        fs::write(&path.0, r#"{"edge":"top"}"#).unwrap();
+        assert_eq!(read(&path.0).unwrap().bar_size, appbar::DEFAULT_BAR_SIZE);
+        fs::write(&path.0, r#"{"bar_size":4000}"#).unwrap();
+        assert_eq!(read(&path.0).unwrap().bar_size, appbar::MAX_BAR_SIZE);
+        fs::write(&path.0, r#"{"bar_size":3}"#).unwrap();
+        assert_eq!(read(&path.0).unwrap().bar_size, appbar::MIN_BAR_SIZE);
+        update_file(&path.0, |s| { s.bar_size = 64; Ok(()) }).unwrap();
+        assert_eq!(read(&path.0).unwrap().bar_size, 64);
+    }
+
+    #[test]
     fn failed_save_leaves_the_previous_settings_readable() {
         let path = TestFile::new();
         update_file(&path.0, |s| { s.edge = Edge::Bottom; Ok(()) }).unwrap();
@@ -164,8 +178,11 @@ mod tests {
         let loaded = read(&path.0).unwrap();
 
         assert_eq!(loaded.installed_widgets[0].id, "example.utc-clock");
-        assert!(loaded.widgets.iter().any(|place| place.kind == "example.utc-clock" && place.zone == "left"));
-        assert!(loaded.widgets.iter().any(|place| place.kind == "clock" && place.zone == "center"));
+        // Widgets load packed into one group, in the order they showed in:
+        // the one moved to "left" first, then "center", then the rest.
+        assert!(loaded.widgets.iter().all(|place| place.zone == "right"));
+        assert_eq!(loaded.widgets[0].kind, "example.utc-clock");
+        assert_eq!(loaded.widgets[1].kind, "clock");
         assert!(!loaded.widgets.iter().any(|place| place.kind == "tray"));
     }
 }

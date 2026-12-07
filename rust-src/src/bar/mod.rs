@@ -5,7 +5,7 @@ pub(crate) mod taskbar;
 
 use self::appbar::Edge;
 use crate::settings;
-use tauri::{AppHandle, Emitter};
+use tauri::{AppHandle, Emitter, Manager};
 
 #[tauri::command]
 pub(crate) fn get_edge() -> Edge {
@@ -28,11 +28,39 @@ pub(crate) fn set_edge(app: AppHandle, edge: Edge) -> Result<(), String> {
 pub(crate) struct Dock {
     edge: Edge,
     hide_taskbar: bool,
+    /// Bar height in logical pixels (`appbar::MIN_BAR_SIZE`–`MAX_BAR_SIZE`).
+    size: u32,
 }
 
 #[tauri::command]
 pub(crate) fn get_dock() -> Dock {
-    Dock { edge: appbar::current_edge(), hide_taskbar: taskbar::is_hidden() }
+    Dock { edge: appbar::current_edge(), hide_taskbar: taskbar::is_hidden(), size: appbar::bar_size() }
+}
+
+/// Size the bar: its window, the screen strip it reserves and the zoom of its
+/// page, together. The one place that does, so they never disagree.
+pub(crate) fn apply_bar_size(app: &AppHandle, size: u32, reserve: bool) {
+    let size = appbar::clamp_bar_size(size);
+    // Zoom first, so a shrinking bar never shows its page cut off.
+    if let Some(bar) = app.get_webview_window("bar") {
+        let _ = bar.set_zoom(appbar::bar_zoom(size));
+    }
+    appbar::set_bar_size(size, reserve);
+}
+
+/// Settings › Dock › Size: dragging previews it (`save` false, only the bar
+/// window changes); the release saves it and reserves the new strip.
+#[tauri::command]
+pub(crate) fn set_bar_size(app: AppHandle, size: u32, save: bool) -> Result<(), String> {
+    let size = appbar::clamp_bar_size(size);
+    if save {
+        settings::update(&app, |s| s.bar_size = size)?;
+    }
+    apply_bar_size(&app, size, save);
+    if save {
+        let _ = app.emit("dock-changed", ());
+    }
+    Ok(())
 }
 
 #[tauri::command]

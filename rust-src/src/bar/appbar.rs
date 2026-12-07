@@ -3,7 +3,10 @@
 //! An AppBar reserves a strip of the screen, so maximized windows stop at the
 //! bar instead of going underneath it. Works on the top or bottom edge.
 
-use std::sync::Mutex;
+use std::sync::{
+    atomic::{AtomicU32, Ordering},
+    Mutex,
+};
 
 use serde::{Deserialize, Serialize};
 use tauri::WebviewWindow;
@@ -24,8 +27,53 @@ use windows::Win32::{
     },
 };
 
-/// Bar thickness in logical pixels (scaled by DPI).
-pub const BAR_HEIGHT: u32 = 80;
+/// Bar thickness in logical pixels (scaled by DPI) unless Settings › Dock
+/// changes it. The bar's page is drawn for this height; other sizes zoom the
+/// page (`bar_zoom`), so everything on the bar scales together.
+pub const DEFAULT_BAR_SIZE: u32 = 80;
+pub const MIN_BAR_SIZE: u32 = 56;
+pub const MAX_BAR_SIZE: u32 = 104;
+static BAR_SIZE: AtomicU32 = AtomicU32::new(DEFAULT_BAR_SIZE);
+
+pub fn clamp_bar_size(size: u32) -> u32 {
+    size.clamp(MIN_BAR_SIZE, MAX_BAR_SIZE)
+}
+
+pub fn bar_size() -> u32 {
+    BAR_SIZE.load(Ordering::Relaxed)
+}
+
+/// The bar page's zoom for `size`: its layout is drawn for `DEFAULT_BAR_SIZE`.
+pub fn bar_zoom(size: u32) -> f64 {
+    clamp_bar_size(size) as f64 / DEFAULT_BAR_SIZE as f64
+}
+
+/// Use `size` from now on; before `register`, just remember it.
+/// `reserve`: ask the shell for the new strip too (maximized windows move).
+/// Without it only the bar window changes, for a live preview while the size
+/// is being dragged; the strip follows on release.
+pub fn set_bar_size(size: u32, reserve: bool) {
+    let size = clamp_bar_size(size);
+    BAR_SIZE.store(size, Ordering::Relaxed);
+    if reserve {
+        return reposition();
+    }
+    let (Some(state), Some(strip)) = (snapshot(), *STRIP.lock().unwrap()) else { return };
+    let hwnd = HWND(state.hwnd as _);
+    let height = scaled_height(hwnd);
+    let mut rc = strip;
+    match state.edge {
+        Edge::Top => rc.bottom = rc.top + height,
+        Edge::Bottom => rc.top = rc.bottom - height,
+    }
+    place(hwnd, rc);
+}
+
+/// The bar's height in device pixels on `hwnd`'s display.
+fn scaled_height(hwnd: HWND) -> i32 {
+    let dpi = unsafe { GetDpiForWindow(hwnd) }.max(96);
+    (bar_size() * dpi / 96) as i32
+}
 
 /// Empty space at each end of the bar, as a fraction of the screen width
 /// (the same at both ends, so the bar stays centred). Dragging either end of
@@ -180,8 +228,7 @@ fn reposition() {
             return;
         }
 
-        let dpi = GetDpiForWindow(hwnd).max(96);
-        let height = (BAR_HEIGHT * dpi / 96) as i32;
+        let height = scaled_height(hwnd);
 
         let mut abd = new_abd(hwnd);
         abd.uEdge = match state.edge {

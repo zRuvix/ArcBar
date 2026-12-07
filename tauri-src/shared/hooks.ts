@@ -164,10 +164,11 @@ export function useAppearance() {
   return [look, save] as const;
 }
 
-export type Dock = { edge: Edge; hide_taskbar: boolean };
+/** `size`: the bar's height in px (56–104; 80 is the default). */
+export type Dock = { edge: Edge; hide_taskbar: boolean; size: number };
 
 export function useDock() {
-  const [dock, setDock] = useState<Dock>({ edge: "top", hide_taskbar: true });
+  const [dock, setDock] = useState<Dock>({ edge: "top", hide_taskbar: true, size: 80 });
   const refresh = () => invoke<Dock>("get_dock").then(setDock).catch(() => {});
   useEffect(() => {
     refresh();

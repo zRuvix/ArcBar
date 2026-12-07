@@ -487,11 +487,12 @@ function Check() {
 /* ------------------------------------------------------------- slider */
 
 /** A labelled range with its value; drags preview live and save on release. */
-function Slider({
+export function Slider({
   label,
   hint,
   min,
   max,
+  step = 1,
   value,
   unit,
   onDraft,
@@ -501,6 +502,7 @@ function Slider({
   hint?: string;
   min: number;
   max: number;
+  step?: number;
   value: number;
   unit: string;
   onDraft: (v: number) => void;
@@ -518,7 +520,7 @@ function Slider({
         className="ap-range"
         min={min}
         max={max}
-        step={1}
+        step={step}
         value={value}
         style={{ "--pct": `${pct}%` } as CSSProperties}
         aria-label={label}

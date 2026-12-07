@@ -1,10 +1,10 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { Palette, SidebarBottom, Widget } from "reicon-react";
 import { Duo } from "../../components/Duo";
 import { useAppearance, useDock } from "../../shared/hooks";
-import { AppearanceSettings } from "./AppearanceSettings";
+import { AppearanceSettings, Slider } from "./AppearanceSettings";
 import { Toggle } from "./Toggle";
 import { WidgetSettings } from "./WidgetSettings";
 import "../../bar/Bar.css";
@@ -41,6 +41,27 @@ export default function Settings() {
     change.catch((error) => setError(String(error)));
   };
   const setLook = (patch: Parameters<typeof saveLook>[0]) => save(saveLook(patch));
+
+  // Bar size: dragging resizes the bar live (one update a frame); the release
+  // saves it and reserves the new strip of screen.
+  const [sizeDraft, setSizeDraft] = useState<number | null>(null);
+  const sizeFrame = useRef(0);
+  const previewSize = (size: number) => {
+    setSizeDraft(size);
+    cancelAnimationFrame(sizeFrame.current);
+    sizeFrame.current = requestAnimationFrame(() => {
+      invoke("set_bar_size", { size, save: false }).catch(() => {});
+    });
+  };
+  const commitSize = (size: number) => {
+    cancelAnimationFrame(sizeFrame.current);
+    setSizeDraft(null);
+    save(invoke("set_bar_size", { size, save: true }).catch((e) => {
+      // Put the bar back at the saved size.
+      invoke("set_bar_size", { size: dock.size, save: false }).catch(() => {});
+      throw e;
+    }));
+  };
 
   // The window opens hidden; show it once this page has painted.
   useEffect(() => {
@@ -110,6 +131,19 @@ export default function Settings() {
                 ))}
               </div>
             </div>
+
+            <h3>Size</h3>
+            <Slider
+              label="Bar height"
+              hint="Everything on the bar scales with it. 80 px is the default."
+              min={56}
+              max={104}
+              step={4}
+              value={sizeDraft ?? dock.size}
+              unit="px"
+              onDraft={previewSize}
+              onCommit={commitSize}
+            />
 
             <h3>Clock</h3>
             <Toggle

@@ -24,6 +24,8 @@ pub struct Settings {
     pub pinned: Vec<String>,
     /// Empty space at each end of the bar, as a fraction of the screen width.
     pub side_gap: f64,
+    /// Bar height in logical pixels (`appbar::MIN_BAR_SIZE`–`MAX_BAR_SIZE`).
+    pub bar_size: u32,
     /// Widgets on the bar, in order within each zone.
     pub widgets: Vec<WidgetPlace>,
     #[serde(deserialize_with = "crate::widgets::manifest::deserialize_installed")]
@@ -119,6 +121,7 @@ impl Default for Settings {
             appearance: Appearance::default(),
             pinned: Vec::new(),
             side_gap: appbar::DEFAULT_SIDE_GAP,
+            bar_size: appbar::DEFAULT_BAR_SIZE,
             widgets: layout::defaults(),
             installed_widgets: Vec::new(),
             removed_defaults: Vec::new(),
