@@ -131,6 +131,9 @@ export function WidgetLayout({ children }: { children: ReactNode }) {
     current.x = event.clientX;
     current.active = true;
     if (starting) {
+      // Hand the pointer to the bar: re-laying the row can move this widget's
+      // element in the DOM, and an element that moves loses its capture.
+      bar.current?.setPointerCapture(event.pointerId);
       setDragging(current.kind);
       setLive(layout);
     }
@@ -199,10 +202,6 @@ export function WidgetLayout({ children }: { children: ReactNode }) {
         data-widget={place.kind}
         className={`slot widget${dragging === place.kind ? " is-dragging" : ""}`}
         onPointerDown={(event) => down(event, place)}
-        onPointerMove={move}
-        onPointerUp={(event) => up(event)}
-        onPointerCancel={(event) => up(event, true)}
-        onLostPointerCapture={(event) => up(event, true)}
         onClickCapture={(event) => {
           if (!justDragged.current) return;
           event.stopPropagation();
@@ -215,7 +214,20 @@ export function WidgetLayout({ children }: { children: ReactNode }) {
   });
 
   return (
-    <div className={`bar${dragging ? " is-moving-widget" : ""}`} ref={bar}>
+    <div
+      className={`bar${dragging ? " is-moving-widget" : ""}`}
+      ref={bar}
+      // Pointer events from the pressed widget bubble here, and once a drag
+      // starts the bar captures the pointer itself.
+      onPointerMove={move}
+      onPointerUp={(event) => up(event)}
+      onPointerCancel={(event) => up(event, true)}
+      onLostPointerCapture={(event) => {
+        // The pressed control giving the pointer to the bar isn't a cancel.
+        if (event.target !== bar.current && dragRef.current?.active) return;
+        up(event, true);
+      }}
+    >
       {children}
       <div className="spacer" />
       {layout.length > 0 && <div className="zone" data-zone={ZONE}>{widgets}</div>}
