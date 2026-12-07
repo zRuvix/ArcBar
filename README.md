@@ -29,14 +29,15 @@ Use **Settings → Dock → Bar height** to resize Arcbar from 56 to 104 px. Tog
 
 ## Widgets
 
-Add widgets from **Settings → Widgets**. They sit together at the end of the dock and rearrange as you drag them.
+Search and preview widgets from **Settings → Widgets**. Select a tile to add it to the dock or remove it. Widgets sit together at the end of the dock and rearrange as you drag them.
 
 | Widget | On the dock |
 | --- | --- |
 | **Spotify** | See the current track and control playback. Click its cover or track name for more controls. |
+| **Clocks** | Choose a digital, analog, flip, or typeface clock. |
 | **System stats, network speed, and focus timer** | See CPU and memory usage, check connection speeds, or start a focus session. |
 | **AI quotas** | Track Claude Code, Codex, Grok, and Antigravity independently. Each tile shows usage and reset time for up to three windows. Click a tile for the full breakdown. |
-| **Community widgets** | Import a JSON manifest with **Install widget…**, then select **Add** to place it on the dock. |
+| **Community widgets** | Import a JSON manifest with **Install widget…**, then select its tile to place it on the dock. |
 
 <details>
 <summary>AI quota setup</summary>

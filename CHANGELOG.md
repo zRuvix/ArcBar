@@ -1,5 +1,22 @@
 # Changelog
 
+## [0.1.2] - 2026-12-07
+
+### Added
+
+- Search widgets, browse categories, and preview tiles in **Settings → Widgets**. Select a tile to add it to the dock or remove it.
+- Choose from digital, analog, flip, and four typeface clock styles in the widget catalog.
+
+### Changed
+
+- Spotify animates as the widget expands and when the track changes.
+- Cleared notifications animate out of Today and the toast stack.
+- Widget panels scale with the dock height, and Settings opens at a consistent size.
+
+### Fixed
+
+- Apps launched from Arcbar can come to the foreground and keep running after Arcbar closes.
+
 ## [0.1.1] - 2026-12-07
 
 ### Added
