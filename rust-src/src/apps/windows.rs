@@ -764,11 +764,77 @@ pub fn toggle_start() {
 
 // ---------------------------------------------------------------- launch / close
 
-/// Start a pinned app (or a new window of a running one).
+/// Start an app, a file, a link or a `shell:`/protocol target (a pinned app,
+/// a new window of a running one, Spotify, Task Manager…).
+///
+/// Explorer starts it, as the Windows taskbar does, so the app belongs to
+/// Explorer, not to Arcbar: it keeps running when Arcbar stops, even where
+/// Arcbar runs inside a job that ends everything it started (`tauri dev`
+/// does that, and so can whatever launched Arcbar). On its own thread, so the
+/// bar never waits on Explorer. Without Explorer (another shell), Arcbar
+/// starts it itself.
 pub fn launch(path: &str) {
+    let path = path.to_owned();
+    let spawned = std::thread::Builder::new().name("launch".into()).spawn(move || {
+        if let Err(error) = launch_via_explorer(&path) {
+            eprintln!("[arcbar] Explorer couldn't start {path} ({error}); starting it directly.");
+            launch_directly(&path);
+        }
+    });
+    if spawned.is_err() {
+        eprintln!("[arcbar] couldn't start a launch thread");
+    }
+}
+
+fn launch_directly(path: &str) {
     let wpath = wide(path);
     unsafe {
         ShellExecuteW(None, w!("open"), PCWSTR(wpath.as_ptr()), None, None, SW_SHOWNORMAL);
+    }
+}
+
+/// Ask the desktop's own shell (Explorer's `Shell.Application` behind the
+/// desktop window) to open `path`.
+fn launch_via_explorer(path: &str) -> windows::core::Result<()> {
+    use windows::{
+        core::{Interface, BSTR},
+        Win32::{
+            System::{
+                Com::{CoCreateInstance, CoInitializeEx, CoUninitialize, IDispatch, IServiceProvider, CLSCTX_LOCAL_SERVER, COINIT_APARTMENTTHREADED},
+                Variant::VARIANT,
+            },
+            UI::Shell::{
+                IShellBrowser, IShellDispatch2, IShellFolderViewDual, IShellView, IShellWindows, ShellWindows, CSIDL_DESKTOP,
+                SID_STopLevelBrowser, SVGIO_BACKGROUND, SWC_DESKTOP, SWFO_NEEDDISPATCH,
+            },
+        },
+    };
+    unsafe {
+        // This thread is ours alone: set COM up for it, and down at the end.
+        let init = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
+        let result = (|| {
+            let windows: IShellWindows = CoCreateInstance(&ShellWindows, None, CLSCTX_LOCAL_SERVER)?;
+            let desktop = VARIANT::from(CSIDL_DESKTOP as i32);
+            let mut hwnd = 0i32;
+            let found: IDispatch = windows.FindWindowSW(&desktop, &VARIANT::default(), SWC_DESKTOP, &mut hwnd, SWFO_NEEDDISPATCH)?;
+            let services: IServiceProvider = found.cast()?;
+            let browser: IShellBrowser = services.QueryService(&SID_STopLevelBrowser)?;
+            let view: IShellView = browser.QueryActiveShellView()?;
+            let background: IDispatch = view.GetItemObject(SVGIO_BACKGROUND)?;
+            let folder: IShellFolderViewDual = background.cast()?;
+            let shell: IShellDispatch2 = folder.Application()?.cast()?;
+            shell.ShellExecute(
+                &BSTR::from(path),
+                &VARIANT::default(),
+                &VARIANT::default(),
+                &VARIANT::from(BSTR::from("open")),
+                &VARIANT::from(SW_SHOWNORMAL.0),
+            )
+        })();
+        if init.is_ok() {
+            CoUninitialize();
+        }
+        result
     }
 }
 
@@ -893,5 +959,42 @@ mod tests {
         let keys: Vec<_> = out.iter().map(|a| a.key.as_str()).collect();
         assert_eq!(keys, ["A", "t3", "B", "new"]);
         assert!(!out[1].pinned);
+    }
+}
+
+#[cfg(test)]
+mod launch_tests {
+    /// Opens Notepad on the desktop, so it only runs when asked:
+    /// `cargo test --lib launched_apps_belong_to_explorer -- --ignored`.
+    #[test]
+    #[ignore]
+    fn launched_apps_belong_to_explorer() {
+        use std::process::Command;
+        let before: Vec<u32> = notepads();
+        super::launch_via_explorer("notepad.exe").expect("Explorer starts it");
+        let mut new = None;
+        for _ in 0..50 {
+            std::thread::sleep(std::time::Duration::from_millis(100));
+            if let Some(pid) = notepads().into_iter().find(|p| !before.contains(p)) {
+                new = Some(pid);
+                break;
+            }
+        }
+        let pid = new.expect("Notepad started");
+        let parent = Command::new("powershell")
+            .args(["-NoProfile", "-Command", &format!("(Get-Process -Id (Get-CimInstance Win32_Process -Filter 'ProcessId={pid}').ParentProcessId).ProcessName")])
+            .output()
+            .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_lowercase())
+            .unwrap_or_default();
+        let _ = Command::new("taskkill").args(["/PID", &pid.to_string(), "/F"]).output();
+        assert_eq!(parent, "explorer", "the launched app's parent is Explorer, not this process");
+    }
+
+    fn notepads() -> Vec<u32> {
+        let out = std::process::Command::new("powershell")
+            .args(["-NoProfile", "-Command", "(Get-Process notepad -ErrorAction SilentlyContinue).Id"])
+            .output()
+            .unwrap();
+        String::from_utf8_lossy(&out.stdout).lines().filter_map(|l| l.trim().parse().ok()).collect()
     }
 }
