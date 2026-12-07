@@ -105,36 +105,43 @@ export function SpotifyWidget({ demo }: WidgetProps) {
     if (!demo) void invoke("toggle_widget_panel", { panel: "spotify" }).catch(() => {});
   };
 
-  if (!now?.active) {
-    return (
-      <button
-        className="cell widget-pill spotify is-button is-idle"
-        title="Open Spotify controls"
-        aria-label="Open Spotify controls"
-        aria-haspopup="dialog"
-        onClick={open}
-      >
-        <SpotifyLogo size={40} />
-      </button>
-    );
-  }
-
+  // One pill for both states, so opening Spotify grows it from the logo to
+  // the song (widgets.css), and its contents settle in as it opens. A new
+  // song swaps in its art and title with the same motion.
+  const active = !!now?.active;
   return (
-    <div className={`cell widget-pill spotify${now.playing ? " is-playing" : ""}`}>
-      <button className="spotify-now" title={`${now.title} · ${now.artist}\nOpen Spotify controls`} aria-haspopup="dialog" onClick={open}>
-        {now.art ? (
-          <img className="spotify-art" src={now.art} alt="" draggable={false} />
-        ) : (
-          <span className="spotify-art spotify-art--empty">
-            <SpotifyLogo size={22} />
-          </span>
-        )}
-        <span className="spotify-text">
-          <span className="spotify-title">{now.title || "Spotify"}</span>
-          <span className="spotify-artist">{now.artist}</span>
-        </span>
-      </button>
-      <SpotifyControls now={now} busy={busy} onControl={(action) => { if (!demo) void control(action); }} />
+    <div className={`cell widget-pill spotify${active ? "" : " is-idle is-button"}${now?.playing ? " is-playing" : ""}`}>
+      {!active || !now ? (
+        <button
+          className="spotify-idle"
+          title="Open Spotify controls"
+          aria-label="Open Spotify controls"
+          aria-haspopup="dialog"
+          onClick={open}
+        >
+          <SpotifyLogo size={40} />
+        </button>
+      ) : (
+        <>
+          <button className="spotify-now" title={`${now.title} · ${now.artist}\nOpen Spotify controls`} aria-haspopup="dialog" onClick={open}>
+            {/* Keyed by the song: a new one plays its entrance again. */}
+            <span key={`${now.title}\u0000${now.artist}`} className="spotify-track">
+              {now.art ? (
+                <img className="spotify-art" src={now.art} alt="" draggable={false} />
+              ) : (
+                <span className="spotify-art spotify-art--empty">
+                  <SpotifyLogo size={22} />
+                </span>
+              )}
+              <span className="spotify-text">
+                <span className="spotify-title">{now.title || "Spotify"}</span>
+                <span className="spotify-artist">{now.artist}</span>
+              </span>
+            </span>
+          </button>
+          <SpotifyControls now={now} busy={busy} onControl={(action) => { if (!demo) void control(action); }} />
+        </>
+      )}
     </div>
   );
 }
