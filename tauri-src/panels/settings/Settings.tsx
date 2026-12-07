@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { getCurrentWindow } from "@tauri-apps/api/window";
-import { Palette, SidebarBottom, Widget } from "reicon-react";
+import { ArrowDown2, Palette, SidebarBottom, Widget } from "reicon-react";
 import { Duo } from "../../components/Duo";
 import { useAppearance, useDock } from "../../shared/hooks";
 import { AppearanceSettings, Slider } from "./AppearanceSettings";
 import { Toggle } from "./Toggle";
-import { WidgetMarket } from "./WidgetMarket";
+import { WIDGET_ICONS, WidgetMarket, WidgetSearch, widgetCategories, type WidgetFilter } from "./WidgetMarket";
+import { useWidgetState } from "../../../widgets/useWidgetState";
 import "../../bar/Bar.css";
 import "./Settings.css";
 import "../../../widgets/widgets.css";
@@ -21,6 +22,12 @@ const PAGES: { id: Page; name: string; icon: typeof Palette }[] = [
 
 export default function Settings() {
   const [page, setPage] = useState<Page>("appearance");
+  // Widgets opens into its categories in the sidebar (an accordion).
+  const [widgetsOpen, setWidgetsOpen] = useState(false);
+  const [widgetFilter, setWidgetFilter] = useState<WidgetFilter>("all");
+  const [widgetQuery, setWidgetQuery] = useState("");
+  const widgetState = useWidgetState();
+  const categories = widgetCategories(widgetState);
   const [look, saveLook] = useAppearance();
   const [error, setError] = useState("");
   const dock = useDock();
@@ -92,15 +99,6 @@ export default function Settings() {
     </div>
   );
 
-  // Widgets: the marketplace takes the whole window, with its own sidebar.
-  if (page === "widgets") {
-    return (
-      <div className="settings settings--market" style={{ "--accent": look.accent } as React.CSSProperties}>
-        <WidgetMarket dockStyle={look.style} onBack={() => setPage("appearance")} controls={controls} onDrag={drag} />
-      </div>
-    );
-  }
-
   return (
     <div className="settings" style={{ "--accent": look.accent } as React.CSSProperties}>
       <aside className="s-side" onMouseDown={drag}>
@@ -109,23 +107,86 @@ export default function Settings() {
           Settings
         </h1>
         <nav>
-          {PAGES.map((p) => (
-            <button key={p.id} className={`s-nav${page === p.id ? " is-on" : ""}`} onClick={() => setPage(p.id)}>
-              <Duo icon={p.icon} size={20} />
-              {p.name}
-            </button>
-          ))}
+          {PAGES.map((p) =>
+            p.id === "widgets" ? (
+              <div key={p.id} className={`s-group${widgetsOpen ? " is-open" : ""}`}>
+                <button
+                  className={`s-nav s-nav--parent${page === "widgets" ? " is-current" : ""}`}
+                  aria-expanded={widgetsOpen}
+                  onClick={() => {
+                    // Opening shows the widgets; the chevron folds it away again.
+                    if (!widgetsOpen || page !== "widgets") {
+                      setWidgetsOpen(true);
+                      setPage("widgets");
+                    } else {
+                      setWidgetsOpen(false);
+                    }
+                  }}
+                >
+                  <Duo icon={p.icon} size={20} />
+                  {p.name}
+                  <ArrowDown2 size={14} className="s-nav-chevron" />
+                </button>
+                {/* The categories, joined to Widgets by a branching line;
+                    the path to the chosen one is drawn in the accent. */}
+                <div className="s-sub" inert={!widgetsOpen}>
+                  <div className="s-sub-clip">
+                    {categories.map((c, i) => {
+                      const on = page === "widgets" && widgetFilter === c.id;
+                      const chosen = categories.findIndex((x) => x.id === widgetFilter);
+                      const path = page === "widgets" && i < chosen;
+                      return (
+                        <button
+                          key={c.id}
+                          className={`s-subnav${on ? " is-on" : ""}${path ? " is-path" : ""}`}
+                          style={{ "--i": i } as React.CSSProperties}
+                          aria-current={on ? "page" : undefined}
+                          onClick={() => {
+                            setWidgetFilter(c.id);
+                            setPage("widgets");
+                          }}
+                        >
+                          <span className="s-subnav-dot" aria-hidden />
+                          <Duo icon={WIDGET_ICONS[c.id]} size={16} />
+                          <span className="s-subnav-name">{c.name}</span>
+                          <span className="s-subnav-count">{c.count}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              </div>
+            ) : (
+              <button
+                key={p.id}
+                className={`s-nav${page === p.id ? " is-on" : ""}`}
+                onClick={() => setPage(p.id)}
+              >
+                <Duo icon={p.icon} size={20} />
+                {p.name}
+              </button>
+            ),
+          )}
         </nav>
       </aside>
 
       <main className="s-main">
         <header className="s-head" onMouseDown={drag}>
-          <h2>{PAGES.find((p) => p.id === page)?.name}</h2>
+          <h2>
+            {page === "widgets"
+              ? categories.find((c) => c.id === widgetFilter)?.name ?? "Widgets"
+              : PAGES.find((p) => p.id === page)?.name}
+          </h2>
+          {page === "widgets" && <WidgetSearch query={widgetQuery} onQuery={setWidgetQuery} />}
           {controls}
         </header>
         {error && <p className="action-error s-error" role="alert">{error}</p>}
 
         {page === "appearance" && <AppearanceSettings look={look} setLook={setLook} />}
+
+        {page === "widgets" && (
+          <WidgetMarket dockStyle={look.style} filter={widgetFilter} query={widgetQuery} state={widgetState} />
+        )}
 
         {page === "dock" && (
           <div className="s-body">
