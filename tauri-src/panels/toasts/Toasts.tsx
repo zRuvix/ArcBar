@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { useAppearance, useEdge, usePopupEvent } from "../../shared/hooks";
+import { leave } from "../../shared/leave";
 import "./Toasts.css";
 
 /** A notification as notifications.rs sends it. */
@@ -27,12 +28,34 @@ export default function Toasts() {
   usePopupEvent<Note>("toast", (note) =>
     setNotes((list) => [note, ...list.filter((n) => n.order !== note.order)].slice(0, MAX)),
   );
-  const dismiss = (order: number) => setNotes((list) => list.filter((n) => n.order !== order));
+  // Dismissing (×, a click, or its time running out) slides the toast out to
+  // the side and folds it away (shared/leave.ts) before it's removed.
+  const leaving = useRef(new Set<number>());
+  const dismiss = (order: number) => {
+    if (leaving.current.has(order)) return;
+    leaving.current.add(order);
+    const item = root.current?.querySelector<HTMLElement>(`[data-order="${order}"]`);
+    void leave(item ? [item] : [], { gap: 4 }).then(() => {
+      leaving.current.delete(order);
+      setNotes((list) => list.filter((n) => n.order !== order));
+    });
+  };
 
-  // Fit the window to the stack after every change; 0 hides it.
+  // Fit the window to the stack after every change, and while one folds
+  // away so the window shrinks with it; 0 hides it.
+  const count = useRef(0);
+  count.current = notes.length;
   useLayoutEffect(() => {
-    const r = root.current?.getBoundingClientRect();
-    invoke("fit_toasts", { width: 360, height: notes.length && r ? Math.ceil(r.height) : 0 }).catch(() => {});
+    const el = root.current;
+    if (!el) return;
+    const fit = () => {
+      const height = count.current ? Math.ceil(el.getBoundingClientRect().height) : 0;
+      invoke("fit_toasts", { width: 360, height }).catch(() => {});
+    };
+    fit();
+    const observer = new ResizeObserver(fit);
+    observer.observe(el);
+    return () => observer.disconnect();
   }, [notes]);
 
   return (
@@ -44,6 +67,7 @@ export default function Toasts() {
       {notes.map((n) => (
         <div
           key={n.order}
+          data-order={n.order}
           className="toast"
           role="button"
           tabIndex={0}

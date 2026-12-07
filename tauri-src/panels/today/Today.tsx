@@ -2,6 +2,7 @@ import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "re
 import { invoke } from "@tauri-apps/api/core";
 import { I } from "../../shared/icons";
 import { useAppearance, useClock, useEdge, useEvent, usePopupEvent } from "../../shared/hooks";
+import { leave } from "../../shared/leave";
 import "../../bar/Bar.css";
 import "../menu/Menu.css";
 import "./Today.css";
@@ -82,13 +83,28 @@ export default function Today() {
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
-  const clear = (orders: number[]) => {
-    const next = new Set(cleared);
-    orders.forEach((o) => next.add(o));
-    // Keep only orders Windows still has, so the list doesn't grow forever.
-    const kept = [...next].filter((o) => notes.some((n) => n.order === o));
-    localStorage.setItem(CLEARED_KEY, JSON.stringify(kept));
-    setCleared(new Set(kept));
+  // Clearing slides the app's group (or every group, one after another) out
+  // to the side and folds it away (shared/leave.ts); then it's hidden for good.
+  const list = useRef<HTMLDivElement>(null);
+  const clear = (orders: number[], apps: string[]) => {
+    const items = [...(list.current?.querySelectorAll<HTMLElement>(".td-group") ?? [])].filter((el) =>
+      apps.includes(el.dataset.app ?? ""),
+    );
+    void leave(items, { gap: 8, stagger: 60 }).then(() => forget(orders));
+  };
+  // From the latest state: two groups cleared in quick succession both stay
+  // cleared, though each commits after its own animation.
+  const latestNotes = useRef(notes);
+  latestNotes.current = notes;
+  const forget = (orders: number[]) => {
+    setCleared((current) => {
+      const next = new Set(current);
+      orders.forEach((o) => next.add(o));
+      // Keep only orders Windows still has, so the list doesn't grow forever.
+      const kept = [...next].filter((o) => latestNotes.current.some((n) => n.order === o));
+      localStorage.setItem(CLEARED_KEY, JSON.stringify(kept));
+      return new Set(kept);
+    });
   };
 
   return (
@@ -109,7 +125,7 @@ export default function Today() {
           <div className="td-notes-head">
             <span className="td-label">Notifications</span>
             {visible.length > 0 && (
-              <button className="td-link" onClick={() => clear(visible.map((n) => n.order))}>
+              <button className="td-link" onClick={() => clear(visible.map((n) => n.order), groups.map((g) => g.aumid))}>
                 Clear all
               </button>
             )}
@@ -118,16 +134,16 @@ export default function Today() {
           {groups.length === 0 ? (
             <div className="td-empty">No new notifications</div>
           ) : (
-            <div className="td-list">
+            <div className="td-list" ref={list}>
               {groups.map((g) => (
-                <div key={g.aumid} className="td-group">
+                <div key={g.aumid} className="td-group" data-app={g.aumid}>
                   <div className="td-group-head">
                     {g.icon && <img src={g.icon} alt="" width={16} height={16} draggable={false} />}
                     <span className="td-app">{g.app}</span>
                     <button
                       className="td-x"
                       title={`Clear ${g.app}`}
-                      onClick={() => clear(g.notes.map((n) => n.order))}
+                      onClick={() => clear(g.notes.map((n) => n.order), [g.aumid])}
                     >
                       <I.Close size={12} />
                     </button>
