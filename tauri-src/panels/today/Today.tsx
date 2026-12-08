@@ -4,6 +4,7 @@ import { Button, Glass } from "glisse";
 import { I } from "../../shared/icons";
 import { useAppearance, useClock, useEdge, useEvent, usePopupEvent } from "../../shared/hooks";
 import { leave } from "../../shared/leave";
+import { PanelSurface } from "../../components/PanelSurface";
 import "../../bar/Bar.css";
 import "../menu/Menu.css";
 import "./Today.css";
@@ -35,10 +36,19 @@ export default function Today() {
   const root = useRef<HTMLDivElement>(null);
   const showNext = useRef(false);
   const [opens, setOpens] = useState(0); // each open re-measures, which shows the window
-  const [armed, setArmed] = useState(false);
-  const [play, setPlay] = useState(0);
+  // Whether the panel is showing: false hides it at once (closed, or about to
+  // open); true plays its opening, surface and content together.
+  const [open, setOpen] = useState(false);
 
   const load = () => invoke<Note[]>("get_notes").then(setNotes).catch(() => {});
+
+  // Leaving the panel hides it; it's hidden here too, so the next opening
+  // starts from closed rather than flashing the last frame.
+  useEffect(() => {
+    const onBlur = () => setOpen(false);
+    window.addEventListener("blur", onBlur);
+    return () => window.removeEventListener("blur", onBlur);
+  }, []);
 
   useEffect(() => {
     load();
@@ -46,11 +56,14 @@ export default function Today() {
 
   usePopupEvent("today-opened", () => {
     (document.activeElement as HTMLElement | null)?.blur();
+    setOpen(false);
     setMonth(startOfMonth(new Date()));
-    setArmed(true);
-    showNext.current = true;
-    setOpens((n) => n + 1);
-    load();
+    // Fresh notifications first (briefly), so the panel opens complete
+    // instead of growing while it animates.
+    void Promise.race([load(), new Promise((done) => window.setTimeout(done, 250))]).then(() => {
+      showNext.current = true;
+      setOpens((n) => n + 1);
+    });
   });
   // A new notification while the panel is open: show it.
   useEvent("app-notified", () => load());
@@ -66,11 +79,8 @@ export default function Today() {
       const show = showNext.current;
       showNext.current = false;
       const done = invoke("fit_today", { width: el.offsetWidth, height: el.offsetHeight, show });
-      if (show)
-        done.finally(() => {
-          setArmed(false);
-          setPlay((n) => n + 1);
-        });
+      // Shown (hidden still): open it on the window's first frame.
+      if (show) done.finally(() => requestAnimationFrame(() => setOpen(true)));
     };
     fit();
     const ro = new ResizeObserver(fit);
@@ -109,12 +119,14 @@ export default function Today() {
   };
 
   return (
-    <div
+    <PanelSurface
       ref={root}
-      className={`menu today today--from-${edge}${armed ? " is-armed" : ""}`}
+      open={open}
+      edge={edge}
+      className={`menu today today--from-${edge}`}
       style={{ "--accent": look.accent } as React.CSSProperties}
     >
-      <div key={`play-${play}`} className="td-stack">
+      <div className="td-stack">
         <header className="td-date" style={{ "--i": 0 } as React.CSSProperties}>
           <span className="td-weekday">{now.toLocaleDateString([], { weekday: "long" })}</span>
           <span className="td-day">{now.toLocaleDateString([], { month: "long", day: "numeric", year: "numeric" })}</span>
@@ -174,7 +186,7 @@ export default function Today() {
           Open Windows notification centre
         </Button>
       </div>
-    </div>
+    </PanelSurface>
   );
 }
 

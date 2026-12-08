@@ -3,6 +3,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { Button, Glass, Slider as GlassSlider, Spinner, Switch } from "glisse";
 import { I, type Icon } from "../../shared/icons";
 import { BatteryIcon } from "../../components/BatteryIcon";
+import { PanelSurface } from "../../components/PanelSurface";
 import { isCharged, powerState, useAppearance, useEdge, usePoll, usePopupEvent, type Battery } from "../../shared/hooks";
 import "../../bar/Bar.css";
 import "../menu/Menu.css";
@@ -53,12 +54,15 @@ export default function Quick() {
   const [page, setPage] = useState<Page>("main");
   const battery = usePoll<Battery>("get_battery", 5_000);
   const root = useRef<HTMLDivElement>(null);
+  /** The panel itself (inside the window's shadow room): popovers are placed in it. */
+  const panel = useRef<HTMLDivElement>(null);
   const mainRef = useRef<HTMLElement>(null);
   const [mainH, setMainH] = useState<number | null>(null);
   const showNext = useRef(false);
   const open = useRef(false);
-  const [armed, setArmed] = useState(false);
-  const [play, setPlay] = useState(0);
+  // Whether the panel is showing: false hides it at once (closed, or about to
+  // open); true plays its opening, surface and content together.
+  const [shown, setShown] = useState(false);
   const [opens, setOpens] = useState(0);
   const [radioError, setRadioError] = useState("");
   const radioBusy = useRef(false);
@@ -86,21 +90,29 @@ export default function Quick() {
   usePopupEvent("quick-opened", () => {
     (document.activeElement as HTMLElement | null)?.blur();
     open.current = true;
+    setShown(false);
     setPage("main");
     setRadioError("");
-    setArmed(true);
-    showNext.current = true;
-    setOpens((n) => n + 1);
     setBgMenu(null);
     setBgError("");
-    load();
-    loadBg();
+    // Fresh state first (briefly), so the panel opens complete and settled
+    // instead of changing while it animates.
+    void Promise.race([
+      Promise.all([load(), loadBg()]),
+      new Promise((done) => window.setTimeout(done, 250)),
+    ]).then(() => {
+      showNext.current = true;
+      setOpens((n) => n + 1);
+    });
   });
 
   // While open, follow changes made elsewhere (volume keys, Windows' own panel).
   useEffect(() => {
     const id = window.setInterval(() => open.current && load(), 1500);
-    const onBlur = () => (open.current = false);
+    const onBlur = () => {
+      open.current = false;
+      setShown(false); // the next opening starts from closed
+    };
     window.addEventListener("blur", onBlur);
     return () => {
       window.clearInterval(id);
@@ -125,11 +137,8 @@ export default function Quick() {
     const show = showNext.current;
     showNext.current = false;
     const done = invoke("fit_quick", { width: el.offsetWidth, height: el.offsetHeight, show });
-    if (show)
-      done.finally(() => {
-        setArmed(false);
-        setPlay((n) => n + 1);
-      });
+    // Shown (hidden still): open it on the window's first frame.
+    if (show) done.finally(() => requestAnimationFrame(() => setShown(true)));
   }, [s === null, mainH, opens, radioError]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
@@ -182,22 +191,30 @@ export default function Quick() {
     }
   };
 
-  if (!s) return <div ref={root} className="menu quick" />;
+  if (!s)
+    return (
+      <PanelSurface ref={root} open={false} edge={edge} className="menu quick">
+        {null}
+      </PanelSurface>
+    );
 
   const vol = Math.round((s.volume ?? 0) * 100);
   const VolIcon = s.muted || vol === 0 ? I.VolumeMute : vol < 50 ? I.VolumeLow : I.Volume;
   const hasBattery = battery !== null && battery.percent !== null;
 
   return (
-    <div
+    <PanelSurface
       ref={root}
-      className={`menu quick quick--from-${edge}${armed ? " is-armed" : ""}`}
+      surfaceRef={panel}
+      open={shown}
+      edge={edge}
+      className={`menu quick quick--from-${edge}`}
       style={{ "--accent": look.accent } as React.CSSProperties}
     >
       <div className={`qk-pages is-${page}`} style={{ height: mainH ?? undefined }}>
         {/* ---------------------------------------------------- main page */}
         <section ref={mainRef} className="qk-page" aria-hidden={page !== "main"} inert={page !== "main"}>
-          <div key={`play-${play}`} className="qk-stack">
+          <div className="qk-stack">
             {/* Header, like the Today panel's date: accent eyebrow, big title. */}
             <header className="qk-head" style={{ "--i": 0 } as React.CSSProperties}>
               {hasBattery ? (
@@ -321,11 +338,11 @@ export default function Quick() {
                       onContextMenu={(e) => {
                         e.preventDefault();
                         // Centred over the icon, kept inside the panel.
-                        const panel = root.current!.getBoundingClientRect();
+                        const box = panel.current!.getBoundingClientRect();
                         const icon = e.currentTarget.getBoundingClientRect();
-                        const x = Math.min(Math.max(icon.left + icon.width / 2 - panel.left, 112), panel.width - 112);
+                        const x = Math.min(Math.max(icon.left + icon.width / 2 - box.left, 112), box.width - 112);
                         setBgError("");
-                        setBgMenu({ app, x, y: icon.top - panel.top - 6 });
+                        setBgMenu({ app, x, y: icon.top - box.top - 6 });
                       }}
                     />
                   ))}
@@ -398,7 +415,7 @@ export default function Quick() {
           {bgError && <div className="qk-pop-error" role="alert">{bgError}</div>}
         </Glass>
       )}
-    </div>
+    </PanelSurface>
   );
 }
 

@@ -14,18 +14,8 @@
 .td-stack { display: flex; flex-direction: column; gap: 12px; }
 
 /* ------------------------------------------------------------- opening */
-
-.today.is-armed .td-stack > * { opacity: 0; }
-.td-stack > * {
-  animation: td-rise 0.42s cubic-bezier(0.22, 1, 0.36, 1) backwards;
-  animation-delay: calc(var(--i, 0) * 45ms);
-}
-/* Transform and opacity only: both run on the compositor, so the rise stays
-   smooth even over glass (a blur filter here repainted every frame). */
-@keyframes td-rise {
-  from { opacity: 0; transform: translateY(var(--rise)) scale(0.985); }
-  to { opacity: 1; transform: none; }
-}
+/* The panel opens as one piece, surface and content together
+   (components/PanelSurface.css); nothing inside animates on its own. */
 
 /* ------------------------------------------------------------- date */
 
@@ -175,7 +165,6 @@
 .td-system { margin: 0 auto; }
 
 @media (prefers-reduced-motion: reduce) {
-  .td-stack > * { animation: none; }
 }
 
 /* The list was just cleared: "No new notifications" fades in. */

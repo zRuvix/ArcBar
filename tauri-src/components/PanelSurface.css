@@ -1,0 +1,56 @@
+/* Bar panels' glass (PanelSurface.tsx). The window is transparent and fitted
+   to .panel-shell; the panel sits inside it with room for its shadow. */
+
+.panel-shell {
+  --pad: 14px;
+  width: max-content;
+  padding: var(--pad);
+  box-sizing: border-box;
+}
+
+.panel-glass {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  border-radius: 26px;
+  /* The tint over the frosted wallpaper: dark enough for text on any picture. */
+  background: rgba(20, 21, 27, 0.5);
+  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.34), 0 2px 8px rgba(0, 0, 0, 0.2);
+
+  /* Closed: a little smaller and nearer the bar, transparent. Opening runs
+     on the compositor (opacity and transform only), surface and content
+     together. */
+  opacity: 0;
+  transform: translateY(12px) scale(0.965);
+  transform-origin: 50% 100%;
+  transition:
+    opacity 0.2s cubic-bezier(0.2, 0.8, 0.2, 1),
+    transform 0.5s cubic-bezier(0.32, 0.72, 0, 1);
+}
+.panel-shell--top .panel-glass { transform: translateY(-12px) scale(0.965); transform-origin: 50% 0; }
+.panel-shell.is-open .panel-glass { opacity: 1; transform: none; }
+/* Closing is instant (the window hides on blur): no transition back. */
+.panel-shell:not(.is-open) .panel-glass { transition: none; }
+
+/* The wallpaper, lined up with the desktop behind the window and frosted.
+   It overhangs the panel so the blur has no soft edge. */
+.panel-glass::before {
+  content: "";
+  position: absolute;
+  inset: -48px;
+  z-index: -1;
+  background-image: var(--wall-image);
+  background-size: var(--wall-size);
+  background-repeat: var(--wall-repeat, no-repeat);
+  background-position:
+    calc(var(--wall-x, 0px) - var(--pad) + 48px)
+    calc(var(--wall-y, 0px) - var(--pad) + 48px);
+  filter: blur(26px) saturate(1.5) brightness(0.92);
+}
+/* No wallpaper to show (a solid colour or a live wallpaper): solid glass. */
+.panel-glass.is-plain { background: rgba(28, 29, 36, 0.96); }
+.panel-glass.is-plain::before { content: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  .panel-glass { transform: none; transition: opacity 0.12s linear; }
+}

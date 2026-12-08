@@ -17,19 +17,11 @@
 .quick--from-top { --rise: -10px; }
 
 /* ------------------------------------------------------------- opening */
+/* The panel opens as one piece, surface and content together
+   (components/PanelSurface.css); nothing inside animates on its own. */
 
 .qk-stack { display: flex; flex-direction: column; gap: 14px; }
 .qk-error { margin-top: 8px; }
-.quick.is-armed .qk-stack > * { opacity: 0; }
-.qk-stack > * {
-  animation: qk-rise 0.44s cubic-bezier(0.22, 1, 0.36, 1) backwards;
-  animation-delay: calc(var(--i, 0) * 50ms);
-}
-/* Transform and opacity only, so it runs on the compositor (see Today.css). */
-@keyframes qk-rise {
-  from { opacity: 0; transform: translateY(var(--rise)) scale(0.985); }
-  to { opacity: 1; transform: none; }
-}
 
 /* ------------------------------------------------------------- pages */
 
@@ -313,7 +305,6 @@ span.qk-slider-icon { width: 32px; height: 32px; display: grid; place-items: cen
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .qk-stack > *,
   .qk-row { animation: none; }
   .qk-page { transition: none; }
 }

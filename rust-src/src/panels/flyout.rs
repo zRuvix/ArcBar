@@ -1,6 +1,6 @@
 use super::{popup, window::{BROWSER_ARGS, place_popup, show_popup}};
 use tauri::{
-    window::{Color, Effect, EffectsBuilder},
+    window::Color,
     AppHandle, Manager, Theme, WebviewUrl, WebviewWindowBuilder, WindowEvent,
 };
 
@@ -47,7 +47,9 @@ fn flyout_state<R>(label: &'static str, f: impl FnOnce(&mut FlyoutState) -> R) -
 }
 
 pub(crate) fn create_flyout(app: &AppHandle, label: &'static str, title: &str) -> tauri::Result<()> {
-    let widget = matches!(label, "spotify" | "ai-limits");
+    // Every flyout paints its own glass (the frosted wallpaper, its shadow and
+    // its opening animation) in a see-through window, so the surface and its
+    // content appear together rather than Windows' acrylic first.
     let builder = WebviewWindowBuilder::new(app, label, WebviewUrl::App("index.html".into()))
         .additional_browser_args(BROWSER_ARGS)
         .title(title)
@@ -55,19 +57,14 @@ pub(crate) fn create_flyout(app: &AppHandle, label: &'static str, title: &str) -
         .visible(false)
         .decorations(false)
         .transparent(true)
-        .shadow(!widget)
+        .shadow(false)
         .resizable(false)
         .skip_taskbar(true)
         .always_on_top(true)
         .focused(false)
         .theme(Some(Theme::Dark))
         .disable_drag_drop_handler();
-    let w = if widget {
-        // Let CSS paint the rounded surface over transparent window corners.
-        builder.background_color(Color(0, 0, 0, 0))
-    } else {
-        builder.effects(EffectsBuilder::new().effect(Effect::Acrylic).build())
-    }.build()?;
+    let w = builder.background_color(Color(0, 0, 0, 0)).build()?;
     if SCALED_PANELS.contains(&label) {
         let _ = w.set_zoom(panel_zoom(label));
     }

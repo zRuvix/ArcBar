@@ -81,7 +81,8 @@ export function useWallpaperState(): WallpaperState {
  * CSS variables that paint the wallpaper behind elements exactly where the
  * desktop draws it, for `background-attachment: fixed` (fixed to this
  * window, so each element shows its own slice of the desktop):
- * `--wall-image`, `--wall-size`, `--wall-pos`, `--wall-repeat`.
+ * `--wall-image`, `--wall-size`, `--wall-pos` (also as `--wall-x` and
+ * `--wall-y`), `--wall-repeat`.
  * `undefined` while off, or with no wallpaper to show.
  */
 export function useWallpaperBackdrop(on: boolean): CSSProperties | undefined {
@@ -105,6 +106,8 @@ export function useWallpaperBackdrop(on: boolean): CSSProperties | undefined {
           "--wall-image": `url(${wall.url})`,
           "--wall-size": `${r.w / dpr}px ${r.h / dpr}px`,
           "--wall-pos": `${(r.x - pos.x) / dpr}px ${(r.y - pos.y) / dpr}px`,
+          "--wall-x": `${(r.x - pos.x) / dpr}px`,
+          "--wall-y": `${(r.y - pos.y) / dpr}px`,
           "--wall-repeat": r.repeat ? "repeat" : "no-repeat",
         } as CSSProperties);
       } catch {
