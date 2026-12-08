@@ -1,29 +1,34 @@
-//! On-demand WebViews for panels that only appear briefly.
+//! The WebViews for Arcbar's popup panels (menu, Today, Quick, widget panels,
+//! toasts). Each is built once, hidden, shortly after the bar opens, and kept
+//! for as long as Arcbar runs: opening a panel only shows a page that's
+//! already loaded, so it appears at once and its animation runs smoothly.
+//! Events sent before a page has loaded wait for it (`popup_ready`).
 
 use super::{flyout, menu, toasts};
 use serde::Serialize;
 use std::{
     collections::VecDeque,
     sync::Mutex,
-    time::{Duration, Instant},
+    time::Duration,
 };
 use tauri::{AppHandle, Emitter, Manager, WebviewWindow};
 
-const IDLE_TIMEOUT: Duration = Duration::from_secs(30);
-const CHECK_INTERVAL: Duration = Duration::from_secs(5);
+/// Wait this long after start-up before building the panels, so the bar's
+/// opening animation has the machine to itself.
+const PREWARM_DELAY: Duration = Duration::from_millis(2500);
+/// And build them one at a time, this far apart.
+const PREWARM_GAP: Duration = Duration::from_millis(250);
 
 #[derive(PartialEq)]
 enum Phase {
     Absent,
     Loading,
     Ready,
-    Closing,
 }
 
 struct State {
     phase: Phase,
     pending: VecDeque<(&'static str, serde_json::Value)>,
-    last_active: Option<Instant>,
 }
 
 impl State {
@@ -44,30 +49,24 @@ impl State {
         false
     }
 
-    fn close_if_idle(&mut self, visible: bool, now: Instant) -> Option<Phase> {
-        if visible {
-            self.last_active = Some(now);
-            return None;
-        }
-        if !matches!(self.phase, Phase::Ready | Phase::Loading)
-            || !self
-                .last_active
-                .is_some_and(|last| now.saturating_duration_since(last) >= IDLE_TIMEOUT)
-        {
-            return None;
-        }
-        self.pending.clear();
-        Some(std::mem::replace(&mut self.phase, Phase::Closing))
-    }
-
-    fn destroyed(&mut self) -> bool {
-        if self.phase == Phase::Closing && !self.pending.is_empty() {
+    /// Start building it now, if it isn't built or on its way.
+    fn warm(&mut self) -> bool {
+        if self.phase == Phase::Absent {
             self.phase = Phase::Loading;
             return true;
         }
-        self.phase = Phase::Absent;
-        self.pending.clear();
         false
+    }
+
+    /// Its window went away (its WebView crashed, or Arcbar is closing). It's
+    /// built again only if something is waiting to show in it.
+    fn destroyed(&mut self) -> bool {
+        if self.pending.is_empty() {
+            self.phase = Phase::Absent;
+            return false;
+        }
+        self.phase = Phase::Loading;
+        true
     }
 }
 
@@ -116,7 +115,6 @@ impl Popup {
             state: Mutex::new(State {
                 phase: Phase::Absent,
                 pending: VecDeque::new(),
-                last_active: None,
             }),
         }
     }
@@ -139,28 +137,6 @@ impl Popup {
             let _ = app.emit_to(self.label, event, payload);
         }
     }
-
-    fn close_idle(&self, app: &AppHandle) {
-        let Some(window) = app.get_webview_window(self.label) else {
-            return;
-        };
-        let visible = window.is_visible().unwrap_or(true);
-        let phase = self
-            .state
-            .lock()
-            .unwrap()
-            .close_if_idle(visible, Instant::now());
-        let Some(phase) = phase else { return };
-        // Destroyed is handled after Tauri removes the old window label.
-        if let Err(error) = window.destroy() {
-            eprintln!("[arcbar] couldn't close {}: {error}", self.label);
-            let mut state = self.state.lock().unwrap();
-            state.phase = phase;
-            if state.phase == Phase::Ready {
-                self.flush(app, &mut state);
-            }
-        }
-    }
 }
 
 fn popup(label: &str) -> Option<&'static Popup> {
@@ -177,7 +153,6 @@ pub(crate) fn send<T: Serialize + Clone>(
 ) {
     let Some(popup) = popup(label) else { return };
     let mut state = popup.state.lock().unwrap();
-    state.last_active = Some(Instant::now());
     if state.phase == Phase::Ready {
         let _ = app.emit_to(label, event, payload);
         return;
@@ -206,7 +181,6 @@ pub(crate) fn popup_ready(window: WebviewWindow) {
     let mut state = popup.state.lock().unwrap();
     if state.phase == Phase::Loading {
         state.phase = Phase::Ready;
-        state.last_active = Some(Instant::now());
         popup.flush(window.app_handle(), &mut state);
     }
 }
@@ -219,23 +193,20 @@ pub(crate) fn window_destroyed(app: &AppHandle, label: &str) {
     }
 }
 
-pub(crate) fn start_idle_cleanup(app: &AppHandle) {
+/// Build every panel, hidden, once the bar has opened. They then stay loaded,
+/// so each opens instantly from the first click on.
+pub(crate) fn prewarm(app: &AppHandle) {
     let app = app.clone();
     std::thread::spawn(move || {
-        loop {
-            std::thread::sleep(CHECK_INTERVAL);
-            let handle = app.clone();
-            if app
-                .run_on_main_thread(move || {
-                    for popup in &POPUPS {
-                        popup.close_idle(&handle);
-                    }
-                })
-                .is_err()
-            {
-                break;
+        std::thread::sleep(PREWARM_DELAY);
+        for popup in &POPUPS {
+            let build = popup.state.lock().unwrap().warm();
+            if build {
+                popup.start(&app);
+                std::thread::sleep(PREWARM_GAP);
             }
         }
+        super::settings::prewarm_settings(&app);
     });
 }
 
@@ -244,22 +215,21 @@ mod tests {
     use super::*;
     use serde_json::json;
 
-    fn state(now: Instant) -> State {
+    fn state() -> State {
         State {
             phase: Phase::Absent,
             pending: VecDeque::new(),
-            last_active: Some(now),
         }
     }
 
     #[test]
     fn cold_popup_keeps_latest_open_and_toast_stack_keeps_order() {
-        let mut flyout = state(Instant::now());
+        let mut flyout = state();
         assert!(flyout.defer(1, "opened", json!("claude")));
         assert!(!flyout.defer(1, "opened", json!("codex")));
         assert_eq!(flyout.pending, VecDeque::from([("opened", json!("codex"))]));
 
-        let mut toasts = state(Instant::now());
+        let mut toasts = state();
         for order in 1..=4 {
             assert_eq!(toasts.defer(3, "toast", json!(order)), order == 1);
         }
@@ -274,20 +244,15 @@ mod tests {
     }
 
     #[test]
-    fn idle_close_waits_for_hide_and_recreates_if_requested_during_destroy() {
-        let now = Instant::now();
-        let mut popup = state(now);
+    fn warm_builds_once_and_destroyed_rebuilds_only_for_waiting_events() {
+        let mut popup = state();
+        assert!(popup.warm());
+        assert!(!popup.warm());
         popup.phase = Phase::Ready;
-        let later = now + IDLE_TIMEOUT;
-        assert!(popup.close_if_idle(true, later).is_none());
-        assert!(popup.close_if_idle(false, later).is_none());
-        assert!(matches!(
-            popup.close_if_idle(false, later + IDLE_TIMEOUT),
-            Some(Phase::Ready)
-        ));
-        assert!(!popup.defer(1, "opened", json!("reopen")));
+        assert!(!popup.destroyed());
+        assert!(popup.phase == Phase::Absent);
+        assert!(popup.defer(1, "opened", json!("menu")));
         assert!(popup.destroyed());
         assert!(popup.phase == Phase::Loading);
-        assert_eq!(popup.pending, VecDeque::from([("opened", json!("reopen"))]));
     }
 }

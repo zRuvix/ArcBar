@@ -1,7 +1,11 @@
 use super::window::BROWSER_ARGS;
 use crate::settings as preferences;
 use base64::Engine;
-use std::{fs, path::PathBuf};
+use std::{
+    fs,
+    path::PathBuf,
+    sync::atomic::{AtomicBool, Ordering},
+};
 use tauri::{
     window::{Effect, EffectsBuilder},
     AppHandle, Emitter, Manager, Theme, WebviewUrl, WebviewWindowBuilder,
@@ -11,16 +15,52 @@ use tauri::{
 /// it (apps.rs lets this one Arcbar window through).
 pub(crate) const SETTINGS_TITLE: &str = "Arcbar Settings";
 
-/// Settings is a normal app window: it stays open until you close it, goes
-/// behind other windows like any app, and shows on the taskbar. Opening it
-/// again brings the existing window forward (restored if minimized).
+/// Whether Settings should be on screen: set by opening it, cleared by closing
+/// it. A window built ahead of time (`prewarm_settings`) stays hidden until then.
+static WANTED: AtomicBool = AtomicBool::new(false);
+
+/// Settings is a normal app window: it goes behind other windows like any app
+/// and shows on the taskbar. It's built once, hidden, after start-up, and
+/// closing only hides it, so opening it is instant every time. Opening it
+/// again brings the window forward (restored if minimized).
 pub(crate) fn open_settings(app: &AppHandle) {
+    WANTED.store(true, Ordering::SeqCst);
     if let Some(win) = app.get_webview_window("settings") {
         let _ = win.unminimize();
         let _ = win.show();
         let _ = win.set_focus();
         return;
     }
+    if build_settings(app) {
+        // If the page never reports in, show the window anyway.
+        let app = app.clone();
+        std::thread::spawn(move || {
+            std::thread::sleep(std::time::Duration::from_millis(1500));
+            reveal_settings(&app);
+        });
+    }
+}
+
+/// Build the Settings window ahead of time, hidden, so its first opening is
+/// as quick as every other.
+pub(crate) fn prewarm_settings(app: &AppHandle) {
+    let app = app.clone();
+    let _ = app.clone().run_on_main_thread(move || {
+        if app.get_webview_window("settings").is_none() {
+            build_settings(&app);
+        }
+    });
+}
+
+/// Close Settings: hide it, keeping the page loaded for next time.
+pub(crate) fn hide_settings(app: &AppHandle) {
+    WANTED.store(false, Ordering::SeqCst);
+    if let Some(w) = app.get_webview_window("settings") {
+        let _ = w.hide();
+    }
+}
+
+fn build_settings(app: &AppHandle) -> bool {
     let built = WebviewWindowBuilder::new(app, "settings", WebviewUrl::App("index.html".into()))
         .additional_browser_args(BROWSER_ARGS)
         .title(SETTINGS_TITLE)
@@ -44,19 +84,18 @@ pub(crate) fn open_settings(app: &AppHandle) {
         .disable_drag_drop_handler()
         .build();
     match built {
-        Ok(_) => {
-            // If the page never reports in, show the window anyway.
-            let app = app.clone();
-            std::thread::spawn(move || {
-                std::thread::sleep(std::time::Duration::from_millis(1500));
-                reveal_settings(&app);
-            });
+        Ok(_) => true,
+        Err(e) => {
+            eprintln!("[arcbar] couldn't open Settings: {e}");
+            false
         }
-        Err(e) => eprintln!("[arcbar] couldn't open Settings: {e}"),
     }
 }
 
 fn reveal_settings(app: &AppHandle) {
+    if !WANTED.load(Ordering::SeqCst) {
+        return;
+    }
     if let Some(w) = app.get_webview_window("settings") {
         if !w.is_visible().unwrap_or(true) {
             let _ = w.show();

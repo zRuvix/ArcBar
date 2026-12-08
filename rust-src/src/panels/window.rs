@@ -64,6 +64,10 @@ pub(crate) fn show_popup(w: &WebviewWindow) {
 
 #[tauri::command]
 pub(crate) fn close_panel(app: AppHandle, label: String) {
+    // Settings stays loaded: closing hides it, so it reopens instantly.
+    if label == "settings" {
+        return super::settings::hide_settings(&app);
+    }
     if let Some(w) = app.get_webview_window(&label) {
         let _ = w.close();
     }

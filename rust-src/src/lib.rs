@@ -153,7 +153,7 @@ pub fn run() {
             discord::start(); // Discord's unread mentions → red count on its icon
             bar.show()?;
 
-            popup::start_idle_cleanup(app.handle());
+            popup::prewarm(app.handle()); // build every panel once, hidden, and keep it
 
             // Pin / unpin / close on app tiles still use the native context menu.
             TrayIconBuilder::new()
@@ -180,6 +180,13 @@ pub fn run() {
             match event {
                 RunEvent::WindowEvent { label, event: WindowEvent::Destroyed, .. } => {
                     popup::window_destroyed(app, &label);
+                }
+                // Alt+F4 on Settings hides it rather than throwing the page away.
+                RunEvent::WindowEvent { label, event: WindowEvent::CloseRequested { api, .. }, .. }
+                    if label == "settings" =>
+                {
+                    api.prevent_close();
+                    panels::settings::hide_settings(app);
                 }
                 RunEvent::Exit => restore_desktop(),
                 _ => {}

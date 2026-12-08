@@ -23,10 +23,11 @@
   text-shadow: none;
   background: rgba(20, 21, 26, 0.55);
   user-select: none;
-  animation: menu-in 0.18s var(--ease);
+  animation: menu-in 0.26s cubic-bezier(0.32, 0.72, 0, 1);
+  transform-origin: 50% 100%;
 }
 @keyframes menu-in {
-  from { opacity: 0; transform: scale(0.97); }
+  from { opacity: 0; transform: translateY(4px) scale(0.96); }
   to { opacity: 1; transform: none; }
 }
 
