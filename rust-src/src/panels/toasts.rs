@@ -1,6 +1,7 @@
 //! The window Arcbar's notification toasts show in (tauri-src/panels/toasts).
 //!
-//! One frosted window, created when the first toast arrives. Toasts arrive as
+//! One see-through window, built hidden after start-up (popup.rs); each toast
+//! is a card of glass the page draws. Toasts arrive as
 //! "toast" events (notifications.rs); the page stacks them, measures itself
 //! and calls `fit_toasts`, which sizes the window and puts it at the bar's
 //! right end, just off the bar. It never takes focus: what you're typing
@@ -8,10 +9,7 @@
 
 use super::{notifications, window::BROWSER_ARGS};
 use crate::{apps, bar::appbar};
-use tauri::{
-    window::{Effect, EffectsBuilder},
-    AppHandle, Manager, Theme, WebviewUrl, WebviewWindowBuilder,
-};
+use tauri::{window::Color, AppHandle, Manager, Theme, WebviewUrl, WebviewWindowBuilder};
 use windows::Win32::{
     Foundation::HWND,
     UI::WindowsAndMessaging::{ShowWindow, SW_HIDE, SW_SHOWNOACTIVATE},
@@ -27,14 +25,15 @@ pub(crate) fn create(app: &AppHandle) -> tauri::Result<()> {
         .visible(false)
         .decorations(false)
         .transparent(true)
-        .shadow(true) // Windows 11: rounded corners + soft shadow
+        // The page draws each card's glass and shadow, and animates them.
+        .background_color(Color(0, 0, 0, 0))
+        .shadow(false)
         .resizable(false)
         .skip_taskbar(true)
         .always_on_top(true)
         .focused(false)
         .focusable(false)
         .theme(Some(Theme::Dark))
-        .effects(EffectsBuilder::new().effect(Effect::Acrylic).build())
         .disable_drag_drop_handler()
         .build()?;
     Ok(())
@@ -55,7 +54,9 @@ pub(crate) fn fit_toasts(app: AppHandle, width: f64, height: f64) {
     }
     let scale = w.scale_factor().unwrap_or(1.0);
     let (pw, ph) = (width * scale, height * scale);
-    let gap = 8.0 * scale;
+    // The page keeps room for the cards' shadows around the stack, so the
+    // window can sit right against the bar.
+    let gap = 0.0;
     let Some(bar) = app.get_webview_window("bar") else { return };
     let (Ok(pos), Ok(size)) = (bar.outer_position(), bar.outer_size()) else { return };
     let (left, top) = (pos.x as f64, pos.y as f64);

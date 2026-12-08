@@ -1,7 +1,7 @@
 /*
-  Arcbar's notification toasts: liquid glass over the window's acrylic — a
-  dark tint, a soft sheen from the top and a fine light rim — with one row
-  per notification. The window is sized to this panel (Toasts.tsx).
+  Arcbar's notification toasts: a stack of glass cards in the bar's theme, in
+  a see-through window fitted to the stack (Toasts.tsx). They arrive and
+  leave with one motion, forwards and backwards (motion.ts).
 */
 
 html,
@@ -10,43 +10,58 @@ body,
 
 .toasts {
   --ink: #f4f5f8;
-  --dim: rgba(244, 245, 248, 0.62);
+  --dim: rgba(244, 245, 248, 0.66);
 
   position: relative;
-  width: 360px;
+  width: 380px;
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  padding: 6px;
+  /* Room for the cards' shadows; the window is fitted to this. */
+  padding: 7px 10px;
   color: var(--ink);
-  /* Tinted with the bar's theme (.theme-surface, themes.css). */
   user-select: none;
 }
 /* Newest sits nearest the bar. */
 .toasts--bottom { flex-direction: column-reverse; }
 
+/* Each toast's place in the stack; motion.ts opens and closes it. Half the
+   gap between cards on each side. */
+.toast-slot { padding: 3px 0; }
+
+/* One card of glass: the wallpaper where it sits, frosted, under the bar's
+   theme (.theme-surface, themes.css). */
 .toast {
   position: relative;
+  isolation: isolate;
   display: grid;
-  grid-template-columns: 38px 1fr 22px;
+  grid-template-columns: 38px 1fr 28px;
   align-items: start;
   gap: 12px;
-  padding: 11px 10px 12px 11px;
+  padding: 12px 10px 13px 12px;
   overflow: hidden;
   border-radius: 22px;
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.32), 0 2px 6px rgba(0, 0, 0, 0.2);
   cursor: pointer;
   outline: none;
-  animation: toast-in 0.5s cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform;
 }
-.toasts--bottom .toast { animation-name: toast-in-up; }
-.toast:focus-visible { box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--accent) 70%, transparent); }
-@keyframes toast-in {
-  from { opacity: 0; transform: translateY(-10px) scale(0.98); }
+.toast::before {
+  content: "";
+  position: absolute;
+  inset: -40px;
+  z-index: -1;
+  background-image: var(--wall-image);
+  background-size: var(--wall-size);
+  background-repeat: var(--wall-repeat, no-repeat);
+  background-position:
+    calc(var(--wall-x, 0px) - var(--card-x, 0px) + 40px)
+    calc(var(--wall-y, 0px) - var(--card-y, 0px) + 40px);
+  filter: blur(24px) saturate(1.5) brightness(0.92);
 }
-@keyframes toast-in-up {
-  from { opacity: 0; transform: translateY(10px) scale(0.98); }
-}
+.toast.is-plain { --wash: rgba(24, 25, 32, 0.9); }
+.toast.is-plain::before { content: none; }
+.toast:focus-visible { box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 70%, transparent), 0 10px 26px rgba(0, 0, 0, 0.32); }
 
 .t-icon {
   width: 38px;
@@ -98,7 +113,7 @@ body,
 .t-close:focus-visible { opacity: 1; }
 
 /* Time left: a thin accent line along the bottom that runs out. Resting the
-   pointer on the panel pauses every toast. */
+   pointer on the stack pauses every toast. */
 .t-life {
   position: absolute;
   left: 11px;
@@ -117,7 +132,6 @@ body,
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .toast { animation: none; }
   /* The time-left line is a timer, not decoration: it decides when the toast
      goes, so it keeps running even with Bar.css's global motion-off rule. */
   .t-life { animation: toast-life var(--life) linear forwards !important; }
