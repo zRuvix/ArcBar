@@ -2,40 +2,64 @@ import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type 
 import { invoke } from "@tauri-apps/api/core";
 import { Button } from "glisse";
 import { I } from "../../shared/icons";
-import { useAppearance, usePopupEvent } from "../../shared/hooks";
-import { LiquidGlass } from "../../components/LiquidGlass";
+import { useAppearance, useEdge, usePopupEvent } from "../../shared/hooks";
+import { PanelSurface } from "../../components/PanelSurface";
 import "../../bar/themes.css";
 import "./WidgetPanel.css";
 
 type Panel = "spotify" | "ai-limits";
 
-export function WidgetPanel({ panel, title, logo, actions, onOpen, children }: {
+/**
+ * A widget's panel (Spotify, AI limits), on the same glass every Arcbar panel
+ * is made of (components/PanelSurface): the frosted wallpaper under the bar's
+ * theme, opening out of the bar as one piece. Settings › Appearance ›
+ * Wallpaper behind widgets off: the theme's tint alone.
+ *
+ * `bare` leaves the header out, for a panel that draws its own (Spotify).
+ */
+export function WidgetPanel({ panel, title, logo, actions, onOpen, bare, className = "", children }: {
   panel: Panel;
   title: string;
   logo?: ReactNode;
   actions?: ReactNode;
   onOpen?: (payload: unknown) => void;
+  bare?: boolean;
+  className?: string;
   children: ReactNode;
 }) {
-  const root = useRef<HTMLElement>(null);
+  const root = useRef<HTMLDivElement>(null);
+  const showNext = useRef(false);
   const [opens, setOpens] = useState(0);
+  const [open, setOpen] = useState(false);
   const [look] = useAppearance();
+  const { edge } = useEdge();
 
   usePopupEvent<unknown>(`${panel}-opened`, (payload) => {
+    setOpen(false);
+    showNext.current = true;
     setOpens((count) => count + 1);
     onOpen?.(payload);
   });
 
+  // Leaving hides it; start the next opening from closed.
+  useEffect(() => {
+    const onBlur = () => setOpen(false);
+    window.addEventListener("blur", onBlur);
+    return () => window.removeEventListener("blur", onBlur);
+  }, []);
+
   useLayoutEffect(() => {
     const element = root.current;
     if (!element || !opens) return;
-    const fit = (show: boolean) => {
-      void invoke("fit_widget_panel", {
-        panel, width: element.offsetWidth, height: element.offsetHeight, show,
-      }).catch(() => {});
+    const fit = () => {
+      const show = showNext.current;
+      showNext.current = false;
+      const done = invoke("fit_widget_panel", { panel, width: element.offsetWidth, height: element.offsetHeight, show });
+      // Shown (still closed): open it on the window's first frame.
+      if (show) void done.finally(() => requestAnimationFrame(() => setOpen(true)));
     };
-    fit(true);
-    const observer = new ResizeObserver(() => fit(false));
+    fit();
+    const observer = new ResizeObserver(fit);
     observer.observe(element);
     return () => observer.disconnect();
   }, [opens, panel]);
@@ -48,34 +72,35 @@ export function WidgetPanel({ panel, title, logo, actions, onOpen, children }: {
     return () => window.removeEventListener("keydown", keydown);
   }, [panel]);
 
-  // The bar's own liquid glass (the wallpaper behind the window, bent at the
-  // rim), tinted by the bar's theme; the panel sits on it. Settings ›
-  // Appearance › Wallpaper behind widgets off: the tint alone.
   return (
-    <div className="widget-panel-shell" data-style={look.style} style={{ "--focus": look.accent } as CSSProperties}>
-      <LiquidGlass
-        filterId={`arcbar-${panel}-glass`}
-        radius={24}
-        className="widget-panel-glass"
-        fallbackBackground="var(--slab)"
-        wallpaper={look.widget_wallpaper}
-      >
-    <section className="widget-panel" role="dialog" aria-label={title} ref={root}>
-      <header className="widget-panel-header">
-        {logo && <span className="widget-panel-logo">{logo}</span>}
-        <h1>{title}</h1>
-        {actions}
-        <Button
-          size="sm"
-          className="widget-panel-close"
-          aria-label="Close panel"
-          icon={<I.Close size={16} />}
-          onClick={() => { void invoke("dismiss_widget_panel", { panel }).catch(() => {}); }}
-        />
-      </header>
-      {children}
-    </section>
-      </LiquidGlass>
-    </div>
+    <PanelSurface
+      ref={root}
+      open={open}
+      edge={edge}
+      plain={!look.widget_wallpaper}
+      className={`widget-panel${open ? " is-open" : ""} ${className}`}
+      style={{ "--focus": look.accent, "--accent": look.accent } as CSSProperties}
+    >
+      <section role="dialog" aria-label={title}>
+        {!bare && (
+          <header className="widget-panel-header">
+            {logo && <span className="widget-panel-logo">{logo}</span>}
+            <h1>{title}</h1>
+            {actions}
+            <Button
+              size="sm"
+              className="widget-panel-close"
+              aria-label="Close panel"
+              icon={<I.Close size={16} />}
+              onClick={() => { void invoke("dismiss_widget_panel", { panel }).catch(() => {}); }}
+            />
+          </header>
+        )}
+        {children}
+      </section>
+    </PanelSurface>
   );
 }
+
+/** Close a widget panel (for panels that draw their own header). */
+export const closeWidgetPanel = (panel: Panel) => void invoke("dismiss_widget_panel", { panel }).catch(() => {});

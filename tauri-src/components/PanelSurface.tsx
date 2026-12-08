@@ -23,11 +23,13 @@ export const PanelSurface = forwardRef<
     /** Classes for the panel itself (the glass). */
     className: string;
     style?: CSSProperties;
+    /** No wallpaper behind it, only the theme's tint (Settings › Wallpaper behind widgets off). */
+    plain?: boolean;
     surfaceRef?: React.Ref<HTMLDivElement>;
     children: ReactNode;
   }
->(function PanelSurface({ open, edge, className, style, surfaceRef, children }, ref) {
-  const wall = useWallpaperBackdrop(true);
+>(function PanelSurface({ open, edge, className, style, plain = false, surfaceRef, children }, ref) {
+  const wall = useWallpaperBackdrop(!plain);
   const [look] = useAppearance();
   // Glisse's controls bend what's behind them, which costs a frame's work for
   // each of them on every frame the panel moves. While it opens they keep

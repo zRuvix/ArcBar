@@ -308,30 +308,6 @@
 .ai-limit-card-footer { display: flex; gap: 8px; }
 .ai-limit-checked { margin-left: auto; }
 
-.spotify-expanded { display: flex; align-items: center; gap: 14px; }
-.spotify-expanded > svg { flex: none; }
-.spotify-expanded-art { flex: none; width: 92px; height: 92px; border-radius: 12px; object-fit: cover; }
-.spotify-expanded-track { min-width: 0; }
-.spotify-expanded-track h2 {
-  display: -webkit-box;
-  margin: 0;
-  overflow: hidden;
-  font-size: 16px;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-}
-.spotify-expanded-track p {
-  margin: 4px 0 5px;
-  overflow: hidden;
-  color: var(--ink-dim);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.spotify-expanded .spotify-controls { gap: 5px; }
-.spotify-expanded .spotify-controls button { width: 32px; height: 30px; background: var(--pane); }
-.spotify-expanded .spotify-controls button:hover,
-.spotify-expanded .spotify-controls button:focus-visible { background: var(--pane-hover); }
-
 /* ------------------------------------------------------------- more clocks */
 /* widgets/builtin/Clocks.tsx: the same frosted pill as the other widgets.
    Every style comes with and without the date. */

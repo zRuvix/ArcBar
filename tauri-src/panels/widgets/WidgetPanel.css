@@ -1,17 +1,13 @@
-/* The panel stands on the bar's liquid glass (WidgetPanel.tsx), so it has
-   no fill of its own beyond a light dark wash that keeps text readable on
-   bright wallpapers. The window is fitted to it. */
-.widget-panel-shell { width: max-content; }
-.widget-panel-glass { width: max-content; }
-.widget-panel {
+/* A widget's panel (WidgetPanel.tsx) on the shared panel glass
+   (components/PanelSurface.css), tinted with the bar's theme. The window is
+   fitted to it. */
+.widget-panel { width: 356px; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.3); }
+/* The content scrolls inside the glass, which stays put. */
+.widget-panel > section {
   box-sizing: border-box;
-  width: 356px;
   max-height: 540px;
   overflow: auto;
   padding: 14px;
-  border-radius: 24px;
-  background: linear-gradient(180deg, rgba(10, 11, 16, 0.38), rgba(10, 11, 16, 0.26));
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
 }
 
 .widget-panel-header {

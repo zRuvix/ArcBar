@@ -5,7 +5,7 @@ import { usePoll } from "../../tauri-src/shared/hooks";
 import type { WidgetProps } from "../types";
 
 /** Now playing in Spotify (media.rs `NowPlaying`). */
-type NowPlaying = {
+export type NowPlaying = {
   active: boolean;
   title: string;
   artist: string;
@@ -13,9 +13,24 @@ type NowPlaying = {
   art: string | null;
   can_prev: boolean;
   can_next: boolean;
+  album?: string;
+  /** Where the song is, in ms, when this was read; null if Spotify doesn't say. */
+  position_ms?: number | null;
+  duration_ms?: number | null;
+  can_seek?: boolean;
+  /** null: Spotify doesn't let Windows change it. */
+  shuffle?: boolean | null;
+  repeat?: "off" | "list" | "track" | null;
 };
 
-type SpotifyAction = "prev" | "toggle" | "next";
+/** media.rs `control`: a button, or a seek / shuffle / repeat change. */
+export type SpotifyAction =
+  | "prev"
+  | "toggle"
+  | "next"
+  | `seek:${number}`
+  | `shuffle:${"on" | "off"}`
+  | `repeat:${"off" | "list" | "track"}`;
 
 /** Spotify's mark: a green disc with three sound arcs. */
 export function SpotifyLogo({ size = 24 }: { size?: number }) {

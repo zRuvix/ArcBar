@@ -32,6 +32,9 @@ import Next from "reicon-react/icons/Next";
 import Pause from "reicon-react/icons/Pause";
 import Play from "reicon-react/icons/Play";
 import Previous from "reicon-react/icons/Previous";
+import Repeat from "reicon-react/icons/Repeat";
+import RepeatOne from "reicon-react/icons/RepeatOne";
+import Shuffle from "reicon-react/icons/Shuffle";
 import Moon from "reicon-react/icons/Moon";
 import Pin from "reicon-react/icons/Pin";
 import PinOff from "reicon-react/icons/PinOff";
@@ -97,6 +100,9 @@ export const I = {
   Next: filled(Next),
   Prev: filled(Previous),
   Note: filled(MusicNote),
+  Shuffle: filled(Shuffle),
+  Repeat: filled(Repeat),
+  RepeatOne: filled(RepeatOne),
   Download: filled(ArrowDown),
   Upload: filled(ArrowUp),
 };

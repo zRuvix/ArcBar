@@ -11,6 +11,7 @@ use std::{
 use base64::Engine;
 use serde::Serialize;
 use windows::{
+    Media::MediaPlaybackAutoRepeatMode as Repeat,
     Media::Control::{
         GlobalSystemMediaTransportControlsSession as Session,
         GlobalSystemMediaTransportControlsSessionManager as Manager,
@@ -31,6 +32,27 @@ pub struct NowPlaying {
     pub art: Option<String>,
     pub can_prev: bool,
     pub can_next: bool,
+    pub album: String,
+    /// Where the song is, in ms, as of this reading (extrapolated from when
+    /// Spotify last reported it). `None` when it doesn't say.
+    pub position_ms: Option<u64>,
+    /// How long the song is, in ms. `None` when Spotify doesn't say.
+    pub duration_ms: Option<u64>,
+    /// Jumping to another point in the song is allowed.
+    pub can_seek: bool,
+    /// Shuffle on or off; `None` if Spotify doesn't let Windows change it.
+    pub shuffle: Option<bool>,
+    /// "off" | "list" | "track"; `None` if Spotify doesn't let Windows change it.
+    pub repeat: Option<String>,
+}
+
+/// Now, in Windows' 100 ns ticks since 1601 (what media timelines use).
+fn now_ticks() -> i64 {
+    let unix = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_nanos() as i64 / 100)
+        .unwrap_or(0);
+    unix + 116_444_736_000_000_000
 }
 
 fn com() {
@@ -114,7 +136,7 @@ pub fn spotify() -> NowPlaying {
     ask(Job::State).unwrap_or_default()
 }
 
-/// "toggle" | "next" | "prev"
+/// "toggle" | "next" | "prev" | "seek:<ms>" | "shuffle:on|off" | "repeat:off|list|track"
 pub fn control(action: &str) -> Result<(), String> {
     let action = action.to_string();
     ask(|reply| Job::Control(action, reply)).unwrap_or_else(|| Err("Spotify didn't respond.".into()))
@@ -143,11 +165,41 @@ fn read_state(session: &Session) -> NowPlaying {
         if let Ok(c) = info.Controls() {
             now.can_prev = c.IsPreviousEnabled().unwrap_or(false);
             now.can_next = c.IsNextEnabled().unwrap_or(false);
+            now.can_seek = c.IsPlaybackPositionEnabled().unwrap_or(false);
+            if c.IsShuffleEnabled().unwrap_or(false) {
+                now.shuffle = Some(info.IsShuffleActive().and_then(|v| v.Value()).unwrap_or(false));
+            }
+            if c.IsRepeatEnabled().unwrap_or(false) {
+                let mode = info.AutoRepeatMode().and_then(|v| v.Value()).unwrap_or(Repeat::None);
+                now.repeat = Some(match mode {
+                    Repeat::Track => "track",
+                    Repeat::List => "list",
+                    _ => "off",
+                }.into());
+            }
+        }
+    }
+    if let Ok(t) = session.GetTimelineProperties() {
+        let ticks = |r: windows::core::Result<windows::Foundation::TimeSpan>| r.map(|t| t.Duration).unwrap_or(0);
+        let (start, end) = (ticks(t.StartTime()), ticks(t.EndTime()));
+        if end > start {
+            let mut at = ticks(t.Position()) - start;
+            // Spotify reports the position when it changes state, not as it
+            // plays: carry it on from then while playing.
+            if now.playing {
+                if let Ok(updated) = t.LastUpdatedTime() {
+                    at += (now_ticks() - updated.UniversalTime).max(0);
+                }
+            }
+            let length = end - start;
+            now.duration_ms = Some((length / 10_000) as u64);
+            now.position_ms = Some((at.clamp(0, length) / 10_000) as u64);
         }
     }
     let Some(props) = session.TryGetMediaPropertiesAsync().ok().and_then(|op| op.join().ok()) else { return now };
     now.title = props.Title().map(|s| s.to_string()).unwrap_or_default();
     now.artist = props.Artist().map(|s| s.to_string()).unwrap_or_default();
+    now.album = props.AlbumTitle().map(|s| s.to_string()).unwrap_or_default();
 
     let key = format!("{}\u{1f}{}", now.title, now.artist);
     let mut cache = ART.lock().unwrap();
@@ -177,11 +229,32 @@ fn read_art(thumb: &windows::Storage::Streams::IRandomAccessStreamReference) -> 
 }
 
 fn send_control(session: &Session, action: &str) -> Result<(), String> {
-    let op = match action {
-        "toggle" => session.TryTogglePlayPauseAsync(),
-        "next" => session.TrySkipNextAsync(),
-        "prev" => session.TrySkipPreviousAsync(),
-        _ => return Err(format!("Unknown media action: {action}")),
+    let unknown = || format!("Unknown media action: {action}");
+    let op = match action.split_once(':') {
+        None => match action {
+            "toggle" => session.TryTogglePlayPauseAsync(),
+            "next" => session.TrySkipNextAsync(),
+            "prev" => session.TrySkipPreviousAsync(),
+            _ => return Err(unknown()),
+        },
+        Some(("seek", ms)) => {
+            let ms: i64 = ms.parse().map_err(|_| unknown())?;
+            // The timeline counts from its start, which is usually 0.
+            let start = session.GetTimelineProperties().and_then(|t| t.StartTime()).map(|t| t.Duration).unwrap_or(0);
+            session.TryChangePlaybackPositionAsync(start + ms.max(0) * 10_000)
+        }
+        Some(("shuffle", on)) => match on {
+            "on" => session.TryChangeShuffleActiveAsync(true),
+            "off" => session.TryChangeShuffleActiveAsync(false),
+            _ => return Err(unknown()),
+        },
+        Some(("repeat", mode)) => session.TryChangeAutoRepeatModeAsync(match mode {
+            "off" => Repeat::None,
+            "list" => Repeat::List,
+            "track" => Repeat::Track,
+            _ => return Err(unknown()),
+        }),
+        _ => return Err(unknown()),
     };
     match op.and_then(|op| op.join()) {
         Ok(true) => Ok(()),

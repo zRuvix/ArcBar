@@ -1,0 +1,260 @@
+/* The Spotify panel (SpotifyPanel.tsx): a record player on the shared panel
+   glass, in the bar's theme, with the song's colours glowing through. */
+
+.sp > section { padding: 12px 16px 16px; }
+
+/* ------------------------------------------------------------- glow */
+
+/* The cover, blown up and blurred behind everything: the song's colours
+   tint the glass and drift slowly. Over the theme, not instead of it. */
+.sp-glow {
+  position: absolute;
+  inset: -30%;
+  z-index: -1;
+  pointer-events: none;
+  background: var(--art) center / cover no-repeat;
+  filter: blur(46px) saturate(1.7);
+  opacity: 0.42;
+  animation:
+    sp-glow-in 0.9s ease both,
+    sp-glow-drift 18s ease-in-out infinite alternate;
+}
+@keyframes sp-glow-in { from { opacity: 0; } }
+@keyframes sp-glow-drift {
+  from { transform: scale(1.05) rotate(0deg); }
+  to { transform: scale(1.25) rotate(14deg); }
+}
+
+/* ------------------------------------------------------------- header */
+
+.sp-head { display: flex; align-items: center; gap: 6px; margin-bottom: 6px; }
+.sp-brand {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+}
+.sp-head-btn { flex: none; color: var(--ink-dim); }
+
+/* Three bars: dancing while music plays, resting when it doesn't. */
+.sp-eq { display: inline-flex; align-items: flex-end; gap: 2px; height: 12px; margin-left: 2px; }
+.sp-eq i {
+  width: 3px;
+  height: 3px;
+  border-radius: 2px;
+  background: #1ed760;
+  transition: height 0.3s ease;
+}
+.sp-eq.is-playing i { animation: sp-eq 0.9s ease-in-out infinite alternate; }
+.sp-eq.is-playing i:nth-child(2) { animation-duration: 0.7s; animation-delay: -0.3s; }
+.sp-eq.is-playing i:nth-child(3) { animation-duration: 1.1s; animation-delay: -0.6s; }
+@keyframes sp-eq {
+  from { height: 3px; }
+  to { height: 12px; }
+}
+
+/* ------------------------------------------------------------- record */
+
+.sp-body { display: flex; flex-direction: column; }
+
+.sp-record {
+  --cover: 148px;
+  --slide: 54px;
+  position: relative;
+  height: calc(var(--cover) + 16px);
+  margin: 4px 0 12px;
+}
+
+/* The sleeve: the cover, drops in like the toasts do (squash and stretch). */
+.sp-cover {
+  position: absolute;
+  z-index: 2;
+  top: 8px;
+  left: calc(50% - var(--cover) / 2 - var(--slide) / 2);
+  width: var(--cover);
+  height: var(--cover);
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  border-radius: 18px;
+  background: rgba(0, 0, 0, 0.35);
+  box-shadow: 0 16px 34px rgba(0, 0, 0, 0.45), 0 3px 8px rgba(0, 0, 0, 0.3);
+  transform-origin: 50% 100%;
+  animation: sp-drop 0.74s both;
+  transition: scale 0.6s cubic-bezier(0.34, 1.4, 0.64, 1);
+}
+.sp-cover img { width: 100%; height: 100%; object-fit: cover; display: block; }
+/* Paused: the cover settles back a little, as on a phone's player. */
+.sp-record:not(.is-playing) .sp-cover { scale: 0.93; }
+
+@keyframes sp-drop {
+  0% { opacity: 0; transform: translateY(18px) scale(0.55, 0.42); animation-timing-function: cubic-bezier(0.22, 0.75, 0.3, 1); }
+  38% { opacity: 1; transform: translateY(-4px) scale(1.05, 1.09); animation-timing-function: cubic-bezier(0.45, 0, 0.35, 1); }
+  62% { transform: translateY(0) scale(0.97, 0.95); animation-timing-function: cubic-bezier(0.45, 0, 0.35, 1); }
+  82% { transform: scale(1.01, 1.015); animation-timing-function: cubic-bezier(0.45, 0, 0.35, 1); }
+  100% { opacity: 1; transform: none; }
+}
+
+/* The record: slides out of the sleeve after the cover lands, then turns
+   while the song plays (slide on `translate`, spin on `rotate`, so the two
+   never fight). Grooves, a sheen, and the cover as its label. */
+.sp-disc {
+  position: absolute;
+  z-index: 1;
+  top: 12px;
+  left: calc(50% - var(--cover) / 2 - var(--slide) / 2 + 6px);
+  width: calc(var(--cover) - 12px);
+  height: calc(var(--cover) - 12px);
+  border-radius: 50%;
+  corner-shape: round;
+  background:
+    radial-gradient(circle at 32% 28%, rgba(255, 255, 255, 0.16), transparent 42%),
+    repeating-radial-gradient(circle, #111 0 1.6px, #1c1c1f 1.6px 3.2px),
+    #101012;
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.45);
+  translate: var(--slide) 0;
+  animation:
+    sp-slide 0.8s cubic-bezier(0.34, 1.3, 0.5, 1) 0.32s both,
+    sp-spin 3.2s linear infinite;
+  animation-play-state: running, paused;
+}
+.sp-record.is-playing .sp-disc { animation-play-state: running, running; }
+.sp-disc-label {
+  position: absolute;
+  inset: 34%;
+  border-radius: 50%;
+  corner-shape: round;
+  background: var(--art, #1ed760) center / cover;
+  box-shadow: 0 0 0 3px #0c0c0e;
+}
+.sp-disc-label::after {
+  content: "";
+  position: absolute;
+  inset: 44%;
+  border-radius: 50%;
+  corner-shape: round;
+  background: #0c0c0e;
+}
+@keyframes sp-slide {
+  from { translate: 0 0; }
+}
+@keyframes sp-spin {
+  to { rotate: 360deg; }
+}
+
+/* ------------------------------------------------------------- title */
+
+.sp-meta {
+  text-align: center;
+  animation: sp-rise 0.5s cubic-bezier(0.22, 1, 0.36, 1) 0.18s both;
+}
+.sp-title {
+  margin: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-family: "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
+  font-size: 17px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+.sp-sub {
+  margin: 3px 0 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 12.5px;
+  color: var(--ink-dim);
+}
+.sp-album { opacity: 0.8; }
+@keyframes sp-rise {
+  from { opacity: 0; translate: 0 8px; }
+}
+
+/* ------------------------------------------------------------- timeline */
+
+.sp-timeline { margin-top: 12px; }
+.sp-timeline.is-unknown { height: 6px; }
+.sp-scrub { width: 100%; --lg-fill: #1ed760; }
+.sp-times {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 2px;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-dim);
+}
+
+/* ------------------------------------------------------------- controls */
+
+.sp-transport {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  margin-top: 10px;
+}
+.sp-mode { color: var(--ink-dim); }
+.sp-mode.is-on { color: #1ed760; }
+.sp-play { width: 56px; height: 56px; color: #06140b; }
+.sp-play-icon { display: grid; animation: sp-pop 0.42s cubic-bezier(0.34, 1.56, 0.64, 1); }
+@keyframes sp-pop {
+  from { opacity: 0; scale: 0.4; rotate: -40deg; }
+}
+.sp-play.is-playing { box-shadow: 0 0 0 0 rgba(30, 215, 96, 0.5); animation: sp-pulse 2.4s ease-out infinite; }
+@keyframes sp-pulse {
+  0% { box-shadow: 0 0 0 0 rgba(30, 215, 96, 0.4); }
+  70% { box-shadow: 0 0 0 14px rgba(30, 215, 96, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(30, 215, 96, 0); }
+}
+
+/* ------------------------------------------------------------- volume */
+
+.sp-volume {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 14px;
+  animation: sp-rise 0.5s cubic-bezier(0.22, 1, 0.36, 1) 0.26s both;
+}
+.sp-vol-btn { flex: none; color: var(--ink-dim); }
+.sp-vol { flex: 1; min-width: 0; }
+.sp-vol-value {
+  width: 26px;
+  flex: none;
+  text-align: right;
+  font-size: 11.5px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-dim);
+}
+
+/* ------------------------------------------------------------- nothing playing */
+
+.sp-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 18px 0 8px;
+  text-align: center;
+}
+.sp-empty-logo { display: grid; margin-bottom: 6px; animation: sp-drop 0.74s both; }
+.sp-empty h2 { margin: 0; font-size: 16px; font-weight: 700; }
+.sp-empty p { margin: 0 0 10px; font-size: 12.5px; color: var(--ink-dim); }
+.sp-error { margin-top: 10px; text-align: center; }
+
+@media (prefers-reduced-motion: reduce) {
+  .sp-glow,
+  .sp-cover,
+  .sp-disc,
+  .sp-meta,
+  .sp-volume,
+  .sp-play-icon,
+  .sp-empty-logo,
+  .sp-eq i { animation: none !important; }
+  .sp-disc { translate: var(--slide) 0; }
+}
