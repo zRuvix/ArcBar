@@ -8,6 +8,16 @@
   in Settings' THEMES list.
 */
 
+/* Clear ("liquid"): the values :root starts with (base.css), stated again so
+   a Clear preview inside a window tinted with another theme doesn't take on
+   that window's tint. */
+[data-style="liquid"] {
+  --slab: rgba(255, 255, 255, 0.05);
+  --pane: rgba(255, 255, 255, 0.08);
+  --pane-hover: rgba(255, 255, 255, 0.16);
+  --pane-active: rgba(255, 255, 255, 0.24);
+}
+
 /* Black: an opaque, near-black bar. */
 [data-style="black"] {
   --slab: rgba(8, 8, 10, 0.9);
@@ -54,6 +64,25 @@
   --pane: rgba(255, 255, 255, 0.1);
   --pane-hover: rgba(255, 255, 255, 0.17);
   --pane-active: rgba(255, 255, 255, 0.24);
+}
+
+/* Custom: your own solid colour or gradient (Settings › Appearance), set as
+   --custom-slab on the page by shared/theme.ts. */
+[data-style="custom"] {
+  --slab: var(--custom-slab, linear-gradient(110deg, rgba(94, 92, 230, 0.7), rgba(255, 55, 95, 0.7)));
+  --pane: rgba(255, 255, 255, 0.12);
+  --pane-hover: rgba(255, 255, 255, 0.19);
+  --pane-active: rgba(255, 255, 255, 0.26);
+}
+
+/* Every panel wears the bar's theme: its tint over the panel's glass, under a
+   dark wash that keeps white text readable on any theme or wallpaper. Put
+   .theme-surface and data-style (the theme's id) on the panel's surface;
+   --wash sets how dark the wash is. */
+.theme-surface {
+  --wash: rgba(12, 13, 18, 0.34);
+  background: linear-gradient(var(--wash), var(--wash)), var(--slab);
+  transition: background 0.3s var(--ease);
 }
 
 /* Black hides the wallpaper: drop the rim-light gradient's sparkle. */

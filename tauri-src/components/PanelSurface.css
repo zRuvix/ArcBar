@@ -13,8 +13,8 @@
   isolation: isolate;
   overflow: hidden;
   border-radius: 26px;
-  /* The tint over the frosted wallpaper: dark enough for text on any picture. */
-  background: rgba(20, 21, 27, 0.5);
+  /* Tinted with the bar's theme over the frosted wallpaper (.theme-surface,
+     themes.css). */
   box-shadow: 0 14px 34px rgba(0, 0, 0, 0.34), 0 2px 8px rgba(0, 0, 0, 0.2);
 
   /* Closed: a little smaller and nearer the bar, transparent. Opening runs
@@ -25,7 +25,8 @@
   transform-origin: 50% 100%;
   transition:
     opacity 0.2s cubic-bezier(0.2, 0.8, 0.2, 1),
-    transform 0.5s cubic-bezier(0.32, 0.72, 0, 1);
+    transform 0.5s cubic-bezier(0.32, 0.72, 0, 1),
+    background 0.3s ease;
 }
 .panel-shell--top .panel-glass { transform: translateY(-12px) scale(0.965); transform-origin: 50% 0; }
 .panel-shell.is-open .panel-glass { opacity: 1; transform: none; }
@@ -48,7 +49,7 @@
   filter: blur(26px) saturate(1.5) brightness(0.92);
 }
 /* No wallpaper to show (a solid colour or a live wallpaper): solid glass. */
-.panel-glass.is-plain { background: rgba(28, 29, 36, 0.96); }
+.panel-glass.is-plain { --wash: rgba(24, 25, 32, 0.9); }
 .panel-glass.is-plain::before { content: none; }
 
 @media (prefers-reduced-motion: reduce) {

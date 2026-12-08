@@ -115,7 +115,7 @@ export default function Settings() {
   );
 
   return (
-    <div className="settings" style={{ "--accent": look.accent } as React.CSSProperties}>
+    <div className="settings theme-surface" data-style={look.style} style={{ "--accent": look.accent } as React.CSSProperties}>
       <aside className="s-side" onMouseDown={drag}>
         <h1 className="s-brand">
           <img src="/arcbar-logo.png" alt="" width={26} height={26} draggable={false} />

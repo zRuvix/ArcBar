@@ -3,6 +3,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { Button, Glass } from "glisse";
 import { useAppearance, useEdge, usePopupEvent } from "../../shared/hooks";
 import { leave } from "../../shared/leave";
+import "../../bar/themes.css";
 import "./Toasts.css";
 
 /** A notification as notifications.rs sends it. */
@@ -62,7 +63,8 @@ export default function Toasts() {
   return (
     <div
       ref={root}
-      className={`toasts toasts--${edge}`}
+      className={`toasts toasts--${edge} theme-surface`}
+      data-style={look.style}
       style={{ "--accent": look.accent, "--life": `${LIFE_MS}ms` } as CSSProperties}
     >
       {notes.map((n) => (

@@ -1,8 +1,9 @@
 import React, { useEffect, useRef, useState, type CSSProperties } from "react";
 import { invoke } from "@tauri-apps/api/core";
-import { Button, Glass, Input, Menu, Slider as GlassSlider } from "glisse";
+import { Button, Glass, Input, Menu, SegmentedControl, Slider as GlassSlider } from "glisse";
 import { I } from "../../shared/icons";
-import { useCustomStartIcon, type Appearance, type DockStyle } from "../../shared/hooks";
+import { useCustomStartIcon, type Appearance, type CustomTheme, type DockStyle } from "../../shared/hooks";
+import { customSlab } from "../../shared/theme";
 import { START_ICONS, StartIcon } from "../../bar/StartIcons";
 import { Toggle } from "./Toggle";
 import "../../bar/themes.css";
@@ -21,6 +22,19 @@ const THEMES: { id: DockStyle; name: string }[] = [
   { id: "ocean", name: "Ocean" },
   { id: "aurora", name: "Aurora" },
   { id: "ember", name: "Ember" },
+  { id: "custom", name: "Custom" },
+];
+
+/** Starting points for your own theme: tap one, then adjust it. */
+const THEME_PRESETS: { name: string; theme: Omit<CustomTheme, "opacity"> }[] = [
+  { name: "Sunset", theme: { kind: "gradient", from: "#ff5f6d", to: "#ffc371", angle: 120 } },
+  { name: "Lagoon", theme: { kind: "gradient", from: "#00c6ff", to: "#0072ff", angle: 120 } },
+  { name: "Forest", theme: { kind: "gradient", from: "#11998e", to: "#38ef7d", angle: 120 } },
+  { name: "Grape", theme: { kind: "gradient", from: "#8e2de2", to: "#4a00e0", angle: 120 } },
+  { name: "Candy", theme: { kind: "gradient", from: "#ff6fd8", to: "#3813c2", angle: 135 } },
+  { name: "Midnight", theme: { kind: "gradient", from: "#232526", to: "#414345", angle: 100 } },
+  { name: "Graphite", theme: { kind: "solid", from: "#2c2c34", to: "#2c2c34", angle: 90 } },
+  { name: "Rose", theme: { kind: "solid", from: "#c0365a", to: "#c0365a", angle: 90 } },
 ];
 
 const PRESETS = [
@@ -46,10 +60,19 @@ export function AppearanceSettings({ look, setLook }: { look: Appearance; setLoo
   // dragged; Settings saves once, on release.
   const [accent, setAccent] = useState<string | null>(null);
   const [gap, setGap] = useState<number | null>(null);
-  const shown = { ...look, accent: accent ?? look.accent, app_gap: gap ?? look.app_gap };
+  const [themeDraft, setThemeDraft] = useState<CustomTheme | null>(null);
+  const shown = {
+    ...look,
+    accent: accent ?? look.accent,
+    app_gap: gap ?? look.app_gap,
+    custom_theme: themeDraft ?? look.custom_theme,
+  };
 
   return (
-    <div className="s-body ap" style={{ "--accent": shown.accent } as CSSProperties}>
+    <div
+      className="s-body ap"
+      style={{ "--accent": shown.accent, "--custom-slab": customSlab(shown.custom_theme) } as CSSProperties}
+    >
       <div className="ap-page">
         {/* The bar as it'll look. It stays at the top while the page scrolls,
             so every change below shows in it at once. */}
@@ -86,6 +109,20 @@ export function AppearanceSettings({ look, setLook }: { look: Appearance; setLoo
                   </button>
                 );
               })}
+            </div>
+
+            {/* Your own theme: opens under the themes while Custom is chosen. */}
+            <div className={`ap-reveal${look.style === "custom" ? " is-open" : ""}`} inert={look.style !== "custom"}>
+              <div className="ap-reveal-clip">
+                <ThemeMaker
+                  theme={shown.custom_theme}
+                  onDraft={setThemeDraft}
+                  onSave={(theme) => {
+                    setThemeDraft(null);
+                    setLook({ style: "custom", custom_theme: theme });
+                  }}
+                />
+              </div>
             </div>
 
             <div className="ap-rows">
@@ -152,6 +189,158 @@ export function SectionHead({ title, hint, children }: { title: string; hint?: s
       {children}
     </header>
   );
+}
+
+/* ------------------------------------------------------------- your own theme */
+
+/**
+ * Make your own theme: start from a preset or from scratch, pick a solid
+ * colour or a gradient of two, its direction and how strongly it tints the
+ * glass. Everything shows in the preview as you drag; it's saved on release.
+ */
+function ThemeMaker({
+  theme,
+  onDraft,
+  onSave,
+}: {
+  theme: CustomTheme;
+  onDraft: (theme: CustomTheme | null) => void;
+  onSave: (theme: CustomTheme) => void;
+}) {
+  // The colour being picked: the solid one / where the gradient starts, or where it ends.
+  const [editing, setEditing] = useState<"from" | "to" | null>(null);
+  const gradient = theme.kind === "gradient";
+  const pick = (end: "from" | "to") => setEditing((current) => (current === end ? null : end));
+  // A solid theme has one colour: picking it keeps both ends the same.
+  const withColour = (end: "from" | "to", hex: string): CustomTheme =>
+    gradient ? { ...theme, [end]: hex } : { ...theme, from: hex, to: hex };
+
+  return (
+    <div className="ap-maker">
+      <div className="ap-maker-presets" role="list" aria-label="Theme presets">
+        {THEME_PRESETS.map((preset) => (
+          <button
+            key={preset.name}
+            role="listitem"
+            className="ap-preset"
+            title={preset.name}
+            aria-label={`${preset.name} theme`}
+            style={{ "--p": customSlab({ ...preset.theme, opacity: 100 }) } as CSSProperties}
+            onClick={() => {
+              setEditing(null);
+              onSave({ ...preset.theme, opacity: theme.opacity });
+            }}
+          >
+            <span className="ap-preset-name">{preset.name}</span>
+          </button>
+        ))}
+      </div>
+
+      <div className="ap-rows">
+        <div className="s-row is-bare">
+          <span className="s-text">
+            <span className="s-label">Fill</span>
+            <span className="s-hint">One colour, or a blend of two.</span>
+          </span>
+          <SegmentedControl
+            className="s-segmented"
+            aria-label="Theme fill"
+            items={[
+              { value: "solid", label: "Solid" },
+              { value: "gradient", label: "Gradient" },
+            ]}
+            value={theme.kind}
+            onValueChange={(kind) => {
+              if (kind === "gradient" && theme.from === theme.to) {
+                // From one colour to two: start the second a lighter shade of it.
+                return onSave({ ...theme, kind: "gradient", to: shade(theme.from, 0.35) });
+              }
+              setEditing((current) => (kind === "solid" && current === "to" ? null : current));
+              onSave({ ...theme, kind: kind as CustomTheme["kind"] });
+            }}
+          />
+        </div>
+
+        <div className="s-row is-bare">
+          <span className="s-text">
+            <span className="s-label">{gradient ? "Colours" : "Colour"}</span>
+            <span className="s-hint">{gradient ? "Where the gradient starts and ends." : "The colour of the glass."}</span>
+          </span>
+          <span className="ap-wells">
+            <button
+              className={`ap-well${editing === "from" ? " is-on" : ""}`}
+              style={{ "--c": theme.from } as CSSProperties}
+              aria-label={gradient ? "Start colour" : "Colour"}
+              aria-expanded={editing === "from"}
+              onClick={() => pick("from")}
+            />
+            {gradient && (
+              <>
+                <span className="ap-wells-arrow" aria-hidden>
+                  <I.ChevronRight size={14} />
+                </span>
+                <button
+                  className={`ap-well${editing === "to" ? " is-on" : ""}`}
+                  style={{ "--c": theme.to } as CSSProperties}
+                  aria-label="End colour"
+                  aria-expanded={editing === "to"}
+                  onClick={() => pick("to")}
+                />
+              </>
+            )}
+          </span>
+        </div>
+
+        {/* The colour area for the chosen well, under the wells. */}
+        <div className={`ap-reveal${editing ? " is-open" : ""}`} inert={!editing}>
+          <div className="ap-reveal-clip">
+            {editing && (
+              <ColorArea
+                key={editing}
+                value={theme[editing]}
+                onDraft={(hex) => hex && onDraft(withColour(editing, hex))}
+                onPick={(hex) => onSave(withColour(editing, hex))}
+              />
+            )}
+          </div>
+        </div>
+
+        {gradient && (
+          <Slider
+            bare
+            label="Direction"
+            hint="Which way the gradient runs."
+            min={0}
+            max={355}
+            step={5}
+            value={theme.angle}
+            unit="°"
+            onDraft={(angle) => onDraft({ ...theme, angle })}
+            onCommit={(angle) => onSave({ ...theme, angle })}
+          />
+        )}
+        <Slider
+          bare
+          label="Strength"
+          hint="How much colour the glass takes on. Lower lets more of the wallpaper through."
+          min={20}
+          max={100}
+          step={5}
+          value={theme.opacity}
+          unit="%"
+          onDraft={(opacity) => onDraft({ ...theme, opacity })}
+          onCommit={(opacity) => onSave({ ...theme, opacity })}
+        />
+      </div>
+    </div>
+  );
+}
+
+/** A colour mixed towards white by `amount` (0–1). */
+function shade(hex: string, amount: number): string {
+  const c = hexToHsv(hex);
+  if (!c) return hex;
+  return hsvToHex({ h: c.h, s: c.s * (1 - amount), v: c.v + (1 - c.v) * amount });
 }
 
 /* ------------------------------------------------------------- start button */

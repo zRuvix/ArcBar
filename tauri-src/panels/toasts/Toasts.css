@@ -20,9 +20,7 @@ body,
   gap: 4px;
   padding: 6px;
   color: var(--ink);
-  background:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.12), rgba(255, 255, 255, 0) 42%),
-    rgba(18, 19, 24, 0.5);
+  /* Tinted with the bar's theme (.theme-surface, themes.css). */
   user-select: none;
 }
 /* Newest sits nearest the bar. */

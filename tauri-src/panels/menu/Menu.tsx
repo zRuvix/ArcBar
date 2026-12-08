@@ -4,6 +4,7 @@ import "glisse"; // its stylesheet: rows use Glisse's menu-row look
 import { I, type Icon } from "../../shared/icons";
 import { useAppearance, usePopupEvent } from "../../shared/hooks";
 import "../../bar/Bar.css";
+import "../../bar/themes.css";
 import "./Menu.css";
 
 /** A row sent by Rust (lib.rs `MenuEntry`); an empty id is a separator. */
@@ -56,7 +57,8 @@ export default function Menu() {
     <div
       ref={root}
       key={opened}
-      className="menu"
+      className="menu theme-surface"
+      data-style={look.style}
       style={{ "--accent": look.accent } as React.CSSProperties}
       role="menu"
     >

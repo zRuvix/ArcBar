@@ -31,6 +31,7 @@ fn read(path: &Path) -> io::Result<Settings> {
     if !super::THEMES.contains(&s.appearance.style.as_str()) {
         s.appearance.style = "liquid".into();
     }
+    s.appearance.custom_theme = s.appearance.custom_theme.clone().checked().unwrap_or_default();
     s.side_gap = appbar::clamp_side_gap(s.side_gap);
     s.bar_size = appbar::clamp_bar_size(s.bar_size);
     if !matches!(s.appearance.app_spacing.as_str(), "normal" | "compact") {

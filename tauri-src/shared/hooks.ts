@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { invoke, type InvokeArgs } from "@tauri-apps/api/core";
+import { applyCustomTheme } from "./theme";
 import { listen } from "@tauri-apps/api/event";
 
 export type Edge = "top" | "bottom";
@@ -125,7 +126,19 @@ export function useEdge() {
   return { edge, toggle };
 }
 
-export type DockStyle = "liquid" | "black" | "frost" | "tinted" | "ocean" | "aurora" | "ember";
+export type DockStyle = "liquid" | "black" | "frost" | "tinted" | "ocean" | "aurora" | "ember" | "custom";
+/** Your own theme (style "custom"): settings/mod.rs `CustomTheme`. */
+export type CustomTheme = {
+  kind: "solid" | "gradient";
+  /** The solid colour, or where the gradient starts ("#rrggbb"). */
+  from: string;
+  /** Where the gradient ends. */
+  to: string;
+  /** Which way the gradient runs, in degrees (90: left to right). */
+  angle: number;
+  /** How strongly the colour tints the glass, 20–100 %. */
+  opacity: number;
+};
 export type AppSpacing = "normal" | "compact";
 export type Appearance = {
   style: DockStyle;
@@ -142,6 +155,7 @@ export type Appearance = {
   start_icon: string;
   /** Widgets and their panels show the wallpaper behind them (plain glass when off). */
   widget_wallpaper: boolean;
+  custom_theme: CustomTheme;
 };
 export const DEFAULT_APPEARANCE: Appearance = {
   style: "liquid",
@@ -154,6 +168,7 @@ export const DEFAULT_APPEARANCE: Appearance = {
   app_gap: 8,
   start_icon: "classic",
   widget_wallpaper: true,
+  custom_theme: { kind: "gradient", from: "#5e5ce6", to: "#ff375f", angle: 110, opacity: 70 },
 };
 
 /** Dock style, accent and icon tiles, synced across windows. */
@@ -163,6 +178,8 @@ export function useAppearance() {
     invoke<Appearance>("get_appearance").then(setLook).catch(() => {});
   }, []);
   useEvent<Appearance>("appearance-changed", setLook);
+  // Every window draws the bar's theme, your own one included (themes.css).
+  useEffect(() => applyCustomTheme(look.custom_theme), [look.custom_theme]);
   const save = (patch: Partial<Appearance>) => invoke("set_appearance", { patch });
   return [look, save] as const;
 }

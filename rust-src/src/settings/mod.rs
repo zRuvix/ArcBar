@@ -66,6 +66,63 @@ pub struct Appearance {
     /// Widgets on the bar and their panels show the desktop wallpaper behind
     /// them; off = plain tinted glass.
     pub widget_wallpaper: bool,
+    /// Your own theme (style "custom"): a solid colour or a gradient.
+    pub custom_theme: CustomTheme,
+}
+
+/// A theme made in Settings › Appearance: the glass tinted with one colour,
+/// or with a gradient between two.
+#[derive(Serialize, Deserialize, Clone, PartialEq, Debug)]
+#[serde(default)]
+pub struct CustomTheme {
+    /// "solid" or "gradient".
+    pub kind: String,
+    /// The solid colour, or where the gradient starts: "#rrggbb".
+    pub from: String,
+    /// Where the gradient ends: "#rrggbb".
+    pub to: String,
+    /// Which way the gradient runs, in degrees (0–359; 90 is left to right).
+    pub angle: u32,
+    /// How strongly the colour tints the glass, in percent (`MIN_THEME_OPACITY`–100).
+    pub opacity: u32,
+}
+
+pub const MIN_THEME_OPACITY: u32 = 20;
+
+impl Default for CustomTheme {
+    fn default() -> Self {
+        CustomTheme { kind: "gradient".into(), from: "#5e5ce6".into(), to: "#ff375f".into(), angle: 110, opacity: 70 }
+    }
+}
+
+/// "#RGB" or "#RRGGBB" (any case) as "#rrggbb"; anything else is refused.
+fn hex_colour(value: &str) -> Option<String> {
+    let digits = value.strip_prefix('#')?;
+    if !digits.chars().all(|c| c.is_ascii_hexdigit()) {
+        return None;
+    }
+    match digits.len() {
+        6 => Some(format!("#{}", digits.to_ascii_lowercase())),
+        3 => Some(format!("#{}", digits.chars().flat_map(|c| [c, c]).collect::<String>().to_ascii_lowercase())),
+        _ => None,
+    }
+}
+
+impl CustomTheme {
+    /// A theme as Settings sent it, made safe to keep: known kind, real
+    /// colours, angle and opacity in range. `None` if it can't be used.
+    fn checked(self) -> Option<Self> {
+        if !matches!(self.kind.as_str(), "solid" | "gradient") {
+            return None;
+        }
+        Some(CustomTheme {
+            from: hex_colour(&self.from)?,
+            to: hex_colour(&self.to)?,
+            angle: self.angle % 360,
+            opacity: self.opacity.clamp(MIN_THEME_OPACITY, 100),
+            kind: self.kind,
+        })
+    }
 }
 
 /// Start button artwork Settings offers: tauri-src/public/start-icons/<id>.svg.
@@ -80,7 +137,7 @@ pub const START_ICONS: &[&str] = &[
 ];
 
 /// The bar themes Settings offers (tauri-src/bar/themes.css draws them).
-pub const THEMES: &[&str] = &["liquid", "black", "frost", "tinted", "ocean", "aurora", "ember"];
+pub const THEMES: &[&str] = &["liquid", "black", "frost", "tinted", "ocean", "aurora", "ember", "custom"];
 pub const DEFAULT_APP_GAP: u32 = 8;
 pub const MAX_APP_GAP: u32 = 20;
 
@@ -95,6 +152,7 @@ pub struct AppearancePatch {
     app_gap: Option<u32>,
     start_icon: Option<String>,
     widget_wallpaper: Option<bool>,
+    custom_theme: Option<CustomTheme>,
 }
 
 impl AppearancePatch {
@@ -108,12 +166,13 @@ impl AppearancePatch {
         if let Some(gap) = self.app_gap { appearance.app_gap = Some(gap.min(MAX_APP_GAP)); }
         if let Some(icon) = self.start_icon.filter(|i| START_ICONS.contains(&i.as_str())) { appearance.start_icon = icon; }
         if let Some(on) = self.widget_wallpaper { appearance.widget_wallpaper = on; }
+        if let Some(theme) = self.custom_theme.and_then(CustomTheme::checked) { appearance.custom_theme = theme; }
     }
 }
 
 impl Default for Appearance {
     fn default() -> Self {
-        Appearance { style: "liquid".into(), accent: "#0a84ff".into(), app_tiles: true, own_panel: true, own_quick: true, own_toasts: false, app_spacing: "normal".into(), app_gap: Some(DEFAULT_APP_GAP), start_icon: "classic".into(), widget_wallpaper: true }
+        Appearance { style: "liquid".into(), accent: "#0a84ff".into(), app_tiles: true, own_panel: true, own_quick: true, own_toasts: false, app_spacing: "normal".into(), app_gap: Some(DEFAULT_APP_GAP), start_icon: "classic".into(), widget_wallpaper: true, custom_theme: CustomTheme::default() }
     }
 }
 
@@ -149,6 +208,21 @@ pub fn place_pin(pinned: &mut Vec<String>, path: String, before: Option<&str>) -
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn custom_theme_patches_are_checked() {
+        let mut look = Appearance::default();
+        let patch = |json: &str| serde_json::from_str::<AppearancePatch>(json).unwrap();
+        patch(r##"{"custom_theme":{"kind":"solid","from":"#ABC","to":"#00FF88","angle":450,"opacity":5}}"##).apply(&mut look);
+        assert_eq!(look.custom_theme, CustomTheme { kind: "solid".into(), from: "#aabbcc".into(), to: "#00ff88".into(), angle: 90, opacity: MIN_THEME_OPACITY });
+        // Not a colour, or an unknown kind: ignored, the theme stays as it was.
+        let before = look.custom_theme.clone();
+        patch(r##"{"custom_theme":{"kind":"solid","from":"red;}","to":"#000000","angle":0,"opacity":50}}"##).apply(&mut look);
+        patch(r##"{"custom_theme":{"kind":"radial","from":"#000000","to":"#000000","angle":0,"opacity":50}}"##).apply(&mut look);
+        assert_eq!(look.custom_theme, before);
+        patch(r##"{"style":"custom"}"##).apply(&mut look);
+        assert_eq!(look.style, "custom");
+    }
+
     use super::*;
 
     #[test]

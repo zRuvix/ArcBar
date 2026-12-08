@@ -1,11 +1,13 @@
 import { forwardRef, useEffect, useState, type CSSProperties, type ReactNode } from "react";
+import { useAppearance } from "../shared/hooks";
 import { useWallpaperBackdrop } from "../shared/wallpaper";
+import "../bar/themes.css";
 import "./PanelSurface.css";
 
 /**
  * The glass a bar panel (Today, Quick) is made of: the desktop wallpaper
- * where the window sits, frosted as Glisse's regular glass is, under a dark
- * tint, with squircle corners and a soft shadow. Drawn by the page, not by
+ * where the window sits, frosted as Glisse's regular glass is, tinted with
+ * the bar's theme, with squircle corners and a soft shadow. Drawn by the page, not by
  * Windows, so the surface and everything on it open as one piece: hidden
  * while `open` is false, and when it turns true the panel rises out of the
  * bar and settles with a spring.
@@ -26,6 +28,7 @@ export const PanelSurface = forwardRef<
   }
 >(function PanelSurface({ open, edge, className, style, surfaceRef, children }, ref) {
   const wall = useWallpaperBackdrop(true);
+  const [look] = useAppearance();
   // Glisse's controls bend what's behind them, which costs a frame's work for
   // each of them on every frame the panel moves. While it opens they keep
   // their frost and light but don't bend; they bend again once it has
@@ -43,7 +46,12 @@ export const PanelSurface = forwardRef<
       style={style}
       data-glisse-refraction={settled ? "on" : "off"}
     >
-      <div ref={surfaceRef} className={`panel-glass${wall ? "" : " is-plain"} ${className}`} style={wall}>
+      <div
+        ref={surfaceRef}
+        className={`panel-glass theme-surface${wall ? "" : " is-plain"} ${className}`}
+        data-style={look.style}
+        style={wall}
+      >
         {children}
       </div>
     </div>
