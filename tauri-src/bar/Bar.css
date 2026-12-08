@@ -105,13 +105,17 @@
     background-color 0.18s var(--ease),
     box-shadow 0.18s var(--ease);
 }
-/* Hover only tints; nothing moves. */
+/* Glisse-like: a tile lights up under the pointer, and a press grows it a
+   little before it springs back, as Glisse's glass does. */
 .tile:hover {
   background-color: var(--pane-hover);
 }
 .tile:active {
-  transform: translateY(0) scale(0.93);
-  transition-duration: 0.08s;
+  transform: scale(1.07);
+  background-color: var(--pane-active);
+  transition:
+    transform 0.14s cubic-bezier(0.2, 0.8, 0.2, 1),
+    background-color 0.1s var(--ease);
 }
 /* Keyboard focus brightens the whole tile. */
 .tile:focus-visible {
@@ -135,9 +139,16 @@
 
 /* ------------------------------------------------------------- app tiles */
 
+/* The icon sits a little high in its tile, leaving a strip along the bottom
+   for the window dots. */
 .app > :is(img, .letter, .icon-loading) {
-  width: var(--bar-item-size);
-  height: var(--bar-item-size);
+  width: calc(var(--bar-item-size) * 0.74);
+  height: calc(var(--bar-item-size) * 0.74);
+  translate: 0 calc(var(--bar-item-size) * -0.06);
+}
+.bare-apps .app > :is(img, .letter, .icon-loading) {
+  width: calc(var(--bar-item-size) * 0.86);
+  height: calc(var(--bar-item-size) * 0.86);
 }
 
 .app img {
@@ -163,34 +174,45 @@
 }
 @keyframes icon-pulse { to { opacity: 0.45; } }
 
-/* Each app wears its own colour (--app, picked from its icon).
-   Running: a small dot in that colour under the icon; two for several windows.
-   Focused: the dot stretches into a short pill of that colour. The switch is
-   instant — focus is state, not a show — only the pill's growth is eased. */
-.app .dot {
+/* Each app wears its own colour (--app, picked from its icon), along the
+   bottom of its tile:
+   - one open window: one dot;
+   - two or more: two dots;
+   - the app you're using: the dots join into a short line.
+   They morph with a spring: a second window slides a dot out of the first,
+   and focusing stretches the first into the line while the second tucks in. */
+.app .dots {
   position: absolute;
   left: 50%;
-  bottom: -5px;
+  bottom: calc(var(--bar-item-size) * 0.07);
+  height: 4px;
+  display: flex;
+  gap: 4px;
+  translate: -50% 0;
+  pointer-events: none;
+  transition: opacity 0.2s var(--ease), gap 0.35s var(--spring);
+}
+.bare-apps .app .dots { bottom: -1px; }
+.app .dot {
   width: 4px;
   height: 4px;
-  border-radius: 3px;
+  flex: none;
+  border-radius: 2px;
+  corner-shape: round;
   background: var(--app);
-  box-shadow: 0 0 5px color-mix(in srgb, var(--app) 70%, transparent);
-  translate: -50% 0;
-  transition: width 0.18s var(--ease), translate 0.18s var(--ease);
+  box-shadow: 0 0 5px color-mix(in srgb, var(--app) 60%, transparent);
+  transition:
+    width 0.42s var(--spring),
+    margin 0.42s var(--spring),
+    opacity 0.25s var(--ease);
 }
-.app.is-multi .dot {
-  translate: calc(-50% - 4px) 0;
-  box-shadow:
-    8px 0 0 var(--app),
-    0 0 5px color-mix(in srgb, var(--app) 70%, transparent);
-}
-.app.is-active .dot,
-.app.is-active.is-multi .dot {
-  width: 15px;
-  translate: -50% 0;
-  box-shadow: 0 0 8px color-mix(in srgb, var(--app) 80%, transparent);
-}
+/* One window: the second dot hides inside the first. */
+.app .dot + .dot { margin-left: -8px; opacity: 0; }
+.app.is-multi .dot + .dot { margin-left: 0; opacity: 1; }
+/* In use: one line. */
+.app.is-active .dot:first-child { width: 16px; }
+.app.is-active .dot + .dot { margin-left: -8px; opacity: 0; }
+.app.is-active .dot { box-shadow: 0 0 8px color-mix(in srgb, var(--app) 75%, transparent); }
 
 /* Attention: the icon blinks twice when the app flashes, then a red dot
    stays on its corner until you open the app. */
@@ -462,6 +484,7 @@
 .tile.start {
   overflow: hidden;
   background: none;
+  border-radius: calc(var(--r-tile) + 2px);
   box-shadow: 0 3px 10px rgba(0, 0, 0, 0.35);
   transition: filter 0.15s var(--ease), transform 0.18s var(--ease);
 }
@@ -479,9 +502,8 @@
   /* A newly opened app appears at once and settles in a quarter second. */
   animation: app-in 0.24s cubic-bezier(0.22, 1, 0.36, 1) backwards;
 }
-/* No hover motion on apps: hover only tints the tile; a press still gives. */
+/* Hover lights the tile; a press grows it (see .tile:active). */
 .app.tile:hover { transform: none; }
-.app:active { transform: scale(0.94); transition-duration: 0.12s; }
 
 /* End task: the tile is gone at once (its pixels drift off on a canvas,
    lib/disintegrate.ts). A pinned app's icon comes back afterwards: removing
@@ -500,7 +522,7 @@
 }
 
 /* Pinned but not running: no indicator. */
-.app.is-closed .dot { opacity: 0; }
+.app.is-closed .dots { opacity: 0; }
 /* Reordering (Taskbar.tsx): tiles move with the `translate` property, so it
    never fights the press-down `transform`. While dragging, neighbours glide
    aside (transition below only while a drag is on) and the dragged tile

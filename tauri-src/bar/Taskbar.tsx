@@ -33,7 +33,8 @@ export function StartWidget() {
 /**
  * Pinned apps (your order) then running apps (the order they opened) — focusing
  * an app never moves it. Drag an app to a new spot to pin it there.
- * Hovering an app with open windows shows live previews of them (preview.rs).
+ * Under each icon: a dot for one open window, two dots for two or more, and
+ * a short line under the app you're using.
  * Windows' own events (shellhook.rs) refresh the list the moment a window
  * opens, closes or takes focus; the poll is only a safety net. An app that
  * notifies (a toast, an unread badge) or flashes for attention blinks twice
@@ -113,7 +114,6 @@ export function AppsWidget() {
     const app = latest.current?.find((a) => a.path.toLowerCase() === path.toLowerCase());
     const el = app && tiles.current.get(app.key);
     if (!app || !el) return;
-    closePreview();
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const dust = reduce ? Promise.resolve() : disintegrate(el.querySelector("img"));
     setVanishing((v) => ({ ...v, [app.key]: true }));
@@ -160,39 +160,6 @@ export function AppsWidget() {
     });
   }, [items]);
 
-  // Window previews: rest on an app for a moment to open them; once open,
-  // moving to another app switches straight away, like the Windows taskbar.
-  const hoverTimer = useRef<number | null>(null);
-  const previewOpen = useRef(false);
-  useEvent("preview-closed", () => (previewOpen.current = false));
-  const cancelHover = () => {
-    if (hoverTimer.current !== null) window.clearTimeout(hoverTimer.current);
-    hoverTimer.current = null;
-  };
-  const showPreview = (app: RunningApp) => {
-    previewOpen.current = true;
-    invoke("preview_open", { windows: app.windows, path: app.path });
-  };
-  const hoverIn = (app: RunningApp) => {
-    cancelHover();
-    if (dragRef.current?.active) return;
-    if (app.windows.length === 0) {
-      if (previewOpen.current) invoke("preview_leave");
-      return;
-    }
-    if (previewOpen.current) showPreview(app);
-    else hoverTimer.current = window.setTimeout(() => showPreview(app), 400);
-  };
-  const hoverOut = () => {
-    cancelHover();
-    if (previewOpen.current) invoke("preview_leave");
-  };
-  const closePreview = () => {
-    cancelHover();
-    if (previewOpen.current) invoke("preview_hide");
-    previewOpen.current = false;
-  };
-
   const current = items ?? [];
   const list = placement ? placeTile(current, placement) : current;
   const position = drag?.active ? dragPosition(list, drag) : null;
@@ -202,7 +169,6 @@ export function AppsWidget() {
       justDragged.current = false; // the release of a drag, not a click
       return;
     }
-    closePreview();
     return app.windows.length
       ? invoke("activate_app", { hwnd: app.windows[0] })
       : invoke("launch_app", { path: app.path });
@@ -287,7 +253,6 @@ export function AppsWidget() {
     const x = e.clientX + (scroll.current?.scrollLeft ?? 0);
     if (!d.active) {
       if (Math.abs(x - d.startX) < 5) return; // small wobble: still a click
-      closePreview();
     }
     dragRef.current = { ...d, x, active: true };
     setDrag(dragRef.current);
@@ -373,12 +338,9 @@ export function AppsWidget() {
               }
               title={app.pinned ? `${app.name} (pinned)` : app.name}
               onClick={() => click(app)}
-              onPointerEnter={() => hoverIn(app)}
-              onPointerLeave={hoverOut}
               onContextMenu={(e) => {
                 e.preventDefault();
                 e.stopPropagation();
-                closePreview();
                 invoke("app_menu", {
                   path: app.path,
                   windows: app.windows,
@@ -400,7 +362,12 @@ export function AppsWidget() {
               ) : (
                 <span className="icon-loading" aria-hidden />
               )}
-              <span className="dot" aria-hidden />
+              {/* Open windows: one dot, two dots for two or more, a line
+                  under the app in use. */}
+              <span className="dots" aria-hidden>
+                <span className="dot" />
+                <span className="dot" />
+              </span>
               {app.mentions ? (
                 // The count stays until you read them in the app; it replaces the plain dot.
                 <span key={app.mentions} className="badge-count" aria-label={`${app.mentions} unread mentions`}>

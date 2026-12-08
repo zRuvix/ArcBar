@@ -135,6 +135,7 @@ export function LiquidGlass({
   fallbackBackground = "rgba(0, 0, 0, 0.28)",
   onSettled,
   wallpaper = true,
+  frost = 0,
   children,
 }: {
   filterId: string;
@@ -147,6 +148,9 @@ export function LiquidGlass({
   onSettled?: () => void;
   /** Show the desktop wallpaper through the glass (default); false = the tint alone. */
   wallpaper?: boolean;
+  /** Frost the wallpaper behind the glass by this many px, as Glisse's
+   *  regular glass does. 0 keeps it sharp. */
+  frost?: number;
   children: ReactNode;
 }) {
   const glassRef = useRef<HTMLDivElement | null>(null);
@@ -298,7 +302,7 @@ export function LiquidGlass({
           style={{
             ...backdrop,
             inset: -margin,
-            filter: `url(#${filterId}) brightness(1.06)`,
+            filter: `url(#${filterId})${frost ? ` blur(${frost}px) saturate(1.35)` : ""} brightness(1.06)`,
           }}
         />
       )}
