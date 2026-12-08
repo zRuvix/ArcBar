@@ -1,7 +1,6 @@
 //! On-demand WebViews for panels that only appear briefly.
 
 use super::{flyout, menu, toasts};
-use crate::apps::preview;
 use serde::Serialize;
 use std::{
     collections::VecDeque,
@@ -79,7 +78,7 @@ struct Popup {
     state: Mutex<State>,
 }
 
-static POPUPS: [Popup; 7] = [
+static POPUPS: [Popup; 6] = [
     Popup::new("menu", menu::create_popup_menu, 1),
     Popup::new(
         "today",
@@ -101,7 +100,6 @@ static POPUPS: [Popup; 7] = [
         |app| flyout::create_flyout(app, "ai-limits", "Arcbar AI limits"),
         1,
     ),
-    Popup::new("preview", preview::create, 1),
     Popup::new("toasts", toasts::create, toasts::STACK_SIZE),
 ];
 

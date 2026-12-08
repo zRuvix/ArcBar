@@ -5,7 +5,7 @@ mod settings;
 mod system;
 mod widgets;
 
-use apps::{discord, preview, shell_hook};
+use apps::{discord, shell_hook};
 use bar::{appbar, taskbar};
 use panels::{menu, notifications, popup};
 use tauri::{
@@ -49,13 +49,6 @@ pub fn run() {
             panels::menu::menu_action,
             panels::menu::fit_menu,
             popup::popup_ready,
-            apps::preview::preview_open,
-            apps::preview::preview_fit,
-            apps::preview::preview_leave,
-            apps::preview::preview_pointer,
-            apps::preview::preview_hide,
-            apps::preview::preview_activate,
-            apps::preview::preview_close_window,
             panels::today::toggle_today,
             panels::quick::toggle_quick,
             panels::quick::fit_quick,
@@ -160,7 +153,6 @@ pub fn run() {
             discord::start(); // Discord's unread mentions → red count on its icon
             bar.show()?;
 
-            preview::create_signal_window();
             popup::start_idle_cleanup(app.handle());
 
             // Pin / unpin / close on app tiles still use the native context menu.

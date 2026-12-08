@@ -15,7 +15,7 @@
 
 ## The dock
 
-Pin your apps, drag to reorder them, and hover over an app for live previews of its windows. Place Arcbar at the top or bottom of the screen and choose whether to show the Windows taskbar alongside it.
+Pin your apps and drag to reorder them. A dot under an app means one open window, two dots mean two or more, and a short line marks the app you're using. Place Arcbar at the top or bottom of the screen and choose whether to show the Windows taskbar alongside it.
 
 **Quick settings** brings sound, display, and connectivity controls to the dock. **Today** shows your calendar and recent notifications. Both panels open on demand.
 

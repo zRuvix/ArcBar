@@ -23,7 +23,6 @@ const roots = new Map<string, () => Promise<{ default: React.ComponentType }>>([
   ["menu", () => import("../panels/menu/Menu")],
   ["today", () => import("../panels/today/Today")],
   ["quick", () => import("../panels/quick/Quick")],
-  ["preview", () => import("../panels/preview/Preview")],
   ["toasts", () => import("../panels/toasts/Toasts")],
   ["spotify", () => import("../../widgets/panels/SpotifyPanel")],
   ["ai-limits", () => import("../../widgets/panels/AiLimitsPanel")],
