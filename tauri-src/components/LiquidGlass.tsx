@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { CSSProperties, ReactNode } from "react";
 import { getCurrentWindow, primaryMonitor } from "@tauri-apps/api/window";
+import { Glass } from "glisse";
 import { useWallpaperState, wallpaperRect } from "../shared/wallpaper";
 import "./dock.css";
 
@@ -193,15 +194,11 @@ export function LiquidGlass({
     };
   }, []);
 
-  // The map needs the size and how much wallpaper surrounds the glass.
-  useEffect(() => {
-    if (!size.width || !size.height || !room) {
-      setMap(null);
-      return;
-    }
-    const m = glassMetrics(size.height);
-    setMap(refractionMap(size.width, size.height, radius, m.margin, m.bend, room));
-  }, [size.width, size.height, radius, room?.left, room?.right, room?.top, room?.bottom]); // eslint-disable-line react-hooks/exhaustive-deps
+  // The lens is Glisse's (below): it bends the wallpaper layer itself, so no
+  // map of our own is drawn. (`refractionMap` stays for reference.)
+  void map;
+  void setMap;
+  void room;
 
   // Line the wallpaper up with the real desktop behind the window.
   useEffect(() => {
@@ -270,7 +267,7 @@ export function LiquidGlass({
     };
   }, [wall, margin, size.width, size.height]);
 
-  const refracting = backdrop !== null && map !== null;
+  const refracting = backdrop !== null;
 
   const settledOnce = useRef(false);
   const onSettledRef = useRef(onSettled);
@@ -300,24 +297,26 @@ export function LiquidGlass({
       onMouseLeave={() => setHovering(false)}
       style={style}
     >
-      {/* The refracted desktop. */}
+      {/* The desktop's wallpaper, where it really is behind the window,
+          marked for Glisse to bend (data-glisse-backdrop). */}
       {refracting && (
         <div
           aria-hidden="true"
           className="lg-backdrop"
+          data-glisse-backdrop=""
           style={{
             ...backdrop,
             inset: -margin,
-            // Liquid glass is clear: the picture stays crisp so the lens reads.
-            // A whisper of blur first (if any) keeps fine noise from shimmering.
-            filter: `${frost ? `blur(${frost}px) ` : ""}url(#${filterId}) saturate(1.25) brightness(1.05)`,
+            filter: `${frost ? `blur(${frost}px) ` : ""}saturate(1.2) brightness(1.04)`,
           }}
         />
       )}
       {/* Style tint (dock style: liquid, iOS, black…). */}
       <div aria-hidden="true" className="lg-tint" style={{ background: fallbackBackground }} />
-      {/* Light falling on the top of the slab: a soft sheen, never a line. */}
-      <div aria-hidden="true" className="lg-sheen" />
+      {/* Liquid glass: Glisse's lens (Snell's law over a squircle) bends the
+          wallpaper through the whole curve of the slab, and lights its rim,
+          as Apple's Liquid Glass does. */}
+      <Glass variant="clear" aria-hidden="true" className="lg-lens" style={{ borderRadius: radius }} />
       {/* Light caught by the bevel. */}
       <div aria-hidden="true" className="lg-glow" />
       <div aria-hidden="true" className="lg-rim" />

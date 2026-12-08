@@ -91,17 +91,22 @@
   border-radius: inherit;
 }
 .lg-tint { z-index: 1; }
-/* Light on the top of the slab (LiquidGlass.tsx): a soft gradient from the
-   top that fades out by the middle. No edge line, no glow. */
-.lg-sheen {
+/* The dock's lens: Glisse's glass over the wallpaper (LiquidGlass.tsx). The
+   dock alone has its rim lit, as Apple's Liquid Glass is; elsewhere Arcbar
+   keeps glass free of edge lines (base.css). */
+.lg-lens {
   position: absolute;
   inset: 0;
   z-index: 2;
-  border-radius: inherit;
   pointer-events: none;
-  background:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.1) 0%, rgba(255, 255, 255, 0.03) 38%, transparent 60%),
-    radial-gradient(120% 140% at 50% -40%, rgba(255, 255, 255, 0.06), transparent 60%);
+  --lg-rim-shine: 0.5;
+  --lg-edge: rgb(255 255 255 / 0.06);
+  --lg-glass-clear: rgb(255 255 255 / 0.04);
+  /* A thick, rounded slab: bends hard through a wide band at the rim, as
+     Apple's Liquid Glass does (Glisse's defaults are 2 and 0.3). */
+  --lg-glass-bend: 3.2;
+  --lg-glass-depth: 0.9;
+  --lg-glass-dispersion: 1;
 }
 
 /* Soft light inside the bevel: brighter along the top, a faint
