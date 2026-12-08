@@ -157,6 +157,8 @@ export type Appearance = {
   /** Widgets and their panels show the wallpaper behind them (plain glass when off). */
   widget_wallpaper: boolean;
   custom_theme: CustomTheme;
+  /** "Using Arcbar" on your Discord profile (system/discord_rpc.rs). */
+  discord_presence: boolean;
 };
 export const DEFAULT_APPEARANCE: Appearance = {
   style: "liquid",
@@ -170,6 +172,7 @@ export const DEFAULT_APPEARANCE: Appearance = {
   start_icon: "classic",
   widget_wallpaper: true,
   custom_theme: { kind: "gradient", from: "#5e5ce6", to: "#ff375f", angle: 110, opacity: 70 },
+  discord_presence: false,
 };
 
 /** Dock style, accent and icon tiles, synced across windows. */

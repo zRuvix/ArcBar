@@ -75,6 +75,7 @@ pub fn run() {
             panels::window::close_panel,
             panels::window::minimize_panel,
             panels::settings::open_settings_window,
+            system::discord_rpc::discord_presence_available,
             panels::settings::get_appearance,
             panels::settings::set_appearance,
             panels::toasts::fit_toasts,
@@ -152,6 +153,7 @@ pub fn run() {
             // Windows' banners: restore any a previous run left off, then hide
             // them again if Arcbar's own toasts are on.
             system::banners::start(app.handle(), cfg.appearance.own_toasts);
+            system::discord_rpc::start(cfg.appearance.discord_presence); // "Using Arcbar" on Discord, if on
             notifications::start(app.handle()); // toasts and badges → red dot on the app
             discord::start(); // Discord's unread mentions → red count on its icon
             bar.show()?;

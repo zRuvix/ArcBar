@@ -1,5 +1,31 @@
 # Changelog
 
+## [0.2.0] - 2026-12-08
+
+### Added
+
+- Make your own bar theme in **Settings → Appearance**: choose **Custom**, then pick a preset or a solid color or gradient, and set its direction and strength.
+- **Weather**, **GitHub activity**, **Recent apps**, and **Battery (clear)** widgets. Set the weather city and GitHub username from the gear on their tiles in **Settings → Widgets**.
+- App icons show one dot for one open window, two dots for two or more, and a short line under the app you're using.
+- The Spotify panel adds a seek bar, shuffle, repeat, and Spotify's own volume.
+- Resize the Settings window by dragging any edge or corner.
+- Turn on **Show Arcbar on Discord** in **Settings → Dock** to show that you're using Arcbar on your Discord profile. It's off by default.
+- See which version of Arcbar you're running at the bottom of the Settings sidebar, with a link to what's new.
+
+### Changed
+
+- Switches, sliders, buttons, and fields use liquid glass with squircle corners. Outlines, edge lines, and glows are gone.
+- Every panel, menu, toast, and tooltip, plus Settings, takes on the dock's theme and glass.
+- **Settings → Appearance**, **Dock**, and **Widgets** are redesigned around live previews of the bar.
+- Panels open instantly, as one piece, and the Quick and Today panels no longer stutter.
+- Notifications slide out of the dock with a squash-and-stretch animation and play it in reverse when they leave.
+- The Spotify panel is a compact card with the song's cover, title, and controls.
+- **Wallpaper behind widgets** now applies to widgets on the dock only. Widget panels always show the wallpaper, like the dock.
+
+### Removed
+
+- Window previews when you hover over an app on the dock.
+
 ## [0.1.2] - 2026-12-07
 
 ### Added

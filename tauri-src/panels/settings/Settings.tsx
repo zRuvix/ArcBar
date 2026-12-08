@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { getCurrentWindow } from "@tauri-apps/api/window";
+import { getVersion } from "@tauri-apps/api/app";
+import { openUrl } from "@tauri-apps/plugin-opener";
 import { ArrowDown2, Palette, SidebarBottom, Widget } from "reicon-react";
 import { Button } from "glisse";
 import { Duo } from "../../components/Duo";
@@ -195,6 +197,7 @@ export default function Settings() {
             ),
           )}
         </nav>
+        <AppVersion />
       </aside>
 
       <main className="s-main">
@@ -243,5 +246,29 @@ export default function Settings() {
         )}
       </main>
     </div>
+  );
+}
+
+/** The version you're running, at the foot of the sidebar, with a link to
+ *  what's new in it (its GitHub release). */
+function AppVersion() {
+  const [version, setVersion] = useState("");
+  useEffect(() => {
+    getVersion().then(setVersion).catch(() => {});
+  }, []);
+  if (!version) return null;
+  return (
+    <footer className="s-version">
+      <span className="s-version-name">
+        Arcbar <b>{version}</b>
+      </span>
+      <button
+        className="s-version-link"
+        title={`What's new in Arcbar ${version}`}
+        onClick={() => void openUrl(`https://github.com/zRuvix/arcbar/releases/tag/v${version}`).catch(() => {})}
+      >
+        What's new
+      </button>
+    </footer>
   );
 }

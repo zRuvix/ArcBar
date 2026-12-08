@@ -8,6 +8,7 @@ export function Toggle({
   label,
   hint,
   on,
+  disabled,
   onChange,
 }: {
   /** Inside a card already: a plain row, not glass of its own. */
@@ -15,6 +16,8 @@ export function Toggle({
   label: string;
   hint?: string;
   on: boolean;
+  /** Can't be changed here (the hint says why). */
+  disabled?: boolean;
   onChange: (v: boolean) => void;
 }) {
   const id = useId();
@@ -26,7 +29,7 @@ export function Toggle({
           <span className="s-label">{label}</span>
           {hint && <span className="s-hint">{hint}</span>}
         </span>
-        <Switch id={id} aria-label={label} checked={on} onCheckedChange={onChange} />
+        <Switch id={id} aria-label={label} checked={on} disabled={disabled} onCheckedChange={onChange} />
       </label>
     </Row>
   );

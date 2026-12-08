@@ -1,4 +1,4 @@
-import type { CSSProperties } from "react";
+import { useEffect, useState, type CSSProperties } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { Glass, SegmentedControl } from "glisse";
 import type { Appearance, Dock } from "../../shared/hooks";
@@ -106,7 +106,7 @@ export function DockSettings({
 
         {/* ------------------------------------------------------ windows */}
         <section className="ap-section">
-          <SectionHead title="Windows" hint="How Arcbar lives alongside Windows." />
+          <SectionHead title="Windows" hint="How Arcbar lives alongside Windows and your other apps." />
           <Glass className="ap-card">
             <div className="ap-rows">
               <Toggle
@@ -123,11 +123,35 @@ export function DockSettings({
                 on={startup}
                 onChange={onStartup}
               />
+              <DiscordPresence on={look.discord_presence} onChange={(v) => setLook({ discord_presence: v })} />
             </div>
           </Glass>
         </section>
       </div>
     </div>
+  );
+}
+
+/** Discord Rich Presence: "Using Arcbar" on your profile, through the
+ *  Discord app on this PC. Off until you turn it on. */
+function DiscordPresence({ on, onChange }: { on: boolean; onChange: (on: boolean) => void }) {
+  const [available, setAvailable] = useState(true);
+  useEffect(() => {
+    invoke<boolean>("discord_presence_available").then(setAvailable).catch(() => setAvailable(false));
+  }, []);
+  return (
+    <Toggle
+      bare
+      label="Show Arcbar on Discord"
+      hint={
+        available
+          ? "Your Discord profile shows you're using Arcbar, through the Discord app on this PC."
+          : "Not available in this build of Arcbar."
+      }
+      on={on && available}
+      disabled={!available}
+      onChange={onChange}
+    />
   );
 }
 

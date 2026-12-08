@@ -195,6 +195,7 @@ pub(crate) fn set_appearance(app: AppHandle, patch: preferences::AppearancePatch
         patch.apply(&mut s.appearance);
         s.appearance.clone()
     })?;
+    crate::system::discord_rpc::set_enabled(appearance.discord_presence);
     let _ = app.emit("appearance-changed", appearance);
     Ok(())
 }

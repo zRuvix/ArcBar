@@ -68,6 +68,9 @@ pub struct Appearance {
     pub widget_wallpaper: bool,
     /// Your own theme (style "custom"): a solid colour or a gradient.
     pub custom_theme: CustomTheme,
+    /// Show "Using Arcbar" on your Discord profile (system/discord_rpc.rs).
+    /// Off unless you turn it on.
+    pub discord_presence: bool,
 }
 
 /// A theme made in Settings › Appearance: the glass tinted with one colour,
@@ -153,6 +156,7 @@ pub struct AppearancePatch {
     start_icon: Option<String>,
     widget_wallpaper: Option<bool>,
     custom_theme: Option<CustomTheme>,
+    discord_presence: Option<bool>,
 }
 
 impl AppearancePatch {
@@ -167,12 +171,13 @@ impl AppearancePatch {
         if let Some(icon) = self.start_icon.filter(|i| START_ICONS.contains(&i.as_str())) { appearance.start_icon = icon; }
         if let Some(on) = self.widget_wallpaper { appearance.widget_wallpaper = on; }
         if let Some(theme) = self.custom_theme.and_then(CustomTheme::checked) { appearance.custom_theme = theme; }
+        if let Some(on) = self.discord_presence { appearance.discord_presence = on; }
     }
 }
 
 impl Default for Appearance {
     fn default() -> Self {
-        Appearance { style: "liquid".into(), accent: "#0a84ff".into(), app_tiles: true, own_panel: true, own_quick: true, own_toasts: false, app_spacing: "normal".into(), app_gap: Some(DEFAULT_APP_GAP), start_icon: "classic".into(), widget_wallpaper: true, custom_theme: CustomTheme::default() }
+        Appearance { style: "liquid".into(), accent: "#0a84ff".into(), app_tiles: true, own_panel: true, own_quick: true, own_toasts: false, app_spacing: "normal".into(), app_gap: Some(DEFAULT_APP_GAP), start_icon: "classic".into(), widget_wallpaper: true, custom_theme: CustomTheme::default(), discord_presence: false }
     }
 }
 

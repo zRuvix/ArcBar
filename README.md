@@ -21,19 +21,23 @@ Pin your apps and drag to reorder them. A dot under an app means one open window
 
 ## Appearance
 
-Right-click the dock and choose **Settings → Appearance** to preview themes, change the accent color, and pick a built-in Start icon or upload your own.
+Right-click the dock and choose **Settings → Appearance** to preview themes, make your own with a solid color or gradient, change the accent color, and pick a built-in Start icon or upload your own. Panels, menus, notifications, and tooltips take on the dock's theme.
 
 ![Arcbar Appearance settings showing the theme preview, Start icon gallery, custom icon, and accent colors, with the dock visible below](docs/images/arcbar-appearance.png)
 
-Use **Settings → Dock → Bar height** to resize Arcbar from 56 to 104 px. Toggle **Wallpaper behind widgets** in Appearance to switch between showing your wallpaper and using plain glass for widgets and their panels.
+Use **Settings → Dock → Bar height** to resize Arcbar from 56 to 104 px. Toggle **Wallpaper behind widgets** in Appearance to switch between showing your wallpaper and using plain glass for widgets on the dock.
 
 ## Widgets
 
-Search and preview widgets from **Settings → Widgets**. Select a tile to add it to the dock or remove it. Widgets sit together at the end of the dock and rearrange as you drag them.
+Search and preview widgets from **Settings → Widgets**. Select a tile to add it to the dock or remove it, or use the gear on a tile to set the widget up. Widgets sit together at the end of the dock and rearrange as you drag them.
 
 | Widget | On the dock |
 | --- | --- |
-| **Spotify** | See the current track and control playback. Click its cover or track name for more controls. |
+| **Spotify** | See the current track and control playback. Click its cover or track name for a seek bar, shuffle, repeat, and Spotify's volume. |
+| **Weather** | See the temperature and today's high and low on a sky that matches the weather. Set your city with the tile's gear. |
+| **GitHub activity** | See today's and this week's contributions, your streak, and the last 24 days. Set your username with the tile's gear. |
+| **Recent apps** | Reopen the last apps you used, including ones you've closed. |
+| **Battery (clear)** | See the battery level with no tile behind it. |
 | **Clocks** | Choose a digital, analog, flip, or typeface clock. |
 | **System stats, network speed, and focus timer** | See CPU and memory usage, check connection speeds, or start a focus session. |
 | **AI quotas** | Track Claude Code, Codex, Grok, and Antigravity independently. Each tile shows usage and reset time for up to three windows. Click a tile for the full breakdown. |

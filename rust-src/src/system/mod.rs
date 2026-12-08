@@ -4,6 +4,7 @@ pub(crate) mod autostart;
 pub(crate) mod banner_store;
 pub(crate) mod banners;
 pub(crate) mod bluetooth;
+pub(crate) mod discord_rpc;
 pub(crate) mod quick;
 pub(crate) mod sound;
 pub(crate) mod status;
