@@ -1,10 +1,12 @@
 import { useEffect, useState } from "react";
+import { emit, listen } from "@tauri-apps/api/event";
 
 /**
  * Small settings for widgets (the weather's place, the GitHub username),
- * kept in localStorage. Every Arcbar window shares it (one origin), so a
- * change in Settings reaches the bar: through the `storage` event in other
- * windows, and an event of our own in the window that made it.
+ * kept in localStorage. Every Arcbar window shares it (one origin). A change
+ * is announced to every window with a Tauri event (the browser's own
+ * `storage` event doesn't reliably cross between Arcbar's windows), and to
+ * the window that made it with an event of its own.
  */
 
 const CHANGED = "arcbar-widget-pref";
@@ -22,6 +24,7 @@ export function writePref<T>(key: string, value: T | null) {
   if (value === null) localStorage.removeItem(key);
   else localStorage.setItem(key, JSON.stringify(value));
   window.dispatchEvent(new CustomEvent(CHANGED, { detail: key }));
+  void emit(CHANGED, key).catch(() => {});
 }
 
 /** A widget setting, kept up to date when it changes in any window. */
@@ -33,9 +36,11 @@ export function usePref<T>(key: string, fallback: T): [T, (value: T | null) => v
     const onLocal = (e: Event) => (e as CustomEvent<string>).detail === key && reread();
     window.addEventListener("storage", onStorage);
     window.addEventListener(CHANGED, onLocal);
+    const unlisten = listen<string>(CHANGED, (e) => e.payload === key && reread()).catch(() => () => {});
     return () => {
       window.removeEventListener("storage", onStorage);
       window.removeEventListener(CHANGED, onLocal);
+      void unlisten.then((stop) => stop()).catch(() => {});
     };
   }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
   return [value, (next) => writePref(key, next)];
@@ -78,3 +83,18 @@ export function useFetched<T>(url: string | null, everyMs: number, cacheKey: str
   }, [url, everyMs, cacheKey, enabled]);
   return { data, failed };
 }
+
+/**
+ * A GitHub username from whatever was typed or pasted: "name", "@name",
+ * "github.com/name" or a profile link. Null if it can't be one.
+ */
+export function githubUsername(input: string): string | null {
+  let name = input.trim();
+  const link = /github\.com\/([^/?#\s]+)/i.exec(name);
+  if (link) name = link[1];
+  name = name.replace(/^@/, "");
+  return /^[a-z\d](?:[a-z\d]|-(?=[a-z\d])){0,38}$/i.test(name) ? name : null;
+}
+
+/** Ask Settings to open at the widget settings, with `field` focused. */
+export const SETTINGS_GOTO = "settings-goto";

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { ArrowDown2, Category, Clock, Cpu, Headphones, MagicStar, Puzzle, Timer } from "reicon-react";
 import { Button, Combobox, Glass, Input, SearchField } from "glisse";
-import { GITHUB_USER, usePref, WEATHER_PLACE, type Place } from "../../../widgets/prefs";
+import { GITHUB_USER, githubUsername, usePref, WEATHER_PLACE, type Place } from "../../../widgets/prefs";
 import { SectionHead } from "./AppearanceSettings";
 import { builtinWidgets, type WidgetCategory, type WidgetDefinition } from "../../../widgets/catalog";
 import { CATEGORIES } from "../../../widgets/categories";
@@ -193,7 +193,7 @@ export function WidgetMarket({
         </section>
 
         {(onBar.has("weather") || onBar.has("github")) && (
-          <section className="ap-section">
+          <section className="ap-section" id="widget-settings">
             <SectionHead title="Widget settings" hint="For the widgets on your bar that need a little to go on." />
             <Glass className="ap-card">
               <div className="ap-rows">
@@ -314,30 +314,45 @@ function WeatherPlace() {
   );
 }
 
-/** Whose GitHub activity to show. */
+/** Whose GitHub activity to show: a username, an @name or a profile link. */
 function GitHubUser() {
   const [user, setUser] = usePref<string | null>(GITHUB_USER, null);
   const [text, setText] = useState(user ?? "");
+  const [problem, setProblem] = useState("");
+  useEffect(() => setText(user ?? ""), [user]);
   const save = () => {
-    const name = text.trim().replace(/^@/, "");
-    setUser(/^[a-z\d](?:[a-z\d-]{0,38})$/i.test(name) ? name : null);
+    if (!text.trim()) {
+      setProblem("");
+      return setUser(null);
+    }
+    const name = githubUsername(text);
+    if (!name) return setProblem("That isn't a GitHub username.");
+    setProblem("");
+    setText(name);
+    if (name !== user) setUser(name);
   };
   return (
     <div className="s-row is-bare">
       <span className="s-text">
         <span className="s-label">GitHub username</span>
-        <span className="s-hint">Public activity only; no sign-in.</span>
+        <span className={`s-hint${problem ? " is-problem" : ""}`} role={problem ? "alert" : undefined}>
+          {problem || (user ? `Showing github.com/${user}. Public activity only.` : "Your username or profile link. Public activity only; no sign-in.")}
+        </span>
       </span>
       <Input
+        id="github-user"
         className="wm-pref-field"
         size="sm"
         aria-label="GitHub username"
         placeholder="username"
         spellCheck={false}
         value={text}
-        onValueChange={setText}
+        onValueChange={(v) => {
+          setText(v);
+          setProblem("");
+        }}
         onBlur={save}
-        onKeyDown={(e) => e.key === "Enter" && save()}
+        onKeyDown={(e) => e.key === "Enter" && (save(), (e.currentTarget as HTMLInputElement).blur())}
       />
     </div>
   );

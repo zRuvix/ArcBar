@@ -4,7 +4,8 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import { ArrowDown2, Palette, SidebarBottom, Widget } from "reicon-react";
 import { Button } from "glisse";
 import { Duo } from "../../components/Duo";
-import { useAppearance, useDock } from "../../shared/hooks";
+import { useAppearance, useDock, useEvent } from "../../shared/hooks";
+import { SETTINGS_GOTO } from "../../../widgets/prefs";
 import { AppearanceSettings } from "./AppearanceSettings";
 import { DockSettings } from "./DockSettings";
 import { WIDGET_ICONS, WidgetMarket, WidgetSearch, widgetCategories, type WidgetFilter } from "./WidgetMarket";
@@ -78,6 +79,19 @@ export default function Settings() {
     });
     return () => cancelAnimationFrame(id);
   }, []);
+
+  // A widget asked to open Settings at one of its fields (widgets/prefs.ts).
+  useEvent<string>(SETTINGS_GOTO, (field) => {
+    setPage("widgets");
+    setWidgetsOpen(true);
+    setWidgetFilter("all");
+    setWidgetQuery("");
+    // Once the page is there: bring the field into view and put the caret in it.
+    window.setTimeout(() => {
+      document.getElementById("widget-settings")?.scrollIntoView({ behavior: "smooth", block: "start" });
+      (document.getElementById(field) as HTMLInputElement | null)?.focus();
+    }, 120);
+  });
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && close();

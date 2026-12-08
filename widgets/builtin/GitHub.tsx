@@ -1,7 +1,8 @@
 import type { CSSProperties } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { openUrl } from "@tauri-apps/plugin-opener";
-import { GITHUB_USER, useFetched, usePref } from "../prefs";
+import { emitTo } from "@tauri-apps/api/event";
+import { GITHUB_USER, SETTINGS_GOTO, useFetched, usePref } from "../prefs";
 import type { WidgetProps } from "../types";
 
 /**
@@ -61,7 +62,12 @@ export function GitHubWidget({ demo }: WidgetProps) {
       <button
         className="cell widget-pill github-widget is-button is-empty"
         title="Show your GitHub activity: add your username in Settings › Widgets"
-        onClick={() => void invoke("open_settings_window").catch(() => {})}
+        onClick={() => {
+          // Open Settings at the GitHub username field.
+          void invoke("open_settings_window")
+            .then(() => emitTo("settings", SETTINGS_GOTO, "github-user"))
+            .catch(() => {});
+        }}
       >
         <GitHubMark size={18} />
         <span>Set username</span>
