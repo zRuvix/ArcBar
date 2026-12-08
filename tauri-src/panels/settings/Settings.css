@@ -121,28 +121,56 @@
 .w-bar { pointer-events: none; }
 
 /* ============================================================= appearance */
-/* Settings › Appearance (AppearanceSettings.tsx). */
+/* Settings › Appearance (AppearanceSettings.tsx). A sticky live preview, then
+   three groups, each a title, one quiet line and a glass card: Bar (theme,
+   icon tiles, spacing, widget wallpaper), Start button, Accent. No outlines:
+   selection lifts, glows in the accent and gets a check. Spacing runs on a
+   4 px grid: 32 between sections, 12 title to card, 18 inside cards. */
 
-/* The still scene behind the preview and the theme segments: a calm slice
-   of wallpaper. */
+.ap { padding-top: 0; }
+.ap-page { max-width: 760px; margin: 0 auto; padding-bottom: 12px; }
+.ap-section { margin-top: 32px; }
+
+.ap-head { display: flex; align-items: flex-end; gap: 16px; margin: 0 4px 12px; }
+.ap-head-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.ap-head h3 { margin: 0; font-size: 15px; font-weight: 650; letter-spacing: -0.005em; color: var(--s-ink); }
+.ap-head p { margin: 0; font-size: 12.5px; line-height: 1.4; color: var(--s-dim); }
+
+.ap-card { padding: 18px; border-radius: 24px; }
+
+/* ------------------------------------------------------------- preview */
+
+/* Stays at the top while the page scrolls; the page's own tint fades in
+   under it so rows scroll away softly rather than cut. */
+.ap-preview {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  padding: 4px 0 0;
+}
+.ap-preview::after {
+  content: "";
+  position: absolute;
+  inset: 100% 0 auto;
+  height: 18px;
+  pointer-events: none;
+  background: linear-gradient(rgba(20, 21, 26, 0.55), transparent);
+}
+/* A calm slice of wallpaper for the preview and the theme tiles. */
 .ap-hero,
-.ap-seg.ap-tseg {
+.ap-theme-scene {
   background:
     radial-gradient(70% 160% at 0% 0%, #2d5f86 0%, transparent 65%),
     radial-gradient(60% 160% at 100% 100%, #9a6a3f 0%, transparent 65%),
     #1b2c3d;
 }
-
-/* Theme card: the preview, then the theme bar. */
-.ap-studio { display: flex; flex-direction: column; gap: 10px; }
-
-/* Live preview: the bar as it'll look, on the scene. */
 .ap-hero {
-  height: 84px;
+  height: 116px;
   display: grid;
   place-items: center;
-  padding: 0 14px;
-  border-radius: 10px;
+  padding: 0 24px;
+  border-radius: 24px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.32);
 }
 .ap-bar {
   --tile: 34px;
@@ -233,90 +261,210 @@
 .ap-clock b { font-size: 14px; font-weight: 700; font-variant-numeric: tabular-nums; }
 .ap-clock small { font-size: 9px; font-weight: 700; letter-spacing: 0.06em; color: rgba(255, 255, 255, 0.7); }
 
-/* Accent: one palette bar across the card, split into colours. */
-.ap-card {
-  padding: 10px;
-  border-radius: 22px;
-}
-.ap-palette { display: flex; gap: 3px; height: 34px; }
-.ap-seg {
-  flex: 1 1 0;
+
+/* ------------------------------------------------------------- themes */
+
+.ap-themes { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 10px; }
+.ap-theme {
   min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+}
+.ap-theme-glass {
+  position: relative;
+  width: 100%;
+  padding: 5px;
+  box-sizing: border-box;
+  border-radius: 18px;
+  transition: translate 0.45s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.3s var(--ease);
+}
+.ap-theme-scene {
+  height: 54px;
   display: grid;
   place-items: center;
-  background: var(--c);
-  box-shadow: inset 0 -2px 6px rgba(0, 0, 0, 0.12);
-  transition: flex-grow 0.25s var(--ease), filter 0.15s var(--ease);
+  padding: 0 8px;
+  border-radius: 13px;
 }
-.ap-seg:first-child { border-radius: 10px 4px 4px 10px; }
-.ap-seg:last-child { border-radius: 4px 10px 10px 4px; }
-.ap-seg:not(:first-child):not(:last-child) { border-radius: 4px; }
-.ap-seg:hover { flex-grow: 1.4; filter: brightness(1.08); }
-.ap-seg.is-on { flex-grow: 2.4; }
-.ap-seg:focus-visible { outline: 2px solid #fff; outline-offset: 1px; }
-.ap-check,
-.ap-seg-plus {
-  fill: none;
-  stroke: #fff;
-  stroke-width: 1.8;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.45));
-}
-/* Custom: a rainbow, with the chosen colour as an inner pill when in use. */
-.ap-seg--custom {
-  position: relative;
-  background: linear-gradient(90deg, #ff453a, #ffd60a, #30d158, #30b0c7, #0a84ff, #bf5af2, #ff375f);
-}
-.ap-seg--custom.is-on::before {
-  content: "";
-  position: absolute;
-  inset: 4px;
-  border-radius: 6px;
-  background: var(--c);
-}
-.ap-seg--custom > svg { position: relative; }
-.ap-seg--custom.is-open:not(.is-on) { flex-grow: 1.6; }
-
-/* Theme bar: the palette bar's shape; each segment is the scene with that
-   theme's glass (--slab, themes.css) laid over it, and its name. */
-.ap-theme-bar { height: 38px; }
-.ap-tseg {
-  position: relative;
-  isolation: isolate;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 5px;
-  padding: 0 6px;
-  overflow: hidden;
-  color: rgba(255, 255, 255, 0.82);
-}
-.ap-tseg::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: -1;
+/* The theme's own glass, as a small bar on the scene. */
+.ap-theme-bar {
+  width: 100%;
+  height: 18px;
+  border-radius: 7px;
   background: var(--slab);
-  backdrop-filter: blur(4px);
+  backdrop-filter: blur(6px) saturate(1.4);
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.28);
 }
-.ap-tseg.is-on { flex-grow: 2.2; color: #fff; }
-.ap-tseg-name {
-  min-width: 0;
+.ap-theme-name {
+  max-width: 100%;
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
   font-size: 11.5px;
   font-weight: 600;
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.55);
+  color: var(--s-dim);
+  transition: color 0.2s var(--ease);
 }
-.ap-tseg > svg { flex: none; }
+.ap-theme:hover .ap-theme-name { color: var(--s-ink); }
+.ap-theme.is-on .ap-theme-glass {
+  translate: 0 -2px;
+  box-shadow: 0 8px 22px color-mix(in srgb, var(--accent) 42%, transparent);
+}
+.ap-theme.is-on .ap-theme-name { color: var(--s-ink); }
+.ap-theme:focus-visible { outline: none; }
+.ap-theme:focus-visible .ap-theme-glass { box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 65%, transparent); }
+
+/* The rows under the themes: plain rows on the card, set apart by space. */
+.ap-rows { display: flex; flex-direction: column; gap: 6px; margin-top: 22px; }
+.s-row.is-bare { min-height: 48px; padding: 6px 4px; background: none; }
+.s-row.is-bare + .s-row.is-bare { margin-top: 0; }
+
+/* Slider row: label, the range, its value. */
+.ap-slider-row { gap: 14px; }
+.ap-slider-row .s-text { flex: 1; }
+.ap-range { width: 180px; flex: none; }
+.ap-value {
+  min-width: 44px;
+  padding: 5px 8px;
+  border-radius: 10px;
+  background: rgba(0, 0, 0, 0.22);
+  text-align: center;
+  font-size: 13px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.ap-value small { margin-left: 2px; font-size: 10px; font-weight: 600; color: var(--s-dim); }
+
+/* ------------------------------------------------------------- start button */
+
+/* Every artwork and your own as the last tile, in columns that fill each row. */
+.ap-icons {
+  display: grid;
+  grid-template-columns: repeat(var(--cols, 8), minmax(0, 1fr));
+  gap: 10px;
+}
+.ap-icon-pick {
+  position: relative;
+  aspect-ratio: 1;
+  border-radius: 22%;
+  cursor: pointer;
+  transition: transform 0.45s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+.ap-icon-pick .start-art {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 22%;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.28);
+  transition: box-shadow 0.3s var(--ease);
+}
+.ap-icon-pick:hover { transform: translateY(-2px); }
+.ap-icon-pick:active { transform: scale(0.94); transition-duration: 0.12s; }
+.ap-icon-pick.is-on { transform: translateY(-2px) scale(1.06); }
+.ap-icon-pick.is-on .start-art { box-shadow: 0 8px 18px color-mix(in srgb, var(--accent) 48%, transparent); }
+.ap-icon-pick:focus-visible { outline: none; }
+.ap-icon-pick:focus-visible .start-art { box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 65%, transparent); }
+.ap-custom-tile.is-empty {
+  display: grid;
+  place-items: center;
+  color: var(--s-dim);
+  background: rgba(255, 255, 255, 0.08);
+  transition: transform 0.45s cubic-bezier(0.34, 1.56, 0.64, 1), background-color 0.2s var(--ease), color 0.2s var(--ease);
+}
+.ap-custom-tile.is-empty:hover { color: #fff; background: color-mix(in srgb, var(--accent) 45%, transparent); }
+
+/* The check on whatever is chosen: a small accent disc in the corner. */
+.ap-badge {
+  position: absolute;
+  top: -5px;
+  right: -5px;
+  z-index: 2;
+  width: 18px;
+  height: 18px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+  animation: ap-pop 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+.ap-badge .ap-check { width: 10px; height: 10px; }
+@keyframes ap-pop { from { scale: 0; } }
+
+.ap-check,
+.ap-plus {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.ap-check { stroke: #fff; filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.4)); }
+
+/* ------------------------------------------------------------- accent */
+
+.ap-swatches { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
+.ap-swatch {
+  position: relative;
+  width: 28px;
+  height: 28px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  corner-shape: round;
+  background: var(--c);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.28);
+  cursor: pointer;
+  transition: scale 0.45s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.3s var(--ease);
+}
+.ap-swatch:hover { scale: 1.1; }
+.ap-swatch:active { scale: 0.92; transition-duration: 0.12s; }
+.ap-swatch.is-on { scale: 1.18; box-shadow: 0 5px 14px color-mix(in srgb, var(--c) 60%, transparent); }
+.ap-swatch:focus-visible { outline: none; box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 65%, transparent); }
+.ap-swatch .ap-check { width: 12px; height: 12px; }
+/* Any colour: a hue wheel, with the chosen colour as a disc inside when in use. */
+.ap-swatch--custom {
+  margin-left: 4px;
+  color: #fff;
+  background: conic-gradient(#ff453a, #ffd60a, #30d158, #30b0c7, #0a84ff, #bf5af2, #ff375f, #ff453a);
+}
+.ap-swatch--custom::before {
+  content: "";
+  position: absolute;
+  inset: 5px;
+  border-radius: 50%;
+  background: var(--c);
+  transition: inset 0.3s var(--ease);
+}
+.ap-swatch--custom > svg { position: relative; }
+.ap-swatch--custom .ap-plus { filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.5)); }
+.ap-swatch--custom.is-open { scale: 1.1; }
+.ap-swatch-hex {
+  margin-left: 4px;
+  font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
+  font-size: 12px;
+  letter-spacing: 0.06em;
+  color: var(--s-dim);
+}
+
+/* The custom colour opens inside the card by growing its row. */
+.ap-reveal {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition: grid-template-rows 0.42s cubic-bezier(0.32, 0.72, 0, 1), opacity 0.3s var(--ease);
+}
+.ap-reveal.is-open { grid-template-rows: 1fr; opacity: 1; }
+.ap-reveal-clip { min-height: 0; overflow: hidden; }
 
 .ap-picker {
   display: grid;
   grid-template-columns: minmax(160px, 1fr) minmax(170px, 1fr);
   gap: 14px;
-  margin-top: 14px;
+  padding-top: 16px;
 }
 .ap-sv {
   position: relative;
@@ -361,81 +509,14 @@
 .ap-hex { flex: 1; font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; letter-spacing: 0.06em; }
 .ap-hex-hash { color: var(--s-dim); font-size: 13px; }
 
-/* Slider: label, the range, its value. */
-.ap-slider-row { gap: 14px; }
-.ap-slider-row .s-text { flex: 1; }
-.ap-range { width: 170px; flex: none; }
-.ap-value {
-  min-width: 44px;
-  padding: 5px 8px;
-  border-radius: 8px;
-  background: rgba(0, 0, 0, 0.25);
-  text-align: center;
-  font-size: 13px;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-}
-.ap-value small { margin-left: 2px; font-size: 10px; font-weight: 600; color: var(--s-dim); }
 
-/* Start button gallery: square artwork filling each column. */
-/* Eight across: the 32 designs make four full rows at any width. */
-.ap-icons {
-  display: grid;
-  grid-template-columns: repeat(8, minmax(0, 1fr));
-  gap: 8px;
+@media (prefers-reduced-motion: reduce) {
+  .ap-theme-glass,
+  .ap-icon-pick,
+  .ap-swatch,
+  .ap-reveal { transition: none; }
+  .ap-badge { animation: none; }
 }
-.ap-icon-pick {
-  position: relative;
-  aspect-ratio: 1;
-  border-radius: 22%;
-  overflow: visible;
-  transition: transform 0.15s var(--ease);
-}
-.ap-icon-pick .start-art {
-  display: block;
-  width: 100%;
-  height: 100%;
-  border-radius: 22%;
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3);
-}
-.ap-icon-pick:hover { transform: translateY(-2px); }
-.ap-icon-pick:active { transform: scale(0.96); }
-.ap-icon-pick.is-on { transform: scale(1.06); }
-.ap-icon-pick.is-on .start-art { box-shadow: 0 6px 16px color-mix(in srgb, var(--accent) 45%, transparent); }
-.ap-icon-pick:focus-visible { outline: none; }
-.ap-icon-pick:focus-visible .start-art { box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 70%, transparent); }
-.ap-icon-badge {
-  position: absolute;
-  top: -5px;
-  right: -5px;
-  width: 18px;
-  height: 18px;
-  display: grid;
-  place-items: center;
-  border-radius: 50%;
-  background: var(--accent);
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
-}
-.ap-icon-badge .ap-check { width: 10px; height: 10px; }
-
-/* Your own icon: a thumbnail (or an empty dashed square), the size tip, and
-   Upload / Replace / Remove. Below the gallery, inside the same card. */
-.ap-custom {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  margin-top: 14px;
-}
-.ap-custom .s-text { flex: 1; min-width: 0; }
-.ap-custom-thumb { width: 48px; flex: none; }
-.ap-custom-thumb.is-empty {
-  display: grid;
-  place-items: center;
-  box-sizing: border-box;
-  color: var(--s-dim);
-  background: rgba(255, 255, 255, 0.08);
-}
-.ap-custom-thumb.is-empty:hover { color: var(--s-ink); background: color-mix(in srgb, var(--accent) 30%, transparent); }
 
 /* ============================================================= widgets */
 /* Settings › Widgets (WidgetMarket.tsx): a marketplace over the whole window.

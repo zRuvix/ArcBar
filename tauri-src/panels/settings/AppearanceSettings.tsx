@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState, type CSSProperties } from "react";
+import React, { useEffect, useRef, useState, type CSSProperties } from "react";
 import { invoke } from "@tauri-apps/api/core";
-import { Button, Glass, Input, Slider as GlassSlider } from "glisse";
+import { Button, Glass, Input, Menu, Slider as GlassSlider } from "glisse";
+import { I } from "../../shared/icons";
 import { useCustomStartIcon, type Appearance, type DockStyle } from "../../shared/hooks";
 import { START_ICONS, StartIcon } from "../../bar/StartIcons";
 import { Toggle } from "./Toggle";
@@ -41,7 +42,7 @@ const SAMPLE_APPS = ["#1ed760", "#5865f2", "#f4b400", "#fb542b", "#30b0c7"];
 type Save = (patch: Partial<Appearance>) => void;
 
 export function AppearanceSettings({ look, setLook }: { look: Appearance; setLook: Save }) {
-  // Drafts show in the previews while a slider or the colour area is being
+  // Drafts show in the preview while a slider or the colour area is being
   // dragged; Settings saves once, on release.
   const [accent, setAccent] = useState<string | null>(null);
   const [gap, setGap] = useState<number | null>(null);
@@ -49,40 +50,182 @@ export function AppearanceSettings({ look, setLook }: { look: Appearance; setLoo
 
   return (
     <div className="s-body ap" style={{ "--accent": shown.accent } as CSSProperties}>
-      <h3>Theme</h3>
-      {/* The bar as it'll look, and the theme bar under it: one bar split
-          into the themes, each segment painted in that theme's glass. */}
-      <Glass className="ap-card ap-studio">
-        <BarPreview look={shown} />
-        <div className="ap-palette ap-theme-bar" role="radiogroup" aria-label="Bar theme">
-          {THEMES.map((t) => {
-            const on = look.style === t.id;
-            return (
-              <button
-                key={t.id}
-                role="radio"
-                aria-checked={on}
-                title={t.name}
-                className={`ap-seg ap-tseg${on ? " is-on" : ""}`}
-                data-style={t.id}
-                style={{ "--focus": shown.accent } as CSSProperties}
-                onClick={() => setLook({ style: t.id })}
-              >
-                {on && <Check />}
-                <span className="ap-tseg-name">{t.name}</span>
-              </button>
-            );
-          })}
+      <div className="ap-page">
+        {/* The bar as it'll look. It stays at the top while the page scrolls,
+            so every change below shows in it at once. */}
+        <div className="ap-preview">
+          <BarPreview look={shown} />
         </div>
-      </Glass>
 
-      <h3>Start button</h3>
-      {/* Square artwork that fills the row at any width; the chosen one is
-          ringed and badged. */}
+        {/* ---------------------------------------------------------- bar */}
+        <section className="ap-section">
+          <SectionHead title="Bar" hint="The glass your bar is made of, and how apps sit on it." />
+          <Glass className="ap-card">
+            <div className="ap-themes" role="radiogroup" aria-label="Bar theme">
+              {THEMES.map((t) => {
+                const on = look.style === t.id;
+                return (
+                  <button
+                    key={t.id}
+                    role="radio"
+                    aria-checked={on}
+                    className={`ap-theme${on ? " is-on" : ""}`}
+                    onClick={() => setLook({ style: t.id })}
+                  >
+                    <Glass interactive className="ap-theme-glass">
+                      <span className="ap-theme-scene">
+                        <span className="ap-theme-bar" data-style={t.id} style={{ "--focus": shown.accent } as CSSProperties} />
+                      </span>
+                      {on && (
+                        <span className="ap-badge">
+                          <Check />
+                        </span>
+                      )}
+                    </Glass>
+                    <span className="ap-theme-name">{t.name}</span>
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="ap-rows">
+              <Toggle
+                bare
+                label="Tile behind app icons"
+                hint="Off shows bigger icons straight on the glass."
+                on={look.app_tiles}
+                onChange={(v) => setLook({ app_tiles: v })}
+              />
+              <Slider
+                bare
+                label="Icon spacing"
+                hint="Space between app icons."
+                min={0}
+                max={20}
+                value={shown.app_gap}
+                unit="px"
+                onDraft={setGap}
+                onCommit={(v) => {
+                  setGap(null);
+                  if (v !== look.app_gap) setLook({ app_gap: v });
+                }}
+              />
+              <Toggle
+                bare
+                label="Wallpaper behind widgets"
+                hint="Widgets and their panels show your wallpaper, as if cut out of it."
+                on={look.widget_wallpaper}
+                onChange={(v) => setLook({ widget_wallpaper: v })}
+              />
+            </div>
+          </Glass>
+        </section>
+
+        {/* ---------------------------------------------------- start button */}
+        <StartButtons selected={look.start_icon} onSelect={(id) => setLook({ start_icon: id })} />
+
+        {/* ---------------------------------------------------------- accent */}
+        <section className="ap-section">
+          <SectionHead title="Accent" hint="Switches, sliders, selections and the bar's highlights." />
+          <AccentPicker
+            value={shown.accent}
+            onDraft={setAccent}
+            onPick={(value) => {
+              setAccent(null);
+              if (value.toLowerCase() !== look.accent.toLowerCase()) setLook({ accent: value });
+            }}
+          />
+        </section>
+      </div>
+    </div>
+  );
+}
+
+/** A section's title and one quiet line under it, with room on the right. */
+function SectionHead({ title, hint, children }: { title: string; hint?: string; children?: React.ReactNode }) {
+  return (
+    <header className="ap-head">
+      <span className="ap-head-text">
+        <h3>{title}</h3>
+        {hint && <p>{hint}</p>}
+      </span>
+      {children}
+    </header>
+  );
+}
+
+/* ------------------------------------------------------------- start button */
+
+/** Grid columns that fill every row exactly, when some count between 8 and 12 does. */
+function evenColumns(count: number) {
+  for (let cols = 11; cols >= 8; cols--) if (count % cols === 0) return cols;
+  return count % 12 === 0 ? 12 : 8;
+}
+
+/** Saved icons are this many pixels square. */
+const ICON_PX = 256;
+/** Smaller pictures would look blurry on the bar. */
+const MIN_PX = 128;
+
+/**
+ * Every Start artwork in one grid, with your own icon as its last tile: a "+"
+ * that uploads one, then your picture. Upload, Replace and Remove sit by the
+ * section's title. Pictures are cropped to a centred square, scaled to
+ * 256 × 256 and saved as PNG (settings.rs).
+ */
+function StartButtons({ selected, onSelect }: { selected: string; onSelect: (id: string) => void }) {
+  const url = useCustomStartIcon();
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const input = useRef<HTMLInputElement>(null);
+  const pickFile = () => input.current?.click();
+
+  const upload = async (file: File) => {
+    setError("");
+    setBusy(true);
+    try {
+      await invoke("set_custom_start_icon", { dataUrl: await squarePng(file) });
+      onSelect("custom");
+    } catch (e) {
+      setError(String(e instanceof Error ? e.message : e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const customOn = selected === "custom" && !!url;
+  return (
+    <section className="ap-section">
+      <SectionHead title="Start button" hint={error || `Or your own: a square PNG, JPG, WebP or SVG, ${ICON_PX} px or larger.`}>
+        {url ? (
+          <Menu
+            aria-label="Your icon"
+            items={[
+              { label: "Replace…", icon: <I.Open size={16} />, onSelect: pickFile },
+              "separator",
+              {
+                label: "Remove",
+                icon: <I.Close size={16} />,
+                destructive: true,
+                onSelect: () => void invoke("remove_custom_start_icon").catch((e) => setError(String(e))),
+              },
+            ]}
+          />
+        ) : (
+          <Button variant="filled" size="sm" loading={busy} onClick={pickFile}>
+            {busy ? "Saving" : "Upload"}
+          </Button>
+        )}
+      </SectionHead>
       <Glass className="ap-card">
-        <div className="ap-icons" role="radiogroup" aria-label="Start button artwork">
+        <div
+          className="ap-icons"
+          role="radiogroup"
+          aria-label="Start button artwork"
+          style={{ "--cols": evenColumns(START_ICONS.length + 1) } as CSSProperties}
+        >
           {START_ICONS.map((icon) => {
-            const on = look.start_icon === icon.id;
+            const on = selected === icon.id;
             return (
               <button
                 key={icon.id}
@@ -91,140 +234,52 @@ export function AppearanceSettings({ look, setLook }: { look: Appearance; setLoo
                 aria-label={icon.name}
                 title={icon.name}
                 className={`ap-icon-pick${on ? " is-on" : ""}`}
-                onClick={() => setLook({ start_icon: icon.id })}
+                onClick={() => onSelect(icon.id)}
               >
                 <StartIcon id={icon.id} size={48} />
                 {on && (
-                  <span className="ap-icon-badge">
+                  <span className="ap-badge">
                     <Check />
                   </span>
                 )}
               </button>
             );
           })}
+          <button
+            role="radio"
+            aria-checked={customOn}
+            className={`ap-icon-pick ap-custom-tile${customOn ? " is-on" : ""}${url ? "" : " is-empty"}`}
+            title={url ? "Your icon" : "Upload your own icon"}
+            aria-label={url ? "Your icon" : "Upload your own icon"}
+            onClick={() => (url ? onSelect("custom") : pickFile())}
+          >
+            {url ? (
+              <img className="start-art" src={url} alt="" draggable={false} />
+            ) : (
+              <svg viewBox="0 0 12 12" width="16" height="16" aria-hidden className="ap-plus">
+                <path d="M6 2v8M2 6h8" />
+              </svg>
+            )}
+            {customOn && (
+              <span className="ap-badge">
+                <Check />
+              </span>
+            )}
+          </button>
         </div>
-        <CustomIcon selected={look.start_icon === "custom"} onSelect={() => setLook({ start_icon: "custom" })} />
+        <input
+          ref={input}
+          type="file"
+          accept="image/png,image/jpeg,image/webp,image/svg+xml"
+          hidden
+          onChange={(e) => {
+            const file = e.target.files?.[0];
+            e.target.value = "";
+            if (file) upload(file);
+          }}
+        />
       </Glass>
-
-      <h3>Accent colour</h3>
-      <AccentPicker
-        value={shown.accent}
-        onDraft={setAccent}
-        onPick={(value) => {
-          setAccent(null);
-          if (value.toLowerCase() !== look.accent.toLowerCase()) setLook({ accent: value });
-        }}
-      />
-
-      <h3>App icons</h3>
-      <Toggle
-        label="Tile behind app icons"
-        hint="Off shows bigger icons straight on the glass."
-        on={look.app_tiles}
-        onChange={(v) => setLook({ app_tiles: v })}
-      />
-      <Slider
-        label="Spacing"
-        hint="Space between app icons."
-        min={0}
-        max={20}
-        value={shown.app_gap}
-        unit="px"
-        onDraft={setGap}
-        onCommit={(v) => {
-          setGap(null);
-          if (v !== look.app_gap) setLook({ app_gap: v });
-        }}
-      />
-
-      <h3>Widgets</h3>
-      <Toggle
-        label="Wallpaper behind widgets"
-        hint="Widgets on the bar and their panels show your wallpaper, as if cut out of it. Off gives them plain glass."
-        on={look.widget_wallpaper}
-        onChange={(v) => setLook({ widget_wallpaper: v })}
-      />
-    </div>
-  );
-}
-
-/* ------------------------------------------------------------- custom icon */
-
-/** Saved icons are this many pixels square. */
-const ICON_PX = 256;
-/** Smaller pictures would look blurry on the bar. */
-const MIN_PX = 128;
-
-/**
- * Your own Start icon: pick a picture, and it's cropped to a square from the
- * middle, scaled to 256 × 256 and saved as PNG (settings.rs). Click the
- * thumbnail to use it again after picking another icon.
- */
-function CustomIcon({ selected, onSelect }: { selected: boolean; onSelect: () => void }) {
-  const url = useCustomStartIcon();
-  const [error, setError] = useState("");
-  const [busy, setBusy] = useState(false);
-  const input = useRef<HTMLInputElement>(null);
-
-  const upload = async (file: File) => {
-    setError("");
-    setBusy(true);
-    try {
-      await invoke("set_custom_start_icon", { dataUrl: await squarePng(file) });
-    } catch (e) {
-      setError(String(e instanceof Error ? e.message : e));
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  return (
-    <div className="ap-custom">
-      <button
-        className={`ap-icon-pick ap-custom-thumb${selected && url ? " is-on" : ""}${url ? "" : " is-empty"}`}
-        title={url ? "Use your icon" : "Upload an icon"}
-        aria-label={url ? "Use your icon" : "Upload an icon"}
-        onClick={() => (url ? onSelect() : input.current?.click())}
-      >
-        {url ? (
-          <img className="start-art" src={url} alt="" draggable={false} />
-        ) : (
-          <svg viewBox="0 0 12 12" width="14" height="14" aria-hidden className="ap-seg-plus">
-            <path d="M6 2v8M2 6h8" />
-          </svg>
-        )}
-        {selected && url && (
-          <span className="ap-icon-badge">
-            <Check />
-          </span>
-        )}
-      </button>
-      <span className="s-text">
-        <span className="s-label">Your own icon</span>
-        <span className="s-hint">
-          {error || `Square PNG, JPG, WebP or SVG · ${ICON_PX} × ${ICON_PX} px or larger`}
-        </span>
-      </span>
-      <input
-        ref={input}
-        type="file"
-        accept="image/png,image/jpeg,image/webp,image/svg+xml"
-        hidden
-        onChange={(e) => {
-          const file = e.target.files?.[0];
-          e.target.value = "";
-          if (file) upload(file);
-        }}
-      />
-      {url && (
-        <Button destructive onClick={() => invoke("remove_custom_start_icon").catch((e) => setError(String(e)))}>
-          Remove
-        </Button>
-      )}
-      <Button variant="filled" loading={busy} onClick={() => input.current?.click()}>
-        {busy ? "Saving" : url ? "Replace" : "Upload"}
-      </Button>
-    </div>
+    </section>
   );
 }
 
@@ -260,7 +315,7 @@ async function squarePng(file: File): Promise<string> {
 /** The bar as it'll look: theme, accent, tiles and spacing, over a still scene. */
 function BarPreview({ look }: { look: Appearance }) {
   return (
-    <div className="ap-hero" aria-label="Preview of the bar">
+    <div className="ap-hero" aria-label="Preview of the bar" data-glisse-backdrop="">
       <div
         className={`ap-bar${look.app_tiles ? "" : " is-bare"}`}
         data-style={look.style}
@@ -310,9 +365,9 @@ function AccentPicker({
 
   return (
     <Glass className="ap-card">
-      {/* One palette bar split into colours; the chosen one widens and is
-          checked. The last segment is the custom colour. */}
-      <div className="ap-palette" role="radiogroup" aria-label="Accent colour">
+      {/* Round swatches; the last one is any colour, and opens the picker
+          inside this card. */}
+      <div className="ap-swatches" role="radiogroup" aria-label="Accent colour">
         {PRESETS.map((p) => (
           <button
             key={p.value}
@@ -320,7 +375,7 @@ function AccentPicker({
             aria-checked={preset === p}
             aria-label={p.name}
             title={p.name}
-            className={`ap-seg${preset === p ? " is-on" : ""}`}
+            className={`ap-swatch${preset === p ? " is-on" : ""}`}
             style={{ "--c": p.value } as CSSProperties}
             onClick={() => onPick(p.value)}
           >
@@ -333,20 +388,26 @@ function AccentPicker({
           aria-expanded={open}
           aria-label="Custom colour"
           title={open ? "Hide custom colour" : "Custom colour"}
-          className={`ap-seg ap-seg--custom${!preset ? " is-on" : ""}${open ? " is-open" : ""}`}
+          className={`ap-swatch ap-swatch--custom${!preset ? " is-on" : ""}${open ? " is-open" : ""}`}
           style={{ "--c": preset ? "transparent" : value } as CSSProperties}
           onClick={() => setOpen((o) => !o)}
         >
           {preset ? (
-            <svg viewBox="0 0 12 12" width="12" height="12" aria-hidden className="ap-seg-plus">
+            <svg viewBox="0 0 12 12" width="12" height="12" aria-hidden className="ap-plus">
               <path d="M6 2v8M2 6h8" />
             </svg>
           ) : (
             <Check />
           )}
         </button>
+        {!preset && <span className="ap-swatch-hex">{value.toUpperCase()}</span>}
       </div>
-      {open && <ColorArea value={value} onDraft={onDraft} onPick={onPick} />}
+      {/* Opens by growing its row from 0fr to 1fr. */}
+      <div className={`ap-reveal${open ? " is-open" : ""}`} inert={!open}>
+        <div className="ap-reveal-clip">
+          <ColorArea value={value} onDraft={onDraft} onPick={onPick} />
+        </div>
+      </div>
     </Glass>
   );
 }
@@ -497,6 +558,7 @@ function Check() {
 
 /** A labelled range with its value; drags preview live and save on release. */
 export function Slider({
+  bare,
   label,
   hint,
   min,
@@ -507,6 +569,8 @@ export function Slider({
   onDraft,
   onCommit,
 }: {
+  /** Inside a card already: a plain row, not glass of its own. */
+  bare?: boolean;
   label: string;
   hint?: string;
   min: number;
@@ -517,8 +581,9 @@ export function Slider({
   onDraft: (v: number) => void;
   onCommit: (v: number) => void;
 }) {
+  const Row = bare ? "div" : Glass;
   return (
-    <Glass className="s-row ap-slider-row">
+    <Row className={`s-row ap-slider-row${bare ? " is-bare" : ""}`}>
       <span className="s-text">
         <span className="s-label">{label}</span>
         {hint && <span className="s-hint">{hint}</span>}
@@ -538,7 +603,7 @@ export function Slider({
         {value}
         <small>{unit}</small>
       </span>
-    </Glass>
+    </Row>
   );
 }
 

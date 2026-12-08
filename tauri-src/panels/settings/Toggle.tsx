@@ -4,19 +4,23 @@ import { Glass, Switch } from "glisse";
 /** A settings row on glass: a label, an optional hint and a glass switch.
  *  The whole row is its label, so a click anywhere on it flips the switch. */
 export function Toggle({
+  bare,
   label,
   hint,
   on,
   onChange,
 }: {
+  /** Inside a card already: a plain row, not glass of its own. */
+  bare?: boolean;
   label: string;
   hint?: string;
   on: boolean;
   onChange: (v: boolean) => void;
 }) {
   const id = useId();
+  const Row = bare ? "div" : Glass;
   return (
-    <Glass className="s-row s-toggle">
+    <Row className={`s-row s-toggle${bare ? " is-bare" : ""}`}>
       <label className="s-row-hit" htmlFor={id}>
         <span className="s-text">
           <span className="s-label">{label}</span>
@@ -24,6 +28,6 @@ export function Toggle({
         </span>
         <Switch id={id} aria-label={label} checked={on} onCheckedChange={onChange} />
       </label>
-    </Glass>
+    </Row>
   );
 }
