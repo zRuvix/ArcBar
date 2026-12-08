@@ -25,7 +25,7 @@ use std::{
 /// Arcbar's application on discord.com/developers: its id names the
 /// presence ("Arcbar"), and its Rich Presence art holds the "arcbar" image.
 /// Empty: Rich Presence isn't available in this build.
-pub const DISCORD_APP_ID: &str = "";
+pub const DISCORD_APP_ID: &str = "1392038765060689952";
 
 /// How often to try again while Discord isn't there.
 const RETRY: Duration = Duration::from_secs(10);
@@ -178,5 +178,20 @@ mod tests {
         assert_eq!(cmd["cmd"], "SET_ACTIVITY");
         assert_eq!(cmd["args"]["activity"]["details"], "Using Arcbar");
         assert!(cmd["args"]["activity"]["buttons"][0]["url"].as_str().unwrap().starts_with("https://github.com/"));
+    }
+
+    /// Shows the presence on the Discord app running on this PC for a few
+    /// seconds, then clears it (run with `--ignored --nocapture`).
+    #[test]
+    #[ignore]
+    fn probe_presence() {
+        STARTED.get_or_init(|| SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_secs());
+        let mut pipe = connect().expect("couldn't reach Discord");
+        println!("presence set; check your Discord profile");
+        send(&mut pipe, OP_FRAME, &activity_command()).unwrap();
+        println!("Discord answered: {}", receive(&mut pipe).unwrap());
+        thread::sleep(Duration::from_secs(10));
+        drop(pipe);
+        println!("cleared");
     }
 }
