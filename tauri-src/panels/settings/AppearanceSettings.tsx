@@ -150,7 +150,7 @@ export function AppearanceSettings({ look, setLook }: { look: Appearance; setLoo
               <Toggle
                 bare
                 label="Wallpaper behind widgets"
-                hint="Widgets and their panels show your wallpaper, as if cut out of it."
+                hint="Widgets on the bar show your wallpaper, as if cut out of it."
                 on={look.widget_wallpaper}
                 onChange={(v) => setLook({ widget_wallpaper: v })}
               />

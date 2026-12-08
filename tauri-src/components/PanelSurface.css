@@ -13,9 +13,14 @@
   isolation: isolate;
   overflow: hidden;
   border-radius: 26px;
-  /* Tinted with the bar's theme over the frosted wallpaper (.theme-surface,
-     themes.css). */
-  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.34), 0 2px 8px rgba(0, 0, 0, 0.2);
+  /* The dock's glass (themes.css): its tint, its frost, its inner light. */
+  --wash: var(--dock-wash);
+  background:
+    var(--dock-sheen),
+    linear-gradient(var(--wash), var(--wash)),
+    var(--slab);
+  box-shadow: var(--dock-glow), 0 14px 34px rgba(0, 0, 0, 0.3), 0 2px 8px rgba(0, 0, 0, 0.18);
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
 
   /* Closed: a little smaller and nearer the bar, transparent. Opening runs
      on the compositor (opacity and transform only), surface and content
@@ -46,7 +51,7 @@
   background-position:
     calc(var(--wall-x, 0px) - var(--pad) + 48px)
     calc(var(--wall-y, 0px) - var(--pad) + 48px);
-  filter: blur(26px) saturate(1.5) brightness(0.92);
+  filter: var(--dock-frost);
 }
 /* No wallpaper to show (a solid colour or a live wallpaper): solid glass. */
 .panel-glass.is-plain { --wash: rgba(24, 25, 32, 0.9); }

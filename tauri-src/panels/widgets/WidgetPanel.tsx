@@ -12,8 +12,9 @@ type Panel = "spotify" | "ai-limits";
 /**
  * A widget's panel (Spotify, AI limits), on the same glass every Arcbar panel
  * is made of (components/PanelSurface): the frosted wallpaper under the bar's
- * theme, opening out of the bar as one piece. Settings › Appearance ›
- * Wallpaper behind widgets off: the theme's tint alone.
+ * theme, opening out of the bar as one piece. Like the dock, it always shows
+ * the wallpaper (Settings › Wallpaper behind widgets is for the bar's
+ * widgets only).
  *
  * `bare` leaves the header out, for a panel that draws its own (Spotify).
  */
@@ -77,7 +78,6 @@ export function WidgetPanel({ panel, title, logo, actions, onOpen, bare, classNa
       ref={root}
       open={open}
       edge={edge}
-      plain={!look.widget_wallpaper}
       className={`widget-panel${open ? " is-open" : ""} ${className}`}
       style={{ "--focus": look.accent, "--accent": look.accent } as CSSProperties}
     >

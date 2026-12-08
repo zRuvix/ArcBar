@@ -41,7 +41,14 @@ body,
   padding: 12px 10px 13px 12px;
   overflow: hidden;
   border-radius: 22px;
-  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.32), 0 2px 6px rgba(0, 0, 0, 0.2);
+  /* The dock's glass (themes.css). */
+  --wash: var(--dock-wash);
+  background:
+    var(--dock-sheen),
+    linear-gradient(var(--wash), var(--wash)),
+    var(--slab);
+  box-shadow: var(--dock-glow), 0 10px 26px rgba(0, 0, 0, 0.3), 0 2px 6px rgba(0, 0, 0, 0.18);
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
   cursor: pointer;
   outline: none;
   will-change: transform;
@@ -57,7 +64,7 @@ body,
   background-position:
     calc(var(--wall-x, 0px) - var(--card-x, 0px) + 40px)
     calc(var(--wall-y, 0px) - var(--card-y, 0px) + 40px);
-  filter: blur(24px) saturate(1.5) brightness(0.92);
+  filter: var(--dock-frost);
 }
 .toast.is-plain { --wash: rgba(24, 25, 32, 0.9); }
 .toast.is-plain::before { content: none; }

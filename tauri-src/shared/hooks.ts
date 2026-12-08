@@ -85,7 +85,8 @@ function useBackendEvent<T>(name: string, cb: (payload: T) => void, popup: boole
     }).catch(() => () => {});
     return () => {
       active = false;
-      un.then((f) => f());
+      // Unlistening can fail once the window is going away: nothing to undo then.
+      un.then((f) => f()).catch(() => {});
     };
   }, [name, popup]);
 }
