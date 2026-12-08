@@ -20,10 +20,11 @@ import "./dock.css";
 //
 // Each instance needs its own filter id.
 
-/** Rim geometry for an element of this size. */
+/** Lens geometry for an element of this size. Liquid glass is a thick,
+ *  rounded slab: what's behind bends across its whole depth, hardest at the
+ *  edge, and stays clear only along its middle. */
 function glassMetrics(height: number) {
-  // No frost: the backdrop stays sharp, only the rim bends it.
-  const bend = Math.min(height * 0.4, 26); // max pixels pulled in at the very edge
+  const bend = Math.min(height * 0.55, 36); // max pixels pulled in at the very edge
   const margin = Math.ceil(bend + 4); // backdrop bleed past the edge
   return { bend, margin };
 }
@@ -56,7 +57,9 @@ function refractionMap(
   if (!ctx) return null;
   const data = new Uint8ClampedArray(lw * lh * 4);
   const r = Math.min(radius, width / 2, height / 2);
-  const bevel = Math.max(4, Math.min(r, 24));
+  // The curved part of the slab: most of the way to the middle, so the bar
+  // reads as one rounded lens rather than flat glass with a bent rim.
+  const bevel = Math.max(4, Math.min(height / 2, width / 2) * 0.92);
   const hx = width / 2 - r;
   const hy = height / 2 - r;
   const scale = bend * 2; // map 0..1 ↔ -bend..+bend
@@ -93,7 +96,9 @@ function refractionMap(
       const depth = -dist;
       if (depth >= 0 && depth < bevel) {
         const t = 1 - depth / bevel;
-        const mag = bend * (1 - Math.sqrt(1 - t * t));
+        // A convex surface: barely bent in the middle, more and more towards
+        // the edge, steepest right at it (circle, softened into a power curve).
+        const mag = bend * (0.55 * (1 - Math.sqrt(1 - t * t)) + 0.45 * t * t * t);
         dx = nx * mag;
         dy = ny * mag;
         const sx = x + 0.5;
@@ -303,12 +308,16 @@ export function LiquidGlass({
           style={{
             ...backdrop,
             inset: -margin,
-            filter: `url(#${filterId})${frost ? ` blur(${frost}px) saturate(1.35)` : ""} brightness(1.06)`,
+            // Liquid glass is clear: the picture stays crisp so the lens reads.
+            // A whisper of blur first (if any) keeps fine noise from shimmering.
+            filter: `${frost ? `blur(${frost}px) ` : ""}url(#${filterId}) saturate(1.25) brightness(1.05)`,
           }}
         />
       )}
       {/* Style tint (dock style: liquid, iOS, black…). */}
       <div aria-hidden="true" className="lg-tint" style={{ background: fallbackBackground }} />
+      {/* Light falling on the top of the slab: a soft sheen, never a line. */}
+      <div aria-hidden="true" className="lg-sheen" />
       {/* Light caught by the bevel. */}
       <div aria-hidden="true" className="lg-glow" />
       <div aria-hidden="true" className="lg-rim" />
@@ -340,7 +349,7 @@ export function LiquidGlass({
                 href={map.dataUrl}
                 result="map"
               />
-              {([1, 0.92, 0.84] as const).map((k, c) => (
+              {([1, 0.9, 0.8] as const).map((k, c) => (
                 <feDisplacementMap
                   key={`d${c}`}
                   in="SourceGraphic"

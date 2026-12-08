@@ -174,7 +174,7 @@ export default function Bar() {
       <LiquidGlass
         filterId="arcbar-bar-glass"
         radius={26}
-        frost={9}
+        frost={0.8}
         className="bar-glass"
         fallbackBackground="var(--slab)"
         onSettled={() => setGlassReady(true)}

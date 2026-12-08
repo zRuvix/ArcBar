@@ -91,6 +91,18 @@
   border-radius: inherit;
 }
 .lg-tint { z-index: 1; }
+/* Light on the top of the slab (LiquidGlass.tsx): a soft gradient from the
+   top that fades out by the middle. No edge line, no glow. */
+.lg-sheen {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  border-radius: inherit;
+  pointer-events: none;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.1) 0%, rgba(255, 255, 255, 0.03) 38%, transparent 60%),
+    radial-gradient(120% 140% at 50% -40%, rgba(255, 255, 255, 0.06), transparent 60%);
+}
 
 /* Soft light inside the bevel: brighter along the top, a faint
    bounce along the bottom, and a little haze all round the edge. */
