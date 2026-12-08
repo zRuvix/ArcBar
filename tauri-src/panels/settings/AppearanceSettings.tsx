@@ -142,7 +142,7 @@ export function AppearanceSettings({ look, setLook }: { look: Appearance; setLoo
 }
 
 /** A section's title and one quiet line under it, with room on the right. */
-function SectionHead({ title, hint, children }: { title: string; hint?: string; children?: React.ReactNode }) {
+export function SectionHead({ title, hint, children }: { title: string; hint?: string; children?: React.ReactNode }) {
   return (
     <header className="ap-head">
       <span className="ap-head-text">

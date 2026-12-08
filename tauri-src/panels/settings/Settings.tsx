@@ -2,11 +2,11 @@ import { useEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { ArrowDown2, Palette, SidebarBottom, Widget } from "reicon-react";
-import { Button, Glass, SegmentedControl } from "glisse";
+import { Button } from "glisse";
 import { Duo } from "../../components/Duo";
 import { useAppearance, useDock } from "../../shared/hooks";
-import { AppearanceSettings, Slider } from "./AppearanceSettings";
-import { Toggle } from "./Toggle";
+import { AppearanceSettings } from "./AppearanceSettings";
+import { DockSettings } from "./DockSettings";
 import { WIDGET_ICONS, WidgetMarket, WidgetSearch, widgetCategories, type WidgetFilter } from "./WidgetMarket";
 import { useWidgetState } from "../../../widgets/useWidgetState";
 import "../../bar/Bar.css";
@@ -204,83 +204,24 @@ export default function Settings() {
         )}
 
         {page === "dock" && (
-          <div className="s-body">
-            <h3>Position</h3>
-            <Glass className="s-row">
-              <span className="s-label">Screen edge</span>
-              <SegmentedControl
-                className="s-segmented"
-                aria-label="Screen edge"
-                items={[
-                  { value: "top", label: "Top" },
-                  { value: "bottom", label: "Bottom" },
-                ]}
-                value={dock.edge}
-                onValueChange={(edge) => save(invoke("set_edge", { edge }))}
-              />
-            </Glass>
-
-            <h3>Size</h3>
-            <Slider
-              label="Bar height"
-              hint="Everything on the bar scales with it. 80 px is the default."
-              min={56}
-              max={104}
-              step={4}
-              value={sizeDraft ?? dock.size}
-              unit="px"
-              onDraft={previewSize}
-              onCommit={commitSize}
-            />
-
-            <h3>Clock</h3>
-            <Toggle
-              label="Use Arcbar's Today panel"
-              hint="Calendar and notifications in Arcbar's style. Off opens Windows' notification centre."
-              on={look.own_panel}
-              onChange={(v) => setLook({ own_panel: v })}
-            />
-
-            <h3>Quick settings</h3>
-            <Toggle
-              label="Use Arcbar's Quick panel"
-              hint="Wi-Fi, Bluetooth, brightness and volume in Arcbar's style. Off opens Windows' Quick Settings."
-              on={look.own_quick}
-              onChange={(v) => setLook({ own_quick: v })}
-            />
-
-            <h3>Notifications</h3>
-            <Toggle
-              label="Use Arcbar's notification toasts"
-              hint="Pop-ups in Arcbar's glass style at the end of the bar, with Windows' banners hidden. Off uses Windows' own. Calls and alarms always use Windows'."
-              on={look.own_toasts}
-              onChange={(v) => save(invoke("set_own_toasts", { on: v }))}
-            />
-
-            <h3>Windows taskbar</h3>
-            <Toggle
-              label="Hide the Windows taskbar"
-              hint="Hides the taskbar on the primary display."
-              on={dock.hide_taskbar}
-              onChange={(v) => save(invoke("set_hide_taskbar", { hide: v }))}
-            />
-
-            <h3>Startup</h3>
-            <Toggle
-              label="Start with Windows"
-              hint="Arcbar opens when you sign in. Opening it again while it runs brings up these settings."
-              on={startup}
-              onChange={(v) => {
-                setStartup(v);
-                save(invoke("set_start_with_windows", { on: v }).catch((e) => {
-                  setStartup(!v);
-                  throw e;
-                }));
-              }}
-            />
-          </div>
+          <DockSettings
+            dock={dock}
+            look={look}
+            size={sizeDraft ?? dock.size}
+            startup={startup}
+            setLook={setLook}
+            save={save}
+            onStartup={(v) => {
+              setStartup(v);
+              save(invoke("set_start_with_windows", { on: v }).catch((e) => {
+                setStartup(!v);
+                throw e;
+              }));
+            }}
+            onSizeDraft={previewSize}
+            onSizeCommit={commitSize}
+          />
         )}
-
       </main>
     </div>
   );

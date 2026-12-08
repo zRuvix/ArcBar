@@ -518,6 +518,116 @@
   .ap-badge { animation: none; }
 }
 
+/* ============================================================= dock */
+/* Settings › Dock (DockSettings.tsx): the Appearance page's sections and
+   cards (.ap-*), with a live picture of where the bar sits. */
+
+.ap-section--first { margin-top: 8px; }
+.ap-rows:first-child { margin-top: 0; }
+.s-row.is-bare .s-segmented { flex: none; }
+
+/* The wallpaper scene, with a small screen on it. */
+.dk-stage {
+  height: 168px;
+  display: grid;
+  place-items: center;
+  border-radius: 16px;
+  background:
+    radial-gradient(70% 160% at 0% 0%, #2d5f86 0%, transparent 65%),
+    radial-gradient(60% 160% at 100% 100%, #9a6a3f 0%, transparent 65%),
+    #1b2c3d;
+}
+.dk-screen {
+  --spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --glide: cubic-bezier(0.32, 0.72, 0, 1);
+  position: relative;
+  width: 236px;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  border-radius: 12px;
+  background:
+    radial-gradient(80% 120% at 20% 10%, rgba(120, 170, 220, 0.55), transparent 60%),
+    radial-gradient(70% 110% at 90% 100%, rgba(220, 150, 90, 0.5), transparent 60%),
+    #22364a;
+  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.42);
+}
+/* Two app windows on the desktop; they make room for the bar. */
+.dk-window {
+  position: absolute;
+  left: 18%;
+  right: 30%;
+  top: calc(var(--h) + 14px);
+  bottom: 18px;
+  border-radius: 6px;
+  background: rgba(240, 242, 248, 0.16);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
+  transition: top 0.55s var(--glide), bottom 0.55s var(--glide);
+}
+.dk-window--back {
+  left: 44%;
+  right: 8%;
+  top: calc(var(--h) + 26px);
+  bottom: 28px;
+  background: rgba(240, 242, 248, 0.09);
+}
+.dk-screen.is-bottom .dk-window { top: 14px; bottom: calc(var(--h) + 18px); }
+.dk-screen.is-bottom .dk-window--back { top: 26px; bottom: calc(var(--h) + 28px); }
+.dk-screen.is-bottom.has-taskbar .dk-window { bottom: calc(var(--h) + 26px); }
+
+/* The bar: glides between the edges with a spring and grows with its height. */
+.dk-bar {
+  position: absolute;
+  left: 6px;
+  right: 6px;
+  top: 5px;
+  height: var(--h);
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  padding: 0 4px;
+  border-radius: calc(var(--h) * 0.32);
+  background: rgba(255, 255, 255, 0.16);
+  backdrop-filter: blur(6px) saturate(1.5);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+  transition:
+    top 0.6s var(--spring),
+    height 0.35s var(--spring),
+    border-radius 0.35s var(--spring);
+}
+.dk-screen.is-bottom .dk-bar { top: calc(100% - var(--h) - 5px); }
+.dk-screen.is-bottom.has-taskbar .dk-bar { top: calc(100% - var(--h) - 13px); }
+.dk-bar > span {
+  height: 62%;
+  aspect-ratio: 1;
+  border-radius: 28%;
+  background: rgba(255, 255, 255, 0.3);
+  transition: height 0.35s var(--spring);
+}
+.dk-bar > .dk-start { background: var(--accent); }
+.dk-bar > .dk-gap { flex: 1; height: 0; }
+.dk-bar > .dk-clock { aspect-ratio: 2.2; background: rgba(255, 255, 255, 0.22); }
+
+/* Windows' taskbar, along the bottom while it isn't hidden. */
+.dk-taskbar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 7px;
+  background: rgba(14, 16, 22, 0.82);
+  translate: 0 100%;
+  transition: translate 0.45s var(--glide);
+}
+.dk-screen.has-taskbar .dk-taskbar { translate: 0 0; }
+
+@media (prefers-reduced-motion: reduce) {
+  .dk-bar,
+  .dk-bar > span,
+  .dk-window,
+  .dk-taskbar { transition: none; }
+}
+
 /* ============================================================= widgets */
 /* Settings › Widgets (WidgetMarket.tsx): a marketplace over the whole window.
    Categories and search on the left; a collapsible section per category on
