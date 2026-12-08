@@ -306,7 +306,17 @@ function WeatherForm({ onDone }: { onDone: () => void }) {
     }, 250);
     return () => window.clearTimeout(id);
   }, [text]); // eslint-disable-line react-hooks/exhaustive-deps
-  const label = (f: Found) => [f.name, f.admin1, f.country].filter(Boolean).join(", ");
+  // Open-Meteo spells many places with scholarly accents (Golāghāt). When a
+  // place is what was typed but for those, show it as typed (Golaghat).
+  const typed = useRef("");
+  if (!picked) typed.current = text.trim();
+  const plain = (name: string) => name.normalize("NFD").replace(/\p{M}/gu, "");
+  const nameOf = (f: Found) => {
+    const asTyped = typed.current;
+    if (plain(f.name).toLowerCase() === plain(asTyped).toLowerCase() && asTyped === plain(asTyped)) return plain(f.name);
+    return f.name;
+  };
+  const label = (f: Found) => [nameOf(f), f.admin1, f.country].filter(Boolean).join(", ");
   const save = () => {
     const name = text.trim();
     if (!name) {
@@ -317,7 +327,7 @@ function WeatherForm({ onDone }: { onDone: () => void }) {
     // What was picked from the list, else the best match for what's typed.
     const hit = picked ?? found[0];
     if (!hit) return setProblem("Couldn't find that city. Pick one from the list.");
-    setPlace({ name: hit.name, lat: hit.latitude, lon: hit.longitude });
+    setPlace({ name: nameOf(hit), lat: hit.latitude, lon: hit.longitude });
     onDone();
   };
   return (
@@ -347,7 +357,7 @@ function WeatherForm({ onDone }: { onDone: () => void }) {
           const hit = found.find((f) => `${f.latitude},${f.longitude}` === value);
           if (!hit) return;
           setPicked(hit);
-          setText(hit.name);
+          setText(nameOf(hit));
           setProblem("");
         }}
       />
