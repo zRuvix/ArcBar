@@ -80,17 +80,15 @@ export default function Settings() {
     return () => cancelAnimationFrame(id);
   }, []);
 
-  // A widget asked to open Settings at one of its fields (widgets/prefs.ts).
-  useEvent<string>(SETTINGS_GOTO, (field) => {
+  // A widget on the bar asked for its settings (widgets/prefs.ts): show the
+  // Widgets page with that widget's settings popup open.
+  const [openSettings, setOpenSettings] = useState<string | null>(null);
+  useEvent<string>(SETTINGS_GOTO, (widget) => {
     setPage("widgets");
     setWidgetsOpen(true);
     setWidgetFilter("all");
     setWidgetQuery("");
-    // Once the page is there: bring the field into view and put the caret in it.
-    window.setTimeout(() => {
-      document.getElementById("widget-settings")?.scrollIntoView({ behavior: "smooth", block: "start" });
-      (document.getElementById(field) as HTMLInputElement | null)?.focus();
-    }, 120);
+    setOpenSettings(widget);
   });
 
   useEffect(() => {
@@ -214,7 +212,14 @@ export default function Settings() {
         {page === "appearance" && <AppearanceSettings look={look} setLook={setLook} />}
 
         {page === "widgets" && (
-          <WidgetMarket dockStyle={look.style} filter={widgetFilter} query={widgetQuery} state={widgetState} />
+          <WidgetMarket
+            dockStyle={look.style}
+            filter={widgetFilter}
+            query={widgetQuery}
+            state={widgetState}
+            openSettings={openSettings}
+            onSettingsOpened={() => setOpenSettings(null)}
+          />
         )}
 
         {page === "dock" && (

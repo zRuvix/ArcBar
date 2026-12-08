@@ -96,5 +96,5 @@ export function githubUsername(input: string): string | null {
   return /^[a-z\d](?:[a-z\d]|-(?=[a-z\d])){0,38}$/i.test(name) ? name : null;
 }
 
-/** Ask Settings to open at the widget settings, with `field` focused. */
+/** Ask Settings to open a widget's settings popup (payload: the widget's id). */
 export const SETTINGS_GOTO = "settings-goto";

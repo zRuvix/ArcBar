@@ -1,4 +1,3 @@
-import type { CSSProperties } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { emitTo } from "@tauri-apps/api/event";
@@ -6,38 +5,47 @@ import { GITHUB_USER, SETTINGS_GOTO, useFetched, usePref } from "../prefs";
 import type { WidgetProps } from "../types";
 
 /**
- * Your GitHub contributions as a small calendar: the last 18 weeks, a dot a
- * day, greener the more you committed that day, today's dot pulsing gently.
+ * Your GitHub contributions, small: today's, this week's and your streak on
+ * one line, and under it the last 24 days as two rows of rounded squares,
+ * greener the more you contributed (today at the end of the bottom row).
  * Read from a public contributions service (no token, public activity only)
- * once an hour. Set your username in Settings › Widgets; click to open your
- * profile.
+ * once an hour. Set your username with the gear on its tile in Settings ›
+ * Widgets; click to open your profile.
  */
 
 type Day = { date: string; count: number; level: 0 | 1 | 2 | 3 | 4 };
 type Contributions = { total: Record<string, number>; contributions: Day[] };
 
-const WEEKS = 18;
+/** Squares shown: two rows of twelve. */
+const DAYS = 24;
 
-/** The days to draw: whole weeks (Sunday first) up to today. */
-function lastWeeks(days: Day[]): (Day | null)[] {
-  if (!days.length) return [];
-  const today = new Date();
-  const key = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-  const end = days.findIndex((d) => d.date === key(today));
-  const upto = end >= 0 ? end + 1 : days.length;
-  const count = 7 * (WEEKS - 1) + today.getDay() + 1;
-  const slice = days.slice(Math.max(0, upto - count), upto);
-  return [...Array(Math.max(0, count - slice.length)).fill(null), ...slice];
+const dayKey = (d: Date) =>
+  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+
+/** Every day up to and including today, oldest first. */
+function upToToday(days: Day[]): Day[] {
+  const end = days.findIndex((d) => d.date === dayKey(new Date()));
+  return end >= 0 ? days.slice(0, end + 1) : days;
+}
+
+/** Today's count, the last 7 days' and the streak: days in a row with any,
+ *  up to today (or yesterday, while today has none yet). */
+function stats(days: Day[]) {
+  const today = days[days.length - 1]?.count ?? 0;
+  const week = days.slice(-7).reduce((sum, d) => sum + d.count, 0);
+  let streak = 0;
+  for (let i = days.length - 1 - (today ? 0 : 1); i >= 0 && days[i].count > 0; i--) streak++;
+  return { today, week, streak };
 }
 
 /** A plausible few months, for the Settings preview. */
 function demoDays(): Day[] {
   const out: Day[] = [];
   const now = new Date();
-  for (let i = 7 * WEEKS; i >= 0; i--) {
+  for (let i = DAYS + 30; i >= 0; i--) {
     const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() - i);
     const wave = (Math.sin(i / 5) + Math.sin(i / 2.3) + 2) / 4;
-    const level = (d.getDay() % 6 === 0 ? 0 : Math.min(4, Math.round(wave * 4))) as Day["level"];
+    const level = (i === 9 || i === 17 ? 0 : Math.max(1, Math.min(4, Math.round(wave * 4)))) as Day["level"];
     out.push({ date: d.toISOString().slice(0, 10), count: level * 3, level });
   }
   return out;
@@ -65,7 +73,7 @@ export function GitHubWidget({ demo }: WidgetProps) {
         onClick={() => {
           // Open Settings at the GitHub username field.
           void invoke("open_settings_window")
-            .then(() => emitTo("settings", SETTINGS_GOTO, "github-user"))
+            .then(() => emitTo("settings", SETTINGS_GOTO, "github"))
             .catch(() => {});
         }}
       >
@@ -75,8 +83,9 @@ export function GitHubWidget({ demo }: WidgetProps) {
     );
   }
 
-  const cells = lastWeeks(days);
-  const total = cells.reduce((sum, d) => sum + (d?.count ?? 0), 0);
+  const upto = upToToday(days);
+  const cells: (Day | null)[] = [...Array(Math.max(0, DAYS - upto.length)).fill(null), ...upto.slice(-DAYS)];
+  const { today, week, streak } = stats(upto);
   const name = demo ? "you" : user!;
   return (
     <button
@@ -84,11 +93,23 @@ export function GitHubWidget({ demo }: WidgetProps) {
       title={
         failed && !data
           ? `Couldn't reach GitHub activity for ${name}`
-          : `${total} contributions in the last ${WEEKS} weeks\nOpen github.com/${name}`
+          : `${today} today · ${week} this week · ${streak}-day streak\nOpen github.com/${name}`
       }
       onClick={() => !demo && void openUrl(`https://github.com/${encodeURIComponent(name)}`).catch(() => {})}
     >
-      <span className="gh-grid" style={{ "--weeks": WEEKS } as CSSProperties} aria-hidden>
+      <span className="gh-stats">
+        <span>
+          <b>{today}</b> today
+        </span>
+        <span>
+          <b>{week}</b> week
+        </span>
+        <span className="gh-streak">
+          <span aria-hidden>🔥</span>
+          <b>{streak}</b> streak
+        </span>
+      </span>
+      <span className="gh-grid" aria-hidden>
         {cells.map((d, i) => (
           <i key={i} className={`gh-day gh-${d?.level ?? "none"}${i === cells.length - 1 ? " is-today" : ""}`} />
         ))}

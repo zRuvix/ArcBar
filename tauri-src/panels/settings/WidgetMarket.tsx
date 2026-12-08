@@ -1,7 +1,7 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactElement } from "react";
 import { invoke, isTauri } from "@tauri-apps/api/core";
-import { ArrowDown2, Category, Clock, Cpu, Headphones, MagicStar, Puzzle, Timer } from "reicon-react";
-import { Button, Combobox, Glass, Input, SearchField } from "glisse";
+import { ArrowDown2, Category, Clock, Cpu, Headphones, MagicStar, Puzzle, Setting2, Timer } from "reicon-react";
+import { Button, Combobox, Glass, Input, Modal, SearchField } from "glisse";
 import { GITHUB_USER, githubUsername, usePref, WEATHER_PLACE, type Place } from "../../../widgets/prefs";
 import { SectionHead } from "./AppearanceSettings";
 import { builtinWidgets, type WidgetCategory, type WidgetDefinition } from "../../../widgets/catalog";
@@ -72,13 +72,25 @@ export function WidgetMarket({
   filter,
   query,
   state,
+  openSettings = null,
+  onSettingsOpened,
 }: {
   dockStyle: DockStyle;
   filter: WidgetFilter;
   query: string;
   /** The widget state Settings already holds (useWidgetState). */
   state: WidgetState | null;
+  /** A widget whose settings were asked for from the bar ("github"): its popup opens. */
+  openSettings?: string | null;
+  onSettingsOpened?: () => void;
 }) {
+  // The widget whose settings popup is open.
+  const [editing, setEditing] = useState<string | null>(null);
+  useEffect(() => {
+    if (!openSettings) return;
+    setEditing(openSettings);
+    onSettingsOpened?.();
+  }, [openSettings]); // eslint-disable-line react-hooks/exhaustive-deps
   const picker = useRef<HTMLInputElement>(null);
   const [closed, setClosed] = useState<Set<WidgetCategory>>(new Set());
   const [busy, setBusy] = useState(false);
@@ -192,18 +204,6 @@ export function WidgetMarket({
           {status && <p className="wm-note wm-status" role="status">{status}</p>}
         </section>
 
-        {(onBar.has("weather") || onBar.has("github")) && (
-          <section className="ap-section" id="widget-settings">
-            <SectionHead title="Widget settings" hint="For the widgets on your bar that need a little to go on." />
-            <Glass className="ap-card">
-              <div className="ap-rows">
-                {onBar.has("weather") && <WeatherPlace />}
-                {onBar.has("github") && <GitHubUser />}
-              </div>
-            </Glass>
-          </section>
-        )}
-
         {state && sections.length === 0 && (
           <p className="wm-empty">{needle ? `No widgets match “${query.trim()}”.` : "No widgets here yet."}</p>
         )}
@@ -245,6 +245,7 @@ export function WidgetMarket({
                             added={onBar.has(widget.id)}
                             disabled={!canEdit}
                             onToggle={() => toggle(widget)}
+                            onSettings={WIDGET_SETTINGS[widget.id] ? () => setEditing(widget.id) : undefined}
                             onUninstall={
                               categoryOf(widget) === "installed"
                                 ? () => void change(() => invoke("uninstall_widget", { id: widget.id }), "Widget uninstalled.")
@@ -261,16 +262,33 @@ export function WidgetMarket({
           })}
         </div>
       </div>
+      <WidgetSettingsModal id={editing} onClose={() => setEditing(null)} />
     </div>
   );
 }
 
 /* ------------------------------------------------------------- widget settings */
 
+/** Widgets with something to set, and the popup that sets it. */
+const WIDGET_SETTINGS: Record<string, { title: string; Form: (props: { onDone: () => void }) => ReactElement }> = {
+  weather: { title: "Weather", Form: WeatherForm },
+  github: { title: "GitHub activity", Form: GitHubForm },
+};
+
+/** A widget's settings, in a glass popup over the page. */
+function WidgetSettingsModal({ id, onClose }: { id: string | null; onClose: () => void }) {
+  const entry = id ? WIDGET_SETTINGS[id] : undefined;
+  return (
+    <Modal open={!!entry} onOpenChange={(open) => !open && onClose()} title={entry?.title ?? ""} size="sm" className="wm-modal">
+      {entry && <entry.Form key={id} onDone={onClose} />}
+    </Modal>
+  );
+}
+
 type Found = { name: string; admin1?: string; country?: string; latitude: number; longitude: number };
 
 /** The weather's place: type a city, pick it from what Open-Meteo finds. */
-function WeatherPlace() {
+function WeatherForm({ onDone }: { onDone: () => void }) {
   const [place, setPlace] = usePref<Place | null>(WEATHER_PLACE, null);
   const [text, setText] = useState(place?.name ?? "");
   const [found, setFound] = useState<Found[]>([]);
@@ -287,16 +305,13 @@ function WeatherPlace() {
   }, [text]); // eslint-disable-line react-hooks/exhaustive-deps
   const label = (f: Found) => [f.name, f.admin1, f.country].filter(Boolean).join(", ");
   return (
-    <div className="s-row is-bare">
-      <span className="s-text">
-        <span className="s-label">Weather place</span>
-        <span className="s-hint">{place ? `Showing ${place.name}.` : "Until you pick one, the city of your time zone."}</span>
-      </span>
+    <div className="wm-form">
+      <label className="wm-form-label" htmlFor="weather-place">Place</label>
       <Combobox
-        className="wm-pref-field"
-        size="sm"
+        id="weather-place"
         aria-label="Weather place"
         placeholder="Search a city"
+        autoFocus
         items={found.map((f) => ({ value: `${f.latitude},${f.longitude}`, label: label(f) }))}
         filter={() => true}
         empty={text.trim().length < 2 ? "Type a city" : "No places found"}
@@ -306,55 +321,77 @@ function WeatherPlace() {
           const hit = found.find((f) => `${f.latitude},${f.longitude}` === value);
           if (!hit) return;
           setPlace({ name: hit.name, lat: hit.latitude, lon: hit.longitude });
-          setText(hit.name);
-          setFound([]);
+          onDone();
         }}
       />
+      <p className="wm-form-hint">
+        {place ? `Showing ${place.name}. Pick another to change it.` : "Until you pick one, it shows the city of your time zone."}
+      </p>
+      <div className="wm-form-actions">
+        {place && (
+          <Button
+            onClick={() => {
+              setPlace(null);
+              onDone();
+            }}
+          >
+            Use my time zone
+          </Button>
+        )}
+        <Button variant="filled" onClick={onDone}>
+          Done
+        </Button>
+      </div>
     </div>
   );
 }
 
 /** Whose GitHub activity to show: a username, an @name or a profile link. */
-function GitHubUser() {
+function GitHubForm({ onDone }: { onDone: () => void }) {
   const [user, setUser] = usePref<string | null>(GITHUB_USER, null);
   const [text, setText] = useState(user ?? "");
   const [problem, setProblem] = useState("");
-  useEffect(() => setText(user ?? ""), [user]);
   const save = () => {
     if (!text.trim()) {
-      setProblem("");
-      return setUser(null);
+      setUser(null);
+      return onDone();
     }
     const name = githubUsername(text);
     if (!name) return setProblem("That isn't a GitHub username.");
-    setProblem("");
-    setText(name);
-    if (name !== user) setUser(name);
+    setUser(name);
+    onDone();
   };
   return (
-    <div className="s-row is-bare">
-      <span className="s-text">
-        <span className="s-label">GitHub username</span>
-        <span className={`s-hint${problem ? " is-problem" : ""}`} role={problem ? "alert" : undefined}>
-          {problem || (user ? `Showing github.com/${user}. Public activity only.` : "Your username or profile link. Public activity only; no sign-in.")}
-        </span>
-      </span>
+    <form
+      className="wm-form"
+      onSubmit={(e) => {
+        e.preventDefault();
+        save();
+      }}
+    >
+      <label className="wm-form-label" htmlFor="github-user">Username</label>
       <Input
         id="github-user"
-        className="wm-pref-field"
-        size="sm"
         aria-label="GitHub username"
-        placeholder="username"
+        placeholder="username or profile link"
+        autoFocus
         spellCheck={false}
         value={text}
         onValueChange={(v) => {
           setText(v);
           setProblem("");
         }}
-        onBlur={save}
-        onKeyDown={(e) => e.key === "Enter" && (save(), (e.currentTarget as HTMLInputElement).blur())}
       />
-    </div>
+      <p className={`wm-form-hint${problem ? " is-problem" : ""}`} role={problem ? "alert" : undefined}>
+        {problem || "Public activity only; no sign-in. A profile link works too."}
+      </p>
+      <div className="wm-form-actions">
+        <Button onClick={onDone}>Cancel</Button>
+        <Button variant="filled" type="submit">
+          Save
+        </Button>
+      </div>
+    </form>
   );
 }
 
@@ -374,6 +411,7 @@ function Tile({
   added,
   disabled,
   onToggle,
+  onSettings,
   onUninstall,
 }: {
   widget: WidgetDefinition;
@@ -381,6 +419,8 @@ function Tile({
   added: boolean;
   disabled: boolean;
   onToggle: () => void;
+  /** It has settings: a gear on the tile opens them. */
+  onSettings?: () => void;
   onUninstall?: () => void;
 }) {
   const host = !("view" in widget) && widget.display.type === "json" ? new URL(widget.display.url).hostname : null;
@@ -416,6 +456,20 @@ function Tile({
             <svg viewBox="0 0 12 12" width="12" height="12"><path d="M6 2.5v7M2.5 6h7" /></svg>
           )}
         </span>
+        {onSettings && (
+          <Button
+            size="sm"
+            className="wm-gear"
+            title={`${widget.name} settings`}
+            aria-label={`${widget.name} settings`}
+            icon={<Setting2 size={15} />}
+            onClick={(event) => {
+              event.stopPropagation();
+              onSettings();
+            }}
+            onKeyDown={(event) => event.stopPropagation()}
+          />
+        )}
       </Glass>
       <span className="wm-name">{widget.name}</span>
       {host && <span className="wm-meta">Data from {host}</span>}

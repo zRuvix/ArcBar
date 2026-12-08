@@ -584,25 +584,52 @@
 @keyframes recent-in { from { opacity: 0; scale: 0.7; } }
 
 /* ------------------------------------------------------------- github */
-/* widgets/builtin/GitHub.tsx: 18 weeks of contributions, a dot a day,
-   Sunday at the top of each column. */
-.github-widget { display: flex; align-items: center; gap: 8px; padding: 0 12px; }
-.github-widget.is-empty { font-size: 12px; color: var(--ink-dim); }
+/* widgets/builtin/GitHub.tsx: today · week · streak over two rows of rounded
+   squares, the last 24 days, today at the end of the bottom row. */
+.github-widget {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: flex-start;
+  gap: 5px;
+  padding: 0 12px;
+}
+.github-widget.is-empty { flex-direction: row; align-items: center; gap: 8px; font-size: 12px; color: var(--ink-dim); }
+.gh-stats {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1;
+  color: var(--ink-dim);
+  white-space: nowrap;
+}
+.gh-stats b {
+  margin-right: 3px;
+  font-size: 13px;
+  font-weight: 750;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+.gh-streak { display: inline-flex; align-items: baseline; gap: 3px; }
+.gh-streak > span { font-size: 11px; }
 .gh-grid {
   display: grid;
-  grid-template-rows: repeat(7, 4.5px);
+  grid-template-rows: repeat(2, 12px);
   grid-auto-flow: column;
-  grid-auto-columns: 4.5px;
-  gap: 1.5px;
+  grid-auto-columns: 12px;
+  gap: 3px;
 }
-.gh-day { border-radius: 1.5px; background: rgba(255, 255, 255, 0.12); }
-.gh-none { background: transparent; }
-.gh-1 { background: #0e4429; }
-.gh-2 { background: #006d32; }
-.gh-3 { background: #26a641; }
-.gh-4 { background: #39d353; }
+.gh-day { border-radius: 3px; background: rgba(255, 255, 255, 0.1); }
+.gh-0 { background: rgba(255, 255, 255, 0.1); }
+.gh-none { background: rgba(255, 255, 255, 0.05); }
+.gh-1 { background: #0e6b33; }
+.gh-2 { background: #19a148; }
+.gh-3 { background: #2bc45c; }
+.gh-4 { background: #4ee47a; }
 .gh-day.is-today { animation: gh-today 2.4s ease-in-out infinite; }
-@keyframes gh-today { 50% { opacity: 0.45; } }
+@keyframes gh-today { 50% { opacity: 0.55; } }
 
 @media (prefers-reduced-motion: reduce) {
   .wx-sun, .wx-cloud, .wx-moon, .wx-drops, .wx-bolt,

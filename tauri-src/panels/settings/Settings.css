@@ -986,5 +986,23 @@
 }
 
 /* Settings › Widgets › Widget settings: the place and username fields. */
-.wm-pref-field { width: 220px; flex: none; }
-.s-hint.is-problem { color: #ff8a80; }
+/* A widget's settings (WidgetMarket.tsx): a gear on its tile opens them in
+   a popup. */
+.wm-gear {
+  position: absolute;
+  top: 6px;
+  left: 6px;
+  z-index: 2;
+  color: var(--s-dim);
+  opacity: 0.75;
+  transition: opacity 0.15s var(--ease), color 0.15s var(--ease);
+}
+.wm-card:hover .wm-gear,
+.wm-gear:focus-visible { opacity: 1; color: var(--s-ink); }
+/* The popup's card (Glisse centres it; the dialog itself fills the window). */
+.wm-modal .lg-modal-card { width: min(380px, calc(100vw - 48px)); }
+.wm-form { display: flex; flex-direction: column; gap: 8px; }
+.wm-form-label { font-size: 12px; font-weight: 600; color: var(--s-dim); }
+.wm-form-hint { margin: 0; font-size: 12px; line-height: 1.4; color: var(--s-dim); }
+.wm-form-hint.is-problem { color: #ff8a80; }
+.wm-form-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 8px; }
