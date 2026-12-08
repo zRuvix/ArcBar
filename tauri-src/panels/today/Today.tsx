@@ -13,7 +13,7 @@ import "./Today.css";
 type Note = { order: number; aumid: string; app: string; icon: string | null; title: string; body: string; time: number };
 
 /** Notifications cleared here are hidden by their order (Windows keeps its copy). */
-const CLEARED_KEY = "arcbar.today.cleared";
+const CLEARED_KEY = new URLSearchParams(location.search).get("sim") === "1" ? "arcbar.sim.today.cleared" : "arcbar.today.cleared";
 const loadCleared = (): Set<number> => {
   try {
     return new Set(JSON.parse(localStorage.getItem(CLEARED_KEY) ?? "[]"));

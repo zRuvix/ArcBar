@@ -7,6 +7,17 @@ import { installTooltips } from "../shared/tooltip";
 // Glisse's glass follows the page's theme: Arcbar is always dark glass.
 document.documentElement.dataset.theme = "dark";
 
+const simHost = /^\/sim\/?$/.test(location.pathname) && !new URLSearchParams(location.search).get("view");
+if (simHost) {
+  void import("../sim/Desktop").then(({ default: Root }) => {
+    ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
+      <React.StrictMode>
+        <Root />
+      </React.StrictMode>,
+    );
+  });
+} else {
+
 // Each WebView loads its own view and the dependencies it uses.
 let label = "bar";
 try {
@@ -34,10 +45,11 @@ const roots = new Map<string, () => Promise<{ default: React.ComponentType }>>([
 // tips open in their own window; the tooltip window itself needs none.
 if (label !== "tip") installTooltips(label === "bar" ? "window" : "page");
 
-void (roots.get(label) ?? loadBar)().then(({ default: Root }) => {
-  ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
-    <React.StrictMode>
-      <Root />
-    </React.StrictMode>,
-  );
-});
+  void (roots.get(label) ?? loadBar)().then(({ default: Root }) => {
+    ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
+      <React.StrictMode>
+        <Root />
+      </React.StrictMode>,
+    );
+  });
+}

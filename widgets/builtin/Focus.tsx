@@ -6,7 +6,7 @@ import type { WidgetProps } from "../types";
 /** Saved in localStorage, so the bar and the Settings preview share one
  *  timer (a change in one window fires `storage` in the others). */
 type Focus = { minutes: number; running: boolean; endsAt: number; left: number };
-const FOCUS_KEY = "arcbar.focus";
+const FOCUS_KEY = new URLSearchParams(location.search).get("sim") === "1" ? "arcbar.sim.focus" : "arcbar.focus";
 const IDLE: Focus = { minutes: 25, running: false, endsAt: 0, left: 25 * 60_000 };
 
 function readFocus(): Focus {

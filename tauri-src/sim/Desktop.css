@@ -1,0 +1,228 @@
+.sim {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: #1b2433 center / cover no-repeat;
+  color: #f4f7fb;
+  font-family: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+}
+
+.sim iframe {
+  position: absolute;
+  border: 0;
+  background: transparent;
+  color-scheme: normal;
+}
+
+.sim-icons {
+  position: absolute;
+  left: 18px;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  width: 92px;
+}
+
+.sim-icon {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  width: 92px;
+  color: white;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.7);
+  cursor: default;
+}
+
+.sim-icon img {
+  width: 42px;
+  height: 42px;
+  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.35));
+}
+
+.sim-icon span {
+  max-width: 88px;
+  font-size: 12px;
+  line-height: 1.2;
+  text-align: center;
+}
+
+.sim-icon:hover span {
+  background: rgba(10, 16, 28, 0.45);
+  border-radius: 4px;
+}
+
+.sim-taskbar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  z-index: 12;
+  height: 48px;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 0 14px;
+  background: rgba(18, 18, 20, 0.92);
+  color: rgba(255, 255, 255, 0.82);
+  font-size: 12px;
+}
+
+.sim-taskbar--top { top: 0; }
+.sim-taskbar--bottom { bottom: 0; }
+.sim-taskbar span { margin-right: auto; }
+.sim-taskbar-start {
+  width: 18px;
+  height: 18px;
+  display: grid;
+  place-items: center;
+}
+.sim-taskbar-start i {
+  width: 14px;
+  height: 14px;
+  background:
+    linear-gradient(#7dd3fc, #7dd3fc) 0 0 / 6px 6px no-repeat,
+    linear-gradient(#7dd3fc, #7dd3fc) 8px 0 / 6px 6px no-repeat,
+    linear-gradient(#7dd3fc, #7dd3fc) 0 8px / 6px 6px no-repeat,
+    linear-gradient(#7dd3fc, #7dd3fc) 8px 8px / 6px 6px no-repeat;
+}
+
+.sim-start {
+  position: absolute;
+  z-index: 36;
+  width: 280px;
+  padding: 12px;
+  border-radius: 12px;
+  background: rgba(22, 24, 31, 0.88);
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.35);
+  backdrop-filter: blur(18px);
+}
+
+.sim-start p {
+  margin: 2px 8px 8px;
+  font-size: 12px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.55);
+}
+
+.sim-start button {
+  width: 100%;
+  height: 40px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 8px;
+  border-radius: 8px;
+  text-align: left;
+  cursor: default;
+}
+
+.sim-start button:hover { background: rgba(255, 255, 255, 0.08); }
+.sim-start img { width: 22px; height: 22px; }
+
+.sim-notice {
+  position: absolute;
+  left: 50%;
+  z-index: 34;
+  transform: translateX(-50%);
+  max-width: min(420px, calc(100% - 48px));
+  padding: 8px 12px;
+  border-radius: 999px;
+  background: rgba(16, 18, 24, 0.82);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28);
+  font-size: 13px;
+}
+
+.sim-chip,
+.sim-minimized {
+  position: absolute;
+  z-index: 8;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px;
+  border-radius: 999px;
+  background: rgba(12, 14, 20, 0.55);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
+  backdrop-filter: blur(12px);
+}
+
+.sim-chip span,
+.sim-minimized {
+  padding: 0 8px;
+  font-size: 12px;
+  color: rgba(255, 255, 255, 0.78);
+}
+
+.sim-chip button,
+.sim-os button,
+.sim-quit button,
+.sim-minimized {
+  height: 28px;
+  padding: 0 10px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.1);
+  cursor: default;
+}
+
+.sim-chip button:hover,
+.sim-minimized { right: 22px; }
+.sim-minimized:hover { background: rgba(255, 255, 255, 0.18); }
+
+.sim-os,
+.sim-quit {
+  position: absolute;
+  z-index: 32;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: min(420px, calc(100% - 48px));
+  padding: 16px;
+  border-radius: 12px;
+  background: rgba(24, 26, 32, 0.94);
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.4);
+}
+
+.sim-os header,
+.sim-quit {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.sim-os header button {
+  width: 28px;
+  padding: 0;
+  font-size: 18px;
+}
+
+.sim-os p,
+.sim-quit p {
+  margin: 10px 0 0;
+  color: rgba(255, 255, 255, 0.72);
+  line-height: 1.4;
+}
+
+.sim-os ul {
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sim-os li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 0;
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.sim-quit {
+  flex-direction: column;
+  align-items: stretch;
+}
+
+.sim-quit button { align-self: flex-end; }
