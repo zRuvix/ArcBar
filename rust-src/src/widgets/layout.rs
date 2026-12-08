@@ -16,6 +16,7 @@ pub struct WidgetPlace {
 /// Widgets you add and remove in Settings.
 const WIDGET_KINDS: &[&str] = &[
     "spotify", "system", "network", "focus",
+    "weather", "github", "battery-clear", "recent-apps",
     // More clocks (widgets/builtin/Clocks.tsx): each style with and without the date.
     "digital-clock", "digital-clock-date", "analog-clock", "analog-clock-date",
     "flip-clock", "flip-clock-date", "condensed-clock", "condensed-clock-date",

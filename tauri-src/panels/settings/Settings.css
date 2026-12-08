@@ -984,3 +984,6 @@
   .s-subnav-dot { transition: none; }
   .s-group.is-open .s-subnav { animation: none; }
 }
+
+/* Settings › Widgets › Widget settings: the place and username fields. */
+.wm-pref-field { width: 220px; flex: none; }

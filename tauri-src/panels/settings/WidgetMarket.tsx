@@ -1,7 +1,8 @@
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { ArrowDown2, Category, Clock, Cpu, Headphones, MagicStar, Puzzle, Timer } from "reicon-react";
-import { Button, Glass, SearchField } from "glisse";
+import { Button, Combobox, Glass, Input, SearchField } from "glisse";
+import { GITHUB_USER, usePref, WEATHER_PLACE, type Place } from "../../../widgets/prefs";
 import { SectionHead } from "./AppearanceSettings";
 import { builtinWidgets, type WidgetCategory, type WidgetDefinition } from "../../../widgets/catalog";
 import { CATEGORIES } from "../../../widgets/categories";
@@ -191,6 +192,18 @@ export function WidgetMarket({
           {status && <p className="wm-note wm-status" role="status">{status}</p>}
         </section>
 
+        {(onBar.has("weather") || onBar.has("github")) && (
+          <section className="ap-section">
+            <SectionHead title="Widget settings" hint="For the widgets on your bar that need a little to go on." />
+            <Glass className="ap-card">
+              <div className="ap-rows">
+                {onBar.has("weather") && <WeatherPlace />}
+                {onBar.has("github") && <GitHubUser />}
+              </div>
+            </Glass>
+          </section>
+        )}
+
         {state && sections.length === 0 && (
           <p className="wm-empty">{needle ? `No widgets match “${query.trim()}”.` : "No widgets here yet."}</p>
         )}
@@ -248,6 +261,84 @@ export function WidgetMarket({
           })}
         </div>
       </div>
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------- widget settings */
+
+type Found = { name: string; admin1?: string; country?: string; latitude: number; longitude: number };
+
+/** The weather's place: type a city, pick it from what Open-Meteo finds. */
+function WeatherPlace() {
+  const [place, setPlace] = usePref<Place | null>(WEATHER_PLACE, null);
+  const [text, setText] = useState(place?.name ?? "");
+  const [found, setFound] = useState<Found[]>([]);
+  useEffect(() => {
+    const name = text.trim();
+    if (name.length < 2 || name === place?.name) return setFound([]);
+    const id = window.setTimeout(() => {
+      fetch(`https://geocoding-api.open-meteo.com/v1/search?count=6&name=${encodeURIComponent(name)}`)
+        .then((r) => r.json())
+        .then((json: { results?: Found[] }) => setFound(json.results ?? []))
+        .catch(() => setFound([]));
+    }, 250);
+    return () => window.clearTimeout(id);
+  }, [text]); // eslint-disable-line react-hooks/exhaustive-deps
+  const label = (f: Found) => [f.name, f.admin1, f.country].filter(Boolean).join(", ");
+  return (
+    <div className="s-row is-bare">
+      <span className="s-text">
+        <span className="s-label">Weather place</span>
+        <span className="s-hint">{place ? `Showing ${place.name}.` : "Until you pick one, the city of your time zone."}</span>
+      </span>
+      <Combobox
+        className="wm-pref-field"
+        size="sm"
+        aria-label="Weather place"
+        placeholder="Search a city"
+        items={found.map((f) => ({ value: `${f.latitude},${f.longitude}`, label: label(f) }))}
+        filter={() => true}
+        empty={text.trim().length < 2 ? "Type a city" : "No places found"}
+        inputValue={text}
+        onInputValueChange={setText}
+        onValueChange={(value) => {
+          const hit = found.find((f) => `${f.latitude},${f.longitude}` === value);
+          if (!hit) return;
+          setPlace({ name: hit.name, lat: hit.latitude, lon: hit.longitude });
+          setText(hit.name);
+          setFound([]);
+        }}
+      />
+    </div>
+  );
+}
+
+/** Whose GitHub activity to show. */
+function GitHubUser() {
+  const [user, setUser] = usePref<string | null>(GITHUB_USER, null);
+  const [text, setText] = useState(user ?? "");
+  const save = () => {
+    const name = text.trim().replace(/^@/, "");
+    setUser(/^[a-z\d](?:[a-z\d-]{0,38})$/i.test(name) ? name : null);
+  };
+  return (
+    <div className="s-row is-bare">
+      <span className="s-text">
+        <span className="s-label">GitHub username</span>
+        <span className="s-hint">Public activity only; no sign-in.</span>
+      </span>
+      <Input
+        className="wm-pref-field"
+        size="sm"
+        aria-label="GitHub username"
+        placeholder="username"
+        spellCheck={false}
+        value={text}
+        onValueChange={setText}
+        onBlur={save}
+        onKeyDown={(e) => e.key === "Enter" && save()}
+      />
     </div>
   );
 }

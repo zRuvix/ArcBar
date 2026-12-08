@@ -2,13 +2,17 @@ import { createElement, type ComponentType } from "react";
 import { LIMIT_PROVIDERS, isLimitProvider } from "./aiLimits";
 import { AiLimitWidget } from "./builtin/AiLimits";
 import { BatteryWidget } from "./builtin/Battery";
+import { BatteryClearWidget } from "./builtin/BatteryClear";
 import { ClockWidget } from "./builtin/Clock";
 import { MORE_CLOCKS } from "./builtin/Clocks";
 import { ControlButton } from "./builtin/ControlButton";
 import { FocusWidget } from "./builtin/Focus";
+import { GitHubWidget } from "./builtin/GitHub";
 import { NetworkWidget } from "./builtin/Network";
+import { RecentAppsWidget } from "./builtin/RecentApps";
 import { SpotifyWidget } from "./builtin/Spotify";
 import { SystemWidget } from "./builtin/System";
+import { WeatherWidget } from "./builtin/Weather";
 import type { WidgetManifest, WidgetProps, WidgetState } from "./types";
 
 /** Where a widget sits in Settings' widget marketplace (widgets/categories.ts). */
@@ -34,6 +38,10 @@ export const builtinWidgets: readonly BuiltinWidget[] = [
   { id: "system", name: "System stats", description: "CPU and memory use. Click to open Task Manager.", category: "system", view: SystemWidget },
   { id: "network", name: "Network speed", description: "Download and upload speed.", category: "system", view: NetworkWidget },
   { id: "focus", name: "Focus timer", description: "Click to start or pause. Scroll to change the length.", category: "productivity", view: FocusWidget },
+  { id: "weather", name: "Weather", description: "The weather now, on a sky of its own. Set the place in Settings › Widgets.", category: "productivity", view: WeatherWidget },
+  { id: "github", name: "GitHub activity", description: "Your last 18 weeks of contributions, a dot a day. Set your username in Settings › Widgets.", category: "productivity", view: GitHubWidget },
+  { id: "battery-clear", name: "Battery (clear)", description: "The battery level standing right on the bar, with no tile behind it.", category: "system", view: BatteryClearWidget },
+  { id: "recent-apps", name: "Recent apps", description: "The apps you used last, closed ones too. Click one to open it again.", category: "system", view: RecentAppsWidget },
   ...Object.keys(LIMIT_PROVIDERS).filter(isLimitProvider).map((provider) => {
     const { label } = LIMIT_PROVIDERS[provider];
     return {

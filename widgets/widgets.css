@@ -451,3 +451,160 @@
   .spotify-track .spotify-text,
   .spotify .spotify-controls { animation: none; }
 }
+
+/* ------------------------------------------------------------- weather */
+/* widgets/builtin/Weather.tsx: the one widget on a solid background, a sky
+   that follows the weather and the time of day. */
+.weather-widget {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 14px 0 9px;
+  color: #fff;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
+  background: var(--sky);
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.25);
+  transition: background 0.6s ease, filter 0.15s var(--ease);
+}
+.weather-widget.is-day.sky-clear { --sky: linear-gradient(160deg, #4fb3ff 0%, #2477e6 100%); }
+.weather-widget.is-day.sky-partly { --sky: linear-gradient(160deg, #6cb8f0 0%, #3d7fc9 100%); }
+.weather-widget.is-day.sky-cloudy,
+.weather-widget.is-day.sky-fog { --sky: linear-gradient(160deg, #a2afbf 0%, #6c7a8c 100%); }
+.weather-widget.is-day.sky-drizzle,
+.weather-widget.is-day.sky-rain { --sky: linear-gradient(160deg, #6d8299 0%, #3d4f64 100%); }
+.weather-widget.is-day.sky-snow { --sky: linear-gradient(160deg, #cfe3f2 0%, #8fb2cf 100%); }
+.weather-widget.sky-storm { --sky: linear-gradient(160deg, #5b4a86 0%, #2c2347 100%); }
+.weather-widget.is-night { --sky: linear-gradient(160deg, #26345c 0%, #0d1530 100%); }
+.weather-widget.is-night.sky-cloudy,
+.weather-widget.is-night.sky-fog,
+.weather-widget.is-night.sky-rain,
+.weather-widget.is-night.sky-drizzle { --sky: linear-gradient(160deg, #3a4558 0%, #191f2c 100%); }
+.weather-widget.is-night.sky-snow { --sky: linear-gradient(160deg, #4b5d78 0%, #222c40 100%); }
+.weather-widget.is-loading { padding: 0 10px; opacity: 0.85; }
+.weather-text { display: flex; flex-direction: column; align-items: flex-start; line-height: 1.05; }
+.weather-temp {
+  font-family: "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
+  font-size: 21px;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+.weather-range { font-size: 10.5px; font-weight: 600; opacity: 0.85; font-variant-numeric: tabular-nums; }
+.wx { flex: none; overflow: visible; }
+.wx-sun { transform-origin: 13px 13px; animation: wx-spin 24s linear infinite; }
+.wx-cloud { animation: wx-drift 6s ease-in-out infinite alternate; }
+.wx-moon { animation: wx-drift 7s ease-in-out infinite alternate; }
+.wx-drops { animation: wx-fall 1.2s linear infinite; }
+.wx-bolt { animation: wx-flash 3.6s ease-in-out infinite; }
+@keyframes wx-spin { to { rotate: 360deg; } }
+@keyframes wx-drift { to { translate: 1.5px 0; } }
+@keyframes wx-fall {
+  from { translate: 0 -2px; opacity: 0; }
+  40% { opacity: 1; }
+  to { translate: 0 2px; opacity: 0; }
+}
+@keyframes wx-flash { 0%, 86%, 100% { opacity: 1; } 90% { opacity: 0.2; } 94% { opacity: 1; } 96% { opacity: 0.4; } }
+
+/* ------------------------------------------------------------- battery (clear) */
+/* widgets/builtin/BatteryClear.tsx: nothing behind it, the level stands on
+   the bar: a number over a slim capsule in the battery's colour. */
+.battery-clear {
+  --top: #6fe38b;
+  --bottom: #2cc36b;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 0 8px;
+  color: var(--ink);
+  background: none;
+  backdrop-filter: none;
+  box-shadow: none;
+}
+.battery-clear.battery--warm { --top: #ffc95a; --bottom: #ff9500; }
+.battery-clear.battery--hot { --top: #ff8a7a; --bottom: #ff3b30; }
+.battery-clear.battery--full { --top: #6fe38b; --bottom: #17b04a; }
+.battery-clear:hover { background: none; filter: brightness(1.15); }
+.bc-top { display: flex; align-items: baseline; gap: 1px; line-height: 1; }
+.bc-pct {
+  font-family: "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
+  font-size: 19px;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+.bc-top small { font-size: 10px; font-weight: 600; opacity: 0.8; }
+.bc-bolt { align-self: center; margin-right: 2px; color: var(--top); animation: bc-bolt 1.6s ease-in-out infinite; }
+@keyframes bc-bolt { 50% { opacity: 0.45; scale: 0.9; } }
+.bc-capsule {
+  width: 34px;
+  height: 6px;
+  overflow: hidden;
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.22);
+}
+.bc-capsule > span {
+  display: block;
+  height: 100%;
+  border-radius: 3px;
+  background: linear-gradient(90deg, var(--bottom), var(--top));
+  transition: width 0.7s var(--ease);
+}
+
+/* ------------------------------------------------------------- recent apps */
+/* widgets/builtin/RecentApps.tsx: the last few apps you used, on the pill. */
+.recent-apps { display: flex; align-items: center; gap: 4px; padding: 0 6px; }
+.recent-app {
+  width: 38px;
+  height: 38px;
+  display: grid;
+  place-items: center;
+  border-radius: 11px;
+  cursor: pointer;
+  animation: recent-in 0.4s cubic-bezier(0.34, 1.4, 0.64, 1) backwards;
+  animation-delay: calc(var(--i, 0) * 50ms);
+  transition: background-color 0.15s var(--ease), transform 0.15s var(--ease);
+}
+.recent-app:hover { background: var(--pane-hover); }
+.recent-app:active { transform: scale(1.07); }
+.recent-app img { width: 28px; height: 28px; object-fit: contain; filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.3)); }
+.recent-letter {
+  width: 26px;
+  height: 26px;
+  display: grid;
+  place-items: center;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.2);
+  font-size: 12px;
+  font-weight: 700;
+  color: #fff;
+}
+.recent-empty { padding: 0 8px; font-size: 12px; color: var(--ink-dim); }
+@keyframes recent-in { from { opacity: 0; scale: 0.7; } }
+
+/* ------------------------------------------------------------- github */
+/* widgets/builtin/GitHub.tsx: 18 weeks of contributions, a dot a day,
+   Sunday at the top of each column. */
+.github-widget { display: flex; align-items: center; gap: 8px; padding: 0 12px; }
+.github-widget.is-empty { font-size: 12px; color: var(--ink-dim); }
+.gh-grid {
+  display: grid;
+  grid-template-rows: repeat(7, 4.5px);
+  grid-auto-flow: column;
+  grid-auto-columns: 4.5px;
+  gap: 1.5px;
+}
+.gh-day { border-radius: 1.5px; background: rgba(255, 255, 255, 0.12); }
+.gh-none { background: transparent; }
+.gh-1 { background: #0e4429; }
+.gh-2 { background: #006d32; }
+.gh-3 { background: #26a641; }
+.gh-4 { background: #39d353; }
+.gh-day.is-today { animation: gh-today 2.4s ease-in-out infinite; }
+@keyframes gh-today { 50% { opacity: 0.45; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .wx-sun, .wx-cloud, .wx-moon, .wx-drops, .wx-bolt,
+  .bc-bolt, .recent-app, .gh-day.is-today { animation: none; }
+}
