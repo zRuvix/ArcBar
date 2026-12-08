@@ -2,7 +2,7 @@ import { useMemo, useRef, useState } from "react";
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { ArrowDown2, Category, Clock, Cpu, Headphones, MagicStar, Puzzle, Timer } from "reicon-react";
 import { Button, Glass, SearchField } from "glisse";
-import { Duo } from "../../components/Duo";
+import { SectionHead } from "./AppearanceSettings";
 import { builtinWidgets, type WidgetCategory, type WidgetDefinition } from "../../../widgets/catalog";
 import { CATEGORIES } from "../../../widgets/categories";
 import { WidgetView } from "../../../widgets/WidgetView";
@@ -128,75 +128,139 @@ export function WidgetMarket({
       return next;
     });
 
-  return (
-    <div className="s-body wm-body">
-      <div className="wm-summary">
-        <span className="wm-count">{widgets.length}</span>
-        <span className="wm-onbar">widgets · {onBar.size} in bar</span>
-        <input
-          ref={picker}
-          type="file"
-          accept=".json,application/json"
-          hidden
-          onChange={(event) => {
-            const file = event.currentTarget.files?.[0];
-            event.currentTarget.value = "";
-            if (file) void importFile(file);
-          }}
-        />
-        <Button variant="filled" className="wm-install" disabled={!canEdit} loading={busy} onClick={() => picker.current?.click()}>
-          Install widget…
-        </Button>
-      </div>
-      {error && <p className="action-error wm-error" role="alert">{error}</p>}
-      {status && <p className="wm-status" role="status">{status}</p>}
+  // The bar's widgets, in their order on it.
+  const placed = (state?.layout ?? [])
+    .map(({ kind }) => widgets.find((widget) => widget.id === kind))
+    .filter((widget): widget is WidgetDefinition => !!widget);
 
-      {!state && <p className="wm-empty">Loading widgets…</p>}
-      {state && sections.length === 0 && (
-        <p className="wm-empty">{needle ? `No widgets match “${query.trim()}”.` : "No widgets here yet."}</p>
-      )}
-      {/* Keyed by the filter, so picking another category fades the page in. */}
-      <div className="wm-sections" key={filter}>
-        {sections.map((section) => {
-          const open = !closed.has(section.id) || !!needle;
-          return (
-            <section key={section.id} className={`wm-section${open ? " is-open" : ""}`}>
-              <button className="wm-section-head" aria-expanded={open} onClick={() => flip(section.id)}>
-                <Duo icon={WIDGET_ICONS[section.id]} size={18} />
-                <span className="wm-section-name">{section.name}</span>
-                <span className="wm-section-count">{section.shown.length}</span>
-                <ArrowDown2 size={16} className="wm-chevron" />
-              </button>
-              {/* Opens and closes by animating its row from 0fr to 1fr. */}
-              <div className="wm-section-body" inert={!open}>
-                <div className="wm-section-clip">
-                  <div className="wm-grid">
-                    {section.shown.map((widget) => (
-                      <Tile
-                        key={widget.id}
-                        widget={widget}
-                        dockStyle={dockStyle}
-                        added={onBar.has(widget.id)}
+  return (
+    <div className="s-body ap wm-body">
+      <div className="ap-page">
+        {/* -------------------------------------------------- on your bar */}
+        <section className="ap-section ap-section--first">
+          <SectionHead
+            title="On your bar"
+            hint={`${placed.length} of ${widgets.length} widgets · drag them along the bar to put them in order.`}
+          >
+            <input
+              ref={picker}
+              type="file"
+              accept=".json,application/json"
+              hidden
+              onChange={(event) => {
+                const file = event.currentTarget.files?.[0];
+                event.currentTarget.value = "";
+                if (file) void importFile(file);
+              }}
+            />
+            <Button variant="filled" size="sm" disabled={!canEdit} loading={busy} onClick={() => picker.current?.click()}>
+              Install widget…
+            </Button>
+          </SectionHead>
+          {/* The bar's widgets as they draw on it, on the wallpaper scene.
+              Each comes off with its × (or by clicking its tile below). */}
+          <Glass className="ap-card">
+            <div className="wm-stage" data-glisse-backdrop="">
+              <div className="wm-strip" data-style={dockStyle}>
+                {placed.length === 0 ? (
+                  <span className="wm-strip-empty">{state ? "Nothing here yet. Pick widgets below." : "Loading…"}</span>
+                ) : (
+                  placed.map((widget) => (
+                    <span key={widget.id} className="wm-strip-item">
+                      <span className="w-bar" data-style={dockStyle} inert>
+                        <WidgetView widget={widget} demo />
+                      </span>
+                      <button
+                        className="wm-strip-x"
                         disabled={!canEdit}
-                        onToggle={() => toggle(widget)}
-                        onUninstall={
-                          categoryOf(widget) === "installed"
-                            ? () => void change(() => invoke("uninstall_widget", { id: widget.id }), "Widget uninstalled.")
-                            : undefined
-                        }
-                      />
-                    ))}
+                        aria-label={`Remove ${widget.name}`}
+                        title={`Remove ${widget.name}`}
+                        onClick={() => toggle(widget)}
+                      >
+                        <svg viewBox="0 0 12 12" width="8" height="8" aria-hidden>
+                          <path d="M3 3l6 6M9 3l-6 6" />
+                        </svg>
+                      </button>
+                    </span>
+                  ))
+                )}
+              </div>
+            </div>
+          </Glass>
+          {error && <p className="action-error wm-note" role="alert">{error}</p>}
+          {status && <p className="wm-note wm-status" role="status">{status}</p>}
+        </section>
+
+        {state && sections.length === 0 && (
+          <p className="wm-empty">{needle ? `No widgets match “${query.trim()}”.` : "No widgets here yet."}</p>
+        )}
+
+        {/* ---------------------------------------------- categories
+            Keyed by the filter, so picking another category fades in. */}
+        <div className="wm-sections" key={filter}>
+          {sections.map((section) => {
+            const foldable = filter === "all" && !needle;
+            const open = !foldable || !closed.has(section.id);
+            return (
+              <section key={section.id} className={`ap-section wm-section${open ? " is-open" : ""}`}>
+                <SectionHead
+                  title={section.name}
+                  hint={`${CATEGORY_HINTS[section.id]} · ${section.shown.length} ${section.shown.length === 1 ? "widget" : "widgets"}`}
+                >
+                  {foldable && (
+                    <Button
+                      size="sm"
+                      className="wm-fold"
+                      aria-expanded={open}
+                      aria-label={`${open ? "Hide" : "Show"} ${section.name}`}
+                      title={open ? "Hide" : "Show"}
+                      icon={<ArrowDown2 size={16} />}
+                      onClick={() => flip(section.id)}
+                    />
+                  )}
+                </SectionHead>
+                {/* Opens and closes by animating its row from 0fr to 1fr. */}
+                <div className="wm-section-body" inert={!open}>
+                  <div className="wm-section-clip">
+                    <Glass className="ap-card wm-card-group">
+                      <div className="wm-grid">
+                        {section.shown.map((widget) => (
+                          <Tile
+                            key={widget.id}
+                            widget={widget}
+                            dockStyle={dockStyle}
+                            added={onBar.has(widget.id)}
+                            disabled={!canEdit}
+                            onToggle={() => toggle(widget)}
+                            onUninstall={
+                              categoryOf(widget) === "installed"
+                                ? () => void change(() => invoke("uninstall_widget", { id: widget.id }), "Widget uninstalled.")
+                                : undefined
+                            }
+                          />
+                        ))}
+                      </div>
+                    </Glass>
                   </div>
                 </div>
-              </div>
-            </section>
-          );
-        })}
+              </section>
+            );
+          })}
+        </div>
       </div>
-      <p className="wm-hint">Drag any widget along the bar to put them in order.</p>
     </div>
   );
 }
+
+/** One quiet line under each category's title. */
+const CATEGORY_HINTS: Record<WidgetCategory, string> = {
+  clocks: "Time and date, in many faces",
+  productivity: "Timers and focus sessions",
+  system: "Battery, network and how hard your PC is working",
+  media: "What's playing, with its controls",
+  ai: "How much of your AI plans you've used",
+  installed: "Widgets you added from a file",
+};
 
 function Tile({
   widget,
@@ -239,7 +303,7 @@ function Tile({
             <WidgetView widget={widget} demo />
           </span>
         </span>
-        <span className="wm-badge" aria-hidden>
+        <span className={`wm-badge${added ? " ap-badge" : ""}`} aria-hidden>
           {added ? (
             <svg viewBox="0 0 12 12" width="12" height="12"><path d="M2.5 6.2 5 8.6l4.5-5" /></svg>
           ) : (

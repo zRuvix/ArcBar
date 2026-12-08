@@ -644,68 +644,94 @@
 .wm-search:focus-within { width: 260px; }
 .wm-search + .s-controls { margin-left: 0; }
 
-.wm-summary { display: flex; align-items: center; gap: 8px; margin: 2px 0 10px; }
-.wm-count {
-  padding: 2px 8px;
-  border-radius: 8px;
-  corner-shape: squircle;
-  font-size: 12px;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-  color: var(--s-dim);
-  background: var(--s-panel);
+/* The page follows Appearance and Dock (.ap-*): an "On your bar" card with
+   the bar's widgets on the wallpaper scene, then a titled glass card per
+   category. */
+.wm-note { margin: 10px 4px 0; }
+.wm-status { font-size: 12.5px; color: var(--s-dim); }
+.wm-empty { margin: 32px 4px 0; font-size: 12.5px; color: var(--s-dim); text-align: center; }
+
+/* The bar's widgets, on a slice of wallpaper, in the bar's own glass. */
+.wm-stage {
+  min-height: 112px;
+  display: grid;
+  place-items: center;
+  padding: 18px;
+  box-sizing: border-box;
+  border-radius: 16px;
+  background:
+    radial-gradient(70% 160% at 0% 0%, #2d5f86 0%, transparent 65%),
+    radial-gradient(60% 160% at 100% 100%, #9a6a3f 0%, transparent 65%),
+    #1b2c3d;
 }
-.wm-onbar { font-size: 12.5px; color: var(--s-dim); }
-.wm-install { margin-left: auto; }
-.wm-error { margin: 0 0 8px; }
-.wm-status { margin: 0 0 8px; font-size: 12.5px; color: var(--s-dim); }
-.wm-empty,
-.wm-hint { margin: 14px 4px; font-size: 12.5px; color: var(--s-dim); }
+.wm-strip {
+  max-width: 100%;
+  min-height: 60px;
+  box-sizing: border-box;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 6px 10px;
+  padding: 6px 14px;
+  border-radius: 20px;
+  background: var(--slab);
+  backdrop-filter: blur(14px) saturate(1.5);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.32);
+}
+.wm-strip-empty { padding: 0 8px; font-size: 12.5px; color: rgba(255, 255, 255, 0.72); }
+.wm-strip-item { position: relative; display: grid; animation: wm-pop 0.45s cubic-bezier(0.34, 1.56, 0.64, 1) backwards; }
+@keyframes wm-pop { from { opacity: 0; scale: 0.85; } }
+/* Each comes off with a small × that shows under the pointer. */
+.wm-strip-x {
+  position: absolute;
+  top: -4px;
+  right: -6px;
+  z-index: 2;
+  width: 18px;
+  height: 18px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  color: #fff;
+  background: rgba(30, 31, 38, 0.92);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.4);
+  cursor: pointer;
+  opacity: 0;
+  scale: 0.6;
+  transition: opacity 0.2s var(--ease), scale 0.35s cubic-bezier(0.34, 1.56, 0.64, 1), background-color 0.15s var(--ease);
+}
+.wm-strip-x path { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
+.wm-strip-item:hover .wm-strip-x,
+.wm-strip-x:focus-visible { opacity: 1; scale: 1; }
+.wm-strip-x:hover { background: #ff453a; }
+.wm-strip-x:disabled { display: none; }
+
 /* Another category picked: its page settles in. */
 .wm-sections { animation: wm-in 0.32s var(--ease) both; }
 @keyframes wm-in {
   from { opacity: 0; translate: 0 6px; }
 }
 
-/* Accordion sections. */
-.wm-section + .wm-section { margin-top: 6px; }
-.wm-section-head {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  width: 100%;
-  padding: 8px 6px;
-  border: 0;
-  border-radius: 12px;
-  corner-shape: squircle;
-  font: inherit;
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--s-dim);
-  background: none;
-  transition: color 0.15s var(--ease), background-color 0.15s var(--ease);
-}
-.wm-section-head .duo-line { filter: none; }
-.wm-section-head:hover { color: var(--s-ink); background: rgba(255, 255, 255, 0.04); }
-.wm-section-count { font-size: 11.5px; font-variant-numeric: tabular-nums; opacity: 0.7; }
-.wm-chevron { margin-left: auto; transition: rotate 0.28s var(--ease); }
-.wm-section:not(.is-open) .wm-chevron { rotate: -90deg; }
+/* A category folds away under its title; the fold button's arrow turns. */
+.wm-fold svg { transition: rotate 0.4s cubic-bezier(0.34, 1.56, 0.64, 1); }
+.wm-section:not(.is-open) .wm-fold svg { rotate: -90deg; }
+.wm-section:not(.is-open) .ap-head { margin-bottom: 0; transition: margin 0.32s var(--ease); }
 .wm-section-body {
   display: grid;
   grid-template-rows: 1fr;
-  transition: grid-template-rows 0.32s var(--ease), opacity 0.24s var(--ease);
+  transition: grid-template-rows 0.42s cubic-bezier(0.32, 0.72, 0, 1), opacity 0.3s var(--ease);
 }
 .wm-section:not(.is-open) .wm-section-body { grid-template-rows: 0fr; opacity: 0; }
 /* No padding here: it would stay behind when the row closes to 0. */
-.wm-section-clip { min-height: 0; overflow: hidden; margin: 0 -10px; }
+.wm-section-clip { min-height: 0; overflow: hidden; margin: -12px; padding: 12px; }
+.wm-section:not(.is-open) .wm-section-clip { padding-block: 0; }
 
 /* Tiles. */
 .wm-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(168px, 1fr));
-  gap: 14px 12px;
-  /* Room for the tiles' lift inside the section's clip. */
-  padding: 8px 10px 14px;
+  gap: 16px 12px;
 }
 .wm-tile {
   display: flex;
@@ -723,12 +749,19 @@
   padding: 0 6px;
   overflow: hidden;
   border: 0;
-  border-radius: 26px;
+  border-radius: 20px;
+  transition: translate 0.45s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.3s var(--ease);
 }
 .wm-card { cursor: pointer; }
 .wm-card[aria-disabled="true"] { cursor: default; }
-.wm-card:focus-visible { outline: none; box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--accent) 60%, transparent); }
-.wm-tile.is-added .wm-card { --lg-glass: color-mix(in srgb, var(--accent) 26%, rgb(40 40 40 / 0.62)); }
+.wm-card:focus-visible { outline: none; }
+/* On the bar: tinted with the accent, lifted, with a soft accent glow. */
+.wm-tile.is-added .wm-card {
+  --lg-glass: color-mix(in srgb, var(--accent) 26%, rgb(40 40 40 / 0.62));
+  translate: 0 -2px;
+  box-shadow: 0 8px 22px color-mix(in srgb, var(--accent) 32%, transparent);
+}
+.wm-card:focus-visible { box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 65%, transparent); }
 .wm-preview {
   display: grid;
   place-items: center;
@@ -770,10 +803,13 @@
 
 @media (prefers-reduced-motion: reduce) {
   .wm-section-body,
-  .wm-chevron,
+  .wm-fold svg,
+  .wm-card,
+  .wm-strip-x,
   .wm-badge,
   .wm-search { transition: none; }
-  .wm-sections { animation: none; }
+  .wm-sections,
+  .wm-strip-item { animation: none; }
 }
 
 /* ------------------------------------------------------------- widgets in the sidebar */
