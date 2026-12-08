@@ -126,7 +126,7 @@
 /* Settings › Appearance (AppearanceSettings.tsx). A sticky live preview, then
    three groups, each a title, one quiet line and a glass card: Bar (theme,
    icon tiles, spacing, widget wallpaper), Start button, Accent. No outlines:
-   selection lifts, glows in the accent and gets a check. Spacing runs on a
+   selection lifts and gets a check, with no glow. Spacing runs on a
    4 px grid: 32 between sections, 12 title to card, 18 inside cards. */
 
 .ap { padding-top: 0; }
@@ -312,7 +312,7 @@
 .ap-theme:hover .ap-theme-name { color: var(--s-ink); }
 .ap-theme.is-on .ap-theme-glass {
   translate: 0 -2px;
-  box-shadow: 0 8px 22px color-mix(in srgb, var(--accent) 42%, transparent);
+  box-shadow: 0 6px 14px rgba(0, 0, 0, 0.3);
 }
 .ap-theme.is-on .ap-theme-name { color: var(--s-ink); }
 .ap-theme:focus-visible { outline: none; }
@@ -361,7 +361,7 @@
   transition: scale 0.45s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.3s var(--ease);
 }
 .ap-well:hover { scale: 1.08; }
-.ap-well.is-on { scale: 1.14; box-shadow: 0 5px 14px color-mix(in srgb, var(--c) 60%, transparent); }
+.ap-well.is-on { scale: 1.14; }
 .ap-well:focus-visible { outline: none; box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 65%, transparent); }
 .ap-maker .ap-picker { padding: 4px 4px 10px; }
 
@@ -412,7 +412,7 @@
 .ap-icon-pick:hover { transform: translateY(-2px); }
 .ap-icon-pick:active { transform: scale(0.94); transition-duration: 0.12s; }
 .ap-icon-pick.is-on { transform: translateY(-2px) scale(1.06); }
-.ap-icon-pick.is-on .start-art { box-shadow: 0 8px 18px color-mix(in srgb, var(--accent) 48%, transparent); }
+.ap-icon-pick.is-on .start-art { box-shadow: 0 6px 14px rgba(0, 0, 0, 0.3); }
 .ap-icon-pick:focus-visible { outline: none; }
 .ap-icon-pick:focus-visible .start-art { box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 65%, transparent); }
 .ap-custom-tile.is-empty {
@@ -471,7 +471,7 @@
 }
 .ap-swatch:hover { scale: 1.1; }
 .ap-swatch:active { scale: 0.92; transition-duration: 0.12s; }
-.ap-swatch.is-on { scale: 1.18; box-shadow: 0 5px 14px color-mix(in srgb, var(--c) 60%, transparent); }
+.ap-swatch.is-on { scale: 1.18; }
 .ap-swatch:focus-visible { outline: none; box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 65%, transparent); }
 .ap-swatch .ap-check { width: 12px; height: 12px; }
 /* Any colour: a hue wheel, with the chosen colour as a disc inside when in use. */
@@ -804,11 +804,11 @@
 .wm-card { cursor: pointer; }
 .wm-card[aria-disabled="true"] { cursor: default; }
 .wm-card:focus-visible { outline: none; }
-/* On the bar: tinted with the accent, lifted, with a soft accent glow. */
+/* On the bar: tinted with the accent and lifted. */
 .wm-tile.is-added .wm-card {
   --lg-glass: color-mix(in srgb, var(--accent) 26%, rgb(40 40 40 / 0.62));
   translate: 0 -2px;
-  box-shadow: 0 8px 22px color-mix(in srgb, var(--accent) 32%, transparent);
+  box-shadow: 0 6px 14px rgba(0, 0, 0, 0.3);
 }
 .wm-card:focus-visible { box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 65%, transparent); }
 .wm-preview {

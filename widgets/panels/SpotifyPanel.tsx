@@ -15,8 +15,7 @@ type AppVolume = { key: string; name: string; icon: string | null; volume: numbe
  * The Spotify panel (click the Spotify widget), as compact as the AI limits
  * panel: the usual header, then one card with the song.
  *
- * The card: the cover with the song's colours glowing round it (brighter and
- * breathing while it plays), the title (scrolling when it's too long) and
+ * The card: the cover, the title (scrolling when it's too long) and
  * artist, a slim timeline with the times at its ends, and one row of
  * controls: shuffle, previous, play, next, repeat, and Spotify's volume,
  * which opens out of its speaker when you point at it.
@@ -159,13 +158,10 @@ export default function SpotifyPanel() {
 
 /* ------------------------------------------------------------------ cover */
 
-/** The cover, with the song's colours glowing round it. Keyed by the song,
- *  so a new one drops in. */
+/** The cover. Keyed by the song, so a new one drops in. */
 function Cover({ song, songKey }: { song: NowPlaying; songKey: string }) {
-  const art = song.art ? `url("${song.art}")` : undefined;
   return (
-    <span className="sp-cover-wrap" key={songKey} style={{ "--art": art } as CSSProperties}>
-      {song.art && <span className="sp-halo" aria-hidden />}
+    <span className="sp-cover-wrap" key={songKey}>
       <span className="sp-cover">
         {song.art ? <img src={song.art} alt="" draggable={false} /> : <SpotifyLogo size={30} />}
       </span>

@@ -36,22 +36,6 @@
 
 .sp-now { display: flex; align-items: center; gap: 12px; min-width: 0; }
 
-/* The cover, with the song's colours glowing round it: brighter and slowly
-   breathing while it plays. */
-.sp-cover-wrap { position: relative; flex: none; width: 58px; height: 58px; }
-.sp-halo {
-  position: absolute;
-  inset: -8px;
-  border-radius: 20px;
-  background: var(--art) center / cover;
-  filter: blur(14px) saturate(1.8);
-  opacity: 0.35;
-  transition: opacity 0.5s ease;
-}
-.sp-card.is-playing .sp-halo { opacity: 0.75; animation: sp-breathe 3.2s ease-in-out infinite; }
-@keyframes sp-breathe {
-  50% { scale: 1.12; opacity: 0.95; }
-}
 .sp-cover {
   position: relative;
   width: 100%;
@@ -146,12 +130,6 @@
 @keyframes sp-pop {
   from { opacity: 0; scale: 0.4; rotate: -40deg; }
 }
-.sp-card.is-playing .sp-play { animation: sp-pulse 2.4s ease-out infinite; }
-@keyframes sp-pulse {
-  0% { box-shadow: 0 0 0 0 rgba(30, 215, 96, 0.38); }
-  70% { box-shadow: 0 0 0 10px rgba(30, 215, 96, 0); }
-  100% { box-shadow: 0 0 0 0 rgba(30, 215, 96, 0); }
-}
 
 /* Volume: a speaker that opens into a slider when you point at it (or tab
    to it), and folds away again. */
@@ -184,10 +162,8 @@
 .sp-error { margin-top: 10px; }
 
 @media (prefers-reduced-motion: reduce) {
-  .sp-halo,
   .sp-cover,
   .sp-meta,
-  .sp-play,
   .sp-play-icon,
   .sp-empty-logo,
   .sp-marquee > span,

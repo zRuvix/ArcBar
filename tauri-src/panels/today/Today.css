@@ -84,7 +84,6 @@
   font-weight: 700;
   color: #fff;
   background: var(--accent);
-  box-shadow: 0 3px 10px color-mix(in srgb, var(--accent) 45%, transparent);
 }
 
 /* ------------------------------------------------------------- notifications */

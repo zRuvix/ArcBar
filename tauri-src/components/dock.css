@@ -95,18 +95,14 @@
 /* Soft light inside the bevel: brighter along the top, a faint
    bounce along the bottom, and a little haze all round the edge. */
 .lg-glow {
-  z-index: 2;
-  box-shadow:
-    inset 0 2px 8px rgba(255, 255, 255, 0.14),
-    inset 0 0 14px rgba(255, 255, 255, 0.06);
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.07), transparent 55%);
+  display: none; /* no glow anywhere: frost and shadow alone */
 }
 
 /* The specular rim: a 1px edge, hottest at the top and at the two
    rounded ends (top-left brightest, like a light up and to the left),
    dim along the bottom. Masked to the border so it never fills. */
 .lg-rim {
-  display: none; /* no outlines: the glow alone shapes the edge */
+  display: none; /* no outlines: frost and shadow shape the edge */
   z-index: 3;
   padding: 1px;
   background:

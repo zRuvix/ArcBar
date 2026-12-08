@@ -11,7 +11,8 @@ import "./dock.css";
 // (src/lib/wallpaper.ts), placed exactly where Windows draws it, then
 // kept sharp, bent at the rim like a thick lens and split slightly by
 // colour at the edge. On top: the style tint, a specular rim (bright
-// at the top and the two ends) and a faint inner glow.
+// at the top and the two ends; hidden: no outlines) and an inner glow
+// (hidden: no glow anywhere).
 //
 // The displacement-map idea comes from shuding/liquid-glass (MIT,
 // https://github.com/shuding/liquid-glass, Shu Ding, 2025); the map here
