@@ -71,7 +71,15 @@ button {
   --lg-foreground: var(--ink);
   --lg-on: #30d158;
   --lg-fill: #0a84ff;
-  --lg-rim-shine: 0.22;
+  /* No outlines anywhere: no hairline edge, no lit rim line, no field
+     outline and no separator lines. Glass is shaped by its frost and its
+     shadow alone. (Keyboard focus rings, --lg-ring, still show.) */
+  --lg-rim-shine: 0;
+  --lg-field-shine: 0;
+  --lg-edge: transparent;
+  --lg-surface-edge: transparent;
+  --lg-field-outline: transparent;
+  --lg-separator: transparent;
 }
 :where(*, *::before, *::after) { corner-shape: squircle; }
 

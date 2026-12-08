@@ -198,15 +198,6 @@ span.qk-slider-icon { width: 32px; height: 32px; display: grid; place-items: cen
   animation: qk-item 0.4s cubic-bezier(0.22, 1, 0.36, 1) backwards;
   animation-delay: calc(0.14s + var(--i, 0) * 45ms);
 }
-.qk-row + .qk-row::before {
-  content: "";
-  position: absolute;
-  top: 0;
-  left: 52px;
-  right: 10px;
-  height: 0.5px;
-  background: rgba(255, 255, 255, 0.08);
-}
 .qk-row:hover { background: rgba(255, 255, 255, 0.035); }
 @keyframes qk-item {
   from { opacity: 0; transform: translateX(12px); }
@@ -305,7 +296,6 @@ span.qk-slider-icon { width: 32px; height: 32px; display: grid; place-items: cen
   min-width: 0;
   padding: 6px 8px 8px;
   margin-bottom: 2px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
   font-size: 13px;
   font-weight: 650;
 }

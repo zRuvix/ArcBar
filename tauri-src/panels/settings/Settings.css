@@ -49,10 +49,7 @@
 .s-nav .duo-line { filter: none; }
 .s-nav:hover { background: var(--s-panel-hover); }
 .s-nav:active { transform: scale(0.98); }
-.s-nav.is-on {
-  background: var(--accent);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2);
-}
+.s-nav.is-on { background: var(--accent); }
 
 /* ------------------------------------------------------------- main */
 
@@ -160,7 +157,7 @@
   border-radius: 16px;
   background: var(--slab);
   backdrop-filter: blur(14px) saturate(1.5);
-  box-shadow: inset 0 0 0 0.5px rgba(255, 255, 255, 0.22), 0 8px 24px rgba(0, 0, 0, 0.3);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.3);
   transition: background 0.25s var(--ease);
 }
 .ap-start {
@@ -186,7 +183,7 @@
   height: 22px;
   border-radius: 7px;
   background: linear-gradient(160deg, color-mix(in srgb, var(--c) 80%, #fff), var(--c) 55%, color-mix(in srgb, var(--c) 75%, #000));
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 1px 3px rgba(0, 0, 0, 0.3);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
 }
 .ap-bar.is-bare .ap-app { background: none; }
 .ap-bar.is-bare .ap-icon { width: 28px; height: 28px; border-radius: 9px; }
@@ -248,7 +245,7 @@
   display: grid;
   place-items: center;
   background: var(--c);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25), inset 0 -2px 4px rgba(0, 0, 0, 0.15);
+  box-shadow: inset 0 -2px 6px rgba(0, 0, 0, 0.12);
   transition: flex-grow 0.25s var(--ease), filter 0.15s var(--ease);
 }
 .ap-seg:first-child { border-radius: 10px 4px 4px 10px; }
@@ -294,7 +291,6 @@
   padding: 0 6px;
   overflow: hidden;
   color: rgba(255, 255, 255, 0.82);
-  box-shadow: inset 0 0 0 0.5px rgba(255, 255, 255, 0.16);
 }
 .ap-tseg::before {
   content: "";
@@ -304,7 +300,7 @@
   background: var(--slab);
   backdrop-filter: blur(4px);
 }
-.ap-tseg.is-on { flex-grow: 2.2; color: #fff; box-shadow: inset 0 0 0 2px var(--accent); }
+.ap-tseg.is-on { flex-grow: 2.2; color: #fff; }
 .ap-tseg-name {
   min-width: 0;
   overflow: hidden;
@@ -320,9 +316,7 @@
   display: grid;
   grid-template-columns: minmax(160px, 1fr) minmax(170px, 1fr);
   gap: 14px;
-  margin-top: 12px;
-  padding-top: 12px;
-  border-top: 1px solid rgba(255, 255, 255, 0.07);
+  margin-top: 14px;
 }
 .ap-sv {
   position: relative;
@@ -340,8 +334,8 @@
   width: 14px;
   height: 14px;
   border-radius: 50%;
-  border: 2px solid #fff;
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.5);
+  background: #fff;
+  box-shadow: 0 1px 6px rgba(0, 0, 0, 0.45);
   transform: translate(-50%, -50%);
   pointer-events: none;
 }
@@ -363,7 +357,6 @@
   height: 34px;
   flex: none;
   border-radius: 10px;
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.15);
 }
 .ap-hex { flex: 1; font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; letter-spacing: 0.06em; }
 .ap-hex-hash { color: var(--s-dim); font-size: 13px; }
@@ -407,9 +400,10 @@
 }
 .ap-icon-pick:hover { transform: translateY(-2px); }
 .ap-icon-pick:active { transform: scale(0.96); }
-.ap-icon-pick.is-on .start-art { box-shadow: 0 0 0 2px rgba(20, 21, 26, 0.95), 0 0 0 4px var(--accent); }
+.ap-icon-pick.is-on { transform: scale(1.06); }
+.ap-icon-pick.is-on .start-art { box-shadow: 0 6px 16px color-mix(in srgb, var(--accent) 45%, transparent); }
 .ap-icon-pick:focus-visible { outline: none; }
-.ap-icon-pick:focus-visible .start-art { box-shadow: 0 0 0 2px rgba(20, 21, 26, 0.95), 0 0 0 4px #fff; }
+.ap-icon-pick:focus-visible .start-art { box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 70%, transparent); }
 .ap-icon-badge {
   position: absolute;
   top: -5px;
@@ -420,7 +414,7 @@
   place-items: center;
   border-radius: 50%;
   background: var(--accent);
-  box-shadow: 0 0 0 2px rgba(20, 21, 26, 0.95);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
 }
 .ap-icon-badge .ap-check { width: 10px; height: 10px; }
 
@@ -430,20 +424,18 @@
   display: flex;
   align-items: center;
   gap: 12px;
-  margin-top: 12px;
-  padding-top: 12px;
-  border-top: 1px solid rgba(255, 255, 255, 0.07);
+  margin-top: 14px;
 }
 .ap-custom .s-text { flex: 1; min-width: 0; }
 .ap-custom-thumb { width: 48px; flex: none; }
 .ap-custom-thumb.is-empty {
   display: grid;
   place-items: center;
-  border: 1.5px dashed rgba(255, 255, 255, 0.28);
   box-sizing: border-box;
   color: var(--s-dim);
+  background: rgba(255, 255, 255, 0.08);
 }
-.ap-custom-thumb.is-empty:hover { border-color: var(--accent); }
+.ap-custom-thumb.is-empty:hover { color: var(--s-ink); background: color-mix(in srgb, var(--accent) 30%, transparent); }
 
 /* ============================================================= widgets */
 /* Settings › Widgets (WidgetMarket.tsx): a marketplace over the whole window.
@@ -545,7 +537,7 @@
 .wm-card { cursor: pointer; }
 .wm-card[aria-disabled="true"] { cursor: default; }
 .wm-card:focus-visible { outline: none; box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--accent) 60%, transparent); }
-.wm-tile.is-added .wm-card { outline: 2px solid var(--accent); outline-offset: 2px; }
+.wm-tile.is-added .wm-card { --lg-glass: color-mix(in srgb, var(--accent) 26%, rgb(40 40 40 / 0.62)); }
 .wm-preview {
   display: grid;
   place-items: center;
@@ -650,7 +642,7 @@
 .s-subnav.is-on {
   color: var(--s-ink);
   background: rgba(255, 255, 255, 0.1);
-  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.18);
 }
 .s-subnav-name { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .s-subnav-count { font-size: 11px; font-variant-numeric: tabular-nums; opacity: 0.6; }
