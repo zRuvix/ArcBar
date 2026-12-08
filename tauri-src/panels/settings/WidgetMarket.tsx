@@ -287,14 +287,17 @@ function WidgetSettingsModal({ id, onClose }: { id: string | null; onClose: () =
 
 type Found = { name: string; admin1?: string; country?: string; latitude: number; longitude: number };
 
-/** The weather's place: type a city, pick it from what Open-Meteo finds. */
+/** The weather's city: type it, pick from what Open-Meteo finds, Save. The
+ *  same form as the GitHub username's. */
 function WeatherForm({ onDone }: { onDone: () => void }) {
   const [place, setPlace] = usePref<Place | null>(WEATHER_PLACE, null);
   const [text, setText] = useState(place?.name ?? "");
   const [found, setFound] = useState<Found[]>([]);
+  const [picked, setPicked] = useState<Found | null>(null);
+  const [problem, setProblem] = useState("");
   useEffect(() => {
     const name = text.trim();
-    if (name.length < 2 || name === place?.name) return setFound([]);
+    if (name.length < 2 || name === place?.name || (picked && name === picked.name)) return setFound([]);
     const id = window.setTimeout(() => {
       fetch(`https://geocoding-api.open-meteo.com/v1/search?count=6&name=${encodeURIComponent(name)}`)
         .then((r) => r.json())
@@ -304,45 +307,60 @@ function WeatherForm({ onDone }: { onDone: () => void }) {
     return () => window.clearTimeout(id);
   }, [text]); // eslint-disable-line react-hooks/exhaustive-deps
   const label = (f: Found) => [f.name, f.admin1, f.country].filter(Boolean).join(", ");
+  const save = () => {
+    const name = text.trim();
+    if (!name) {
+      setPlace(null);
+      return onDone();
+    }
+    if (!picked && name === place?.name) return onDone();
+    // What was picked from the list, else the best match for what's typed.
+    const hit = picked ?? found[0];
+    if (!hit) return setProblem("Couldn't find that city. Pick one from the list.");
+    setPlace({ name: hit.name, lat: hit.latitude, lon: hit.longitude });
+    onDone();
+  };
   return (
-    <div className="wm-form">
-      <label className="wm-form-label" htmlFor="weather-place">Place</label>
+    <form
+      className="wm-form"
+      onSubmit={(e) => {
+        e.preventDefault();
+        save();
+      }}
+    >
+      <label className="wm-form-label" htmlFor="weather-place">City</label>
       <Combobox
         id="weather-place"
-        aria-label="Weather place"
+        aria-label="Weather city"
         placeholder="Search a city"
         autoFocus
         items={found.map((f) => ({ value: `${f.latitude},${f.longitude}`, label: label(f) }))}
         filter={() => true}
         empty={text.trim().length < 2 ? "Type a city" : "No places found"}
         inputValue={text}
-        onInputValueChange={setText}
+        onInputValueChange={(v) => {
+          setText(v);
+          setPicked(null);
+          setProblem("");
+        }}
         onValueChange={(value) => {
           const hit = found.find((f) => `${f.latitude},${f.longitude}` === value);
           if (!hit) return;
-          setPlace({ name: hit.name, lat: hit.latitude, lon: hit.longitude });
-          onDone();
+          setPicked(hit);
+          setText(hit.name);
+          setProblem("");
         }}
       />
-      <p className="wm-form-hint">
-        {place ? `Showing ${place.name}. Pick another to change it.` : "Until you pick one, it shows the city of your time zone."}
+      <p className={`wm-form-hint${problem ? " is-problem" : ""}`} role={problem ? "alert" : undefined}>
+        {problem || (place ? `Showing ${place.name}. Weather from Open-Meteo.` : "Your city. Weather from Open-Meteo; no account.")}
       </p>
       <div className="wm-form-actions">
-        {place && (
-          <Button
-            onClick={() => {
-              setPlace(null);
-              onDone();
-            }}
-          >
-            Use my time zone
-          </Button>
-        )}
-        <Button variant="filled" onClick={onDone}>
-          Done
+        <Button onClick={onDone}>Cancel</Button>
+        <Button variant="filled" type="submit">
+          Save
         </Button>
       </div>
-    </div>
+    </form>
   );
 }
 

@@ -1,20 +1,18 @@
-import { useEffect, useState } from "react";
+import { invoke } from "@tauri-apps/api/core";
+import { emitTo } from "@tauri-apps/api/event";
 import { openUrl } from "@tauri-apps/plugin-opener";
-import { readPref, useFetched, usePref, WEATHER_PLACE, writePref, type Place } from "../prefs";
+import { SETTINGS_GOTO, useFetched, usePref, WEATHER_PLACE, type Place } from "../prefs";
 import type { WidgetProps } from "../types";
 
 /**
- * Weather, laid out like the GitHub widget: the sky's emoji with now · high ·
- * low on one line, and under it the next 24 hours as two rows of rounded
- * squares, each coloured by that hour's temperature (icy blue, through
- * green and yellow, to red), blue where rain is likely; this hour pulses.
- * Unlike the glass widgets it sits on a solid sky of its own: blue by day,
- * deep navy at night, grey under cloud, slate in rain, ice in snow, violet
- * in a storm. Data from Open-Meteo (free, no account or key).
+ * Weather now, from Open-Meteo (free, no account or key). Unlike the glass
+ * widgets it sits on a solid sky of its own: blue by day, deep navy at
+ * night, grey under cloud, slate in rain, ice in snow, violet in a storm.
  *
- * Where: the place set in Settings › Widgets, or until then the city of
- * Windows' time zone (only that city's name is looked up). Fahrenheit where
- * the region uses it. Refreshes every 15 minutes; click for the forecast.
+ * Where: the city you set with the gear on its tile in Settings › Widgets.
+ * Until then it says "Set city", and a click opens that popup (as the GitHub
+ * widget's "Set username" does). Fahrenheit where the region uses it.
+ * Refreshes every 15 minutes; click for the forecast.
  */
 
 type Sky = "clear" | "partly" | "cloudy" | "fog" | "drizzle" | "rain" | "snow" | "storm";
@@ -46,93 +44,48 @@ const SKY_NAMES: Record<Sky, string> = {
 type Forecast = {
   current: { temperature_2m: number; weather_code: number; is_day: number };
   daily: { temperature_2m_max: number[]; temperature_2m_min: number[] };
-  /** The next 24 hours, this one first. */
-  hourly?: { time: string[]; temperature_2m: number[]; precipitation_probability: (number | null)[] };
 };
-
-/** The sky as an emoji, as the GitHub widget has its flame. */
-const SKY_EMOJI: Record<Sky, [day: string, night: string]> = {
-  clear: ["☀️", "🌙"],
-  partly: ["⛅", "☁️"],
-  cloudy: ["☁️", "☁️"],
-  fog: ["🌫️", "🌫️"],
-  drizzle: ["🌦️", "🌧️"],
-  rain: ["🌧️", "🌧️"],
-  snow: ["❄️", "❄️"],
-  storm: ["⛈️", "⛈️"],
-};
-
-/** An hour's square colour, from its temperature in °C. Rain likely: blue. */
-function hourColour(celsius: number, rain: number | null): string {
-  if ((rain ?? 0) >= 50) return "#3d7bff";
-  const stops: [number, string][] = [
-    [-5, "#9cc8ff"],
-    [5, "#5fc4f0"],
-    [14, "#4fd6a0"],
-    [20, "#9be15d"],
-    [26, "#ffd84d"],
-    [32, "#ff9f43"],
-    [38, "#ff5a4e"],
-  ];
-  return (stops.find(([t]) => celsius <= t) ?? stops[stops.length - 1])[1];
-}
 
 const fahrenheit = () => /-(US|LR|MM|BS|BZ|KY|PW)\b/.test(navigator.language);
-
-/** The city in Windows' time zone ("Asia/Kolkata" → Kolkata), found once. */
-const GUESS = "arcbar.weather.guess";
-function useGuessedPlace(enabled: boolean): Place | null {
-  const [place, setPlace] = useState<Place | null>(() => readPref<Place | null>(GUESS, null));
-  useEffect(() => {
-    if (!enabled || place) return;
-    const zone = Intl.DateTimeFormat().resolvedOptions().timeZone ?? "";
-    const city = zone.split("/").pop()?.replace(/_/g, " ");
-    if (!city || zone.startsWith("Etc")) return;
-    fetch(`https://geocoding-api.open-meteo.com/v1/search?count=1&name=${encodeURIComponent(city)}`)
-      .then((r) => r.json())
-      .then((json: { results?: { name: string; latitude: number; longitude: number }[] }) => {
-        const hit = json.results?.[0];
-        if (!hit) return;
-        const found = { name: hit.name, lat: hit.latitude, lon: hit.longitude };
-        writePref(GUESS, found);
-        setPlace(found);
-      })
-      .catch(() => {});
-  }, [enabled, place]);
-  return place;
-}
 
 const DEMO: Forecast = {
   current: { temperature_2m: 24, weather_code: 1, is_day: 1 },
   daily: { temperature_2m_max: [27], temperature_2m_min: [18] },
-  hourly: {
-    time: Array.from({ length: 24 }, (_, i) => String(i)),
-    temperature_2m: Array.from({ length: 24 }, (_, i) => 22 + 5 * Math.sin((i - 4) / 3.8)),
-    precipitation_probability: Array.from({ length: 24 }, (_, i) => (i >= 15 && i <= 17 ? 70 : 5)),
-  },
 };
 
 export function WeatherWidget({ demo }: WidgetProps) {
-  const [chosen] = usePref<Place | null>(WEATHER_PLACE, null);
-  const guessed = useGuessedPlace(!demo && !chosen);
-  const place = chosen ?? guessed;
+  const [place] = usePref<Place | null>(WEATHER_PLACE, null);
   const unit = fahrenheit() ? "fahrenheit" : "celsius";
   const url = place
     ? `https://api.open-meteo.com/v1/forecast?latitude=${place.lat}&longitude=${place.lon}` +
       `&current=temperature_2m,weather_code,is_day&daily=temperature_2m_max,temperature_2m_min` +
-      `&hourly=temperature_2m,precipitation_probability&forecast_hours=24` +
-      `&timezone=auto&forecast_days=2&temperature_unit=${unit}`
+      `&timezone=auto&forecast_days=1&temperature_unit=${unit}`
     : null;
   const { data: fetched } = useFetched<Forecast>(url, 15 * 60_000, "arcbar.weather.cache", !demo);
   const data = demo ? DEMO : fetched;
 
+  if (!demo && !place) {
+    return (
+      <button
+        className="cell weather-widget sky-partly is-day is-button is-empty"
+        title="Show the weather: choose your city in Settings › Widgets"
+        onClick={() => {
+          // Open Settings with the weather's settings popup.
+          void invoke("open_settings_window")
+            .then(() => emitTo("settings", SETTINGS_GOTO, "weather"))
+            .catch(() => {});
+        }}
+      >
+        <WeatherIcon sky="partly" day />
+        <span>Set city</span>
+      </button>
+    );
+  }
+
   if (!data) {
     return (
       <button className="cell weather-widget sky-cloudy is-day is-loading" title="Weather: looking it up…" aria-label="Weather">
-        <span className="wx-stats">
-          <span aria-hidden>☁️</span>
-          <span>Weather</span>
-        </span>
+        <WeatherIcon sky="cloudy" day />
       </button>
     );
   }
@@ -143,48 +96,67 @@ export function WeatherWidget({ demo }: WidgetProps) {
   const hi = Math.round(data.daily.temperature_2m_max[0]);
   const lo = Math.round(data.daily.temperature_2m_min[0]);
   const name = demo ? "Your city" : place?.name ?? "";
-  // The squares are coloured in °C, whatever unit the numbers are in.
-  const celsius = (t: number) => (unit === "fahrenheit" ? ((t - 32) * 5) / 9 : t);
-  const hours = (data.hourly?.temperature_2m ?? []).slice(0, 24).map((t, i) => ({
-    temp: Math.round(t),
-    rain: data.hourly?.precipitation_probability[i] ?? null,
-    colour: hourColour(celsius(t), data.hourly?.precipitation_probability[i] ?? null),
-  }));
-  const rainSoon = hours.findIndex((h) => (h.rain ?? 0) >= 50);
   return (
     <button
       className={`cell weather-widget is-button sky-${sky} ${day ? "is-day" : "is-night"}`}
-      title={
-        `${name}: ${SKY_NAMES[sky]}, ${temp}°\nHigh ${hi}° · Low ${lo}°` +
-        (rainSoon === 0 ? "\nRain likely now" : rainSoon > 0 ? `\nRain likely in ${rainSoon} h` : "") +
-        "\nOpen the forecast"
-      }
+      title={`${name}: ${SKY_NAMES[sky]}, ${temp}°\nHigh ${hi}° · Low ${lo}°\nOpen the forecast`}
       onClick={() => !demo && void openUrl(`https://www.google.com/search?q=${encodeURIComponent(`weather ${name}`)}`).catch(() => {})}
     >
-      <span className="wx-stats">
-        <span aria-hidden>{SKY_EMOJI[sky][day ? 0 : 1]}</span>
-        <span>
-          <b>{temp}°</b> now
-        </span>
-        <span>
-          <b>{hi}°</b> high
-        </span>
-        <span>
-          <b>{lo}°</b> low
-        </span>
+      <WeatherIcon sky={sky} day={day} />
+      <span className="weather-text">
+        <b className="weather-temp">{temp}°</b>
+        <small className="weather-range">
+          {hi}° / {lo}°
+        </small>
       </span>
-      {hours.length > 0 && (
-        <span className="wx-grid" aria-hidden>
-          {hours.map((h, i) => (
-            <i
-              key={i}
-              className={`wx-hour${i === 0 ? " is-now" : ""}`}
-              style={{ background: h.colour }}
-              title={`${i === 0 ? "Now" : `In ${i} h`}: ${h.temp}°${(h.rain ?? 0) >= 50 ? `, ${h.rain}% rain` : ""}`}
-            />
-          ))}
-        </span>
-      )}
     </button>
+  );
+}
+
+/* ------------------------------------------------------------------ icons */
+
+/** The sky as a little picture: sun or moon, clouds, rain, snow, a bolt. Its
+ *  parts drift gently (widgets.css). */
+function WeatherIcon({ sky, day }: { sky: Sky; day: boolean }) {
+  const orb = day ? (
+    <g className="wx-sun">
+      <circle cx="13" cy="13" r="5.2" fill="#ffd23f" />
+      {Array.from({ length: 8 }, (_, i) => (
+        <rect key={i} x="12.2" y="2.4" width="1.6" height="3.2" rx="0.8" fill="#ffd23f" transform={`rotate(${i * 45} 13 13)`} />
+      ))}
+    </g>
+  ) : (
+    <path className="wx-moon" d="M16.5 5.5a7 7 0 1 0 5 10.6A6 6 0 0 1 16.5 5.5z" fill="#f4f1de" />
+  );
+  const cloud = (dark = false) => (
+    <path
+      className="wx-cloud"
+      d="M9 27h15.5a5 5 0 0 0 .6-10 7 7 0 0 0-13.4 2A4 4 0 0 0 9 27z"
+      fill={dark ? "#9aa5b4" : "#f5f7fa"}
+    />
+  );
+  return (
+    <svg className={`wx wx-${sky}`} viewBox="0 0 32 32" width="34" height="34" aria-hidden>
+      {(sky === "clear" || sky === "partly") && orb}
+      {sky !== "clear" && cloud(sky === "rain" || sky === "storm" || sky === "drizzle")}
+      {(sky === "rain" || sky === "drizzle") && (
+        <g className="wx-drops" stroke="#7cc6ff" strokeWidth="1.6" strokeLinecap="round">
+          <path d="M12 29.5v1.8M17 29.5v1.8M22 29.5v1.8" />
+        </g>
+      )}
+      {sky === "snow" && (
+        <g className="wx-drops" fill="#ffffff">
+          <circle cx="12" cy="30" r="1.1" />
+          <circle cx="17" cy="30.6" r="1.1" />
+          <circle cx="22" cy="30" r="1.1" />
+        </g>
+      )}
+      {sky === "storm" && <path className="wx-bolt" d="M17 24l-3.5 5h3l-1.5 3 5-5.5h-3l1.6-2.5z" fill="#ffd23f" />}
+      {sky === "fog" && (
+        <g stroke="#e6ebf1" strokeWidth="1.6" strokeLinecap="round">
+          <path d="M8 29.5h16M10 31.5h12" />
+        </g>
+      )}
+    </svg>
   );
 }
