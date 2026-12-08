@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
+import { Button } from "glisse";
 import { WidgetPanel } from "../../tauri-src/panels/widgets/WidgetPanel";
 import "../widgets.css";
 import { useEvent } from "../../tauri-src/shared/hooks";
@@ -15,9 +16,9 @@ export default function SpotifyPanel() {
     <WidgetPanel
       panel="spotify"
       title="Spotify"
-      actions={<button className="widget-panel-button" onClick={() => { void invoke("open_spotify").catch(() => {}); }}>
+      actions={<Button size="sm" variant="filled" tint="#1db954" className="widget-panel-button" onClick={() => { void invoke("open_spotify").catch(() => {}); }}>
         Open Spotify
-      </button>}
+      </Button>}
     >
       {now?.active ? (
         <div className="spotify-expanded">

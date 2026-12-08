@@ -3,6 +3,9 @@ import ReactDOM from "react-dom/client";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import "./base.css";
 
+// Glisse's glass follows the page's theme: Arcbar is always dark glass.
+document.documentElement.dataset.theme = "dark";
+
 // Each WebView loads its own view and the dependencies it uses.
 let label = "bar";
 try {

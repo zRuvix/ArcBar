@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { invoke } from "@tauri-apps/api/core";
+import { Button, Glass } from "glisse";
 import { useAppearance, useEdge, usePopupEvent } from "../../shared/hooks";
 import { leave } from "../../shared/leave";
 import "./Toasts.css";
@@ -65,7 +66,8 @@ export default function Toasts() {
       style={{ "--accent": look.accent, "--life": `${LIFE_MS}ms` } as CSSProperties}
     >
       {notes.map((n) => (
-        <div
+        <Glass
+          interactive
           key={n.order}
           data-order={n.order}
           className="toast"
@@ -91,22 +93,24 @@ export default function Toasts() {
             <span className="t-title">{n.title}</span>
             {n.body && <span className="t-body">{n.body}</span>}
           </span>
-          <button
+          <Button
+            size="sm"
             className="t-close"
             aria-label="Dismiss"
             title="Dismiss"
+            icon={
+              <svg viewBox="0 0 12 12" aria-hidden fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round">
+                <path d="M2.5 2.5l7 7M9.5 2.5l-7 7" />
+              </svg>
+            }
             onClick={(e) => {
               e.stopPropagation();
               dismiss(n.order);
             }}
-          >
-            <svg viewBox="0 0 12 12" width="10" height="10" aria-hidden>
-              <path d="M2.5 2.5l7 7M9.5 2.5l-7 7" />
-            </svg>
-          </button>
+          />
           {/* The time left; when it runs out, the toast goes. */}
           <span className="t-life" onAnimationEnd={() => dismiss(n.order)} />
-        </div>
+        </Glass>
       ))}
     </div>
   );

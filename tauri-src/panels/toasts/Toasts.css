@@ -39,15 +39,12 @@ body,
   gap: 12px;
   padding: 11px 10px 12px 11px;
   overflow: hidden;
-  border-radius: 12px;
-  background: rgba(255, 255, 255, 0.06);
+  border-radius: 22px;
   cursor: pointer;
   outline: none;
-  transition: background-color 0.15s var(--ease);
-  animation: toast-in 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+  animation: toast-in 0.5s cubic-bezier(0.22, 1, 0.36, 1);
 }
 .toasts--bottom .toast { animation-name: toast-in-up; }
-.toast:hover { background: rgba(255, 255, 255, 0.11); }
 .toast:focus-visible { box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--accent) 70%, transparent); }
 @keyframes toast-in {
   from { opacity: 0; transform: translateY(-10px) scale(0.98); }
@@ -100,21 +97,10 @@ body,
   white-space: pre-line;
 }
 
-.t-close {
-  width: 22px;
-  height: 22px;
-  display: grid;
-  place-items: center;
-  border-radius: 50%;
-  color: var(--dim);
-  opacity: 0;
-  cursor: pointer;
-  transition: opacity 0.15s var(--ease), background-color 0.15s var(--ease), color 0.15s var(--ease);
-}
-.t-close svg { fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; }
+.t-close { color: var(--dim); opacity: 0; transition: opacity 0.2s var(--ease); }
 .toast:hover .t-close,
-.toast:focus-visible .t-close { opacity: 1; }
-.t-close:hover { color: #fff; background: rgba(255, 255, 255, 0.16); }
+.toast:focus-visible .t-close,
+.t-close:focus-visible { opacity: 1; }
 
 /* Time left: a thin accent line along the bottom that runs out. Resting the
    pointer on the panel pauses every toast. */

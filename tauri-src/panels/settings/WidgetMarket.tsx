@@ -1,6 +1,7 @@
 import { useMemo, useRef, useState } from "react";
 import { invoke, isTauri } from "@tauri-apps/api/core";
-import { ArrowDown2, Category, Clock, Cpu, Headphones, MagicStar, Puzzle, SearchNormal, Timer } from "reicon-react";
+import { ArrowDown2, Category, Clock, Cpu, Headphones, MagicStar, Puzzle, Timer } from "reicon-react";
+import { Button, Glass, SearchField } from "glisse";
 import { Duo } from "../../components/Duo";
 import { builtinWidgets, type WidgetCategory, type WidgetDefinition } from "../../../widgets/catalog";
 import { CATEGORIES } from "../../../widgets/categories";
@@ -46,23 +47,22 @@ export function widgetCategories(state: WidgetState | null) {
 /** The page's search box, for the header's right side. */
 export function WidgetSearch({ query, onQuery }: { query: string; onQuery: (query: string) => void }) {
   return (
-    <label className="wm-search">
-      <SearchNormal size={16} />
-      <input
-        value={query}
-        placeholder="Search widgets"
-        spellCheck={false}
-        aria-label="Search widgets"
-        onChange={(event) => onQuery(event.target.value)}
-        onKeyDown={(event) => {
-          // Escape clears the search first (and only then closes the window).
-          if (event.key === "Escape" && query) {
-            event.stopPropagation();
-            onQuery("");
-          }
-        }}
-      />
-    </label>
+    <SearchField
+      className="wm-search"
+      size="sm"
+      value={query}
+      placeholder="Search widgets"
+      spellCheck={false}
+      aria-label="Search widgets"
+      onValueChange={onQuery}
+      onKeyDown={(event) => {
+        // Escape clears the search first (and only then closes the window).
+        if (event.key === "Escape" && query) {
+          event.stopPropagation();
+          onQuery("");
+        }
+      }}
+    />
   );
 }
 
@@ -144,9 +144,9 @@ export function WidgetMarket({
             if (file) void importFile(file);
           }}
         />
-        <button className="s-button wm-install" disabled={!canEdit} onClick={() => picker.current?.click()}>
+        <Button variant="filled" className="wm-install" disabled={!canEdit} loading={busy} onClick={() => picker.current?.click()}>
           Install widget…
-        </button>
+        </Button>
       </div>
       {error && <p className="action-error wm-error" role="alert">{error}</p>}
       {status && <p className="wm-status" role="status">{status}</p>}
@@ -218,7 +218,8 @@ function Tile({
     <div className={`wm-tile${added ? " is-added" : ""}`}>
       {/* Not a <button>: the preview inside has buttons of its own, and a
           button can't hold buttons. Behaves as one (click, Enter, Space). */}
-      <div
+      <Glass
+        interactive={!disabled}
         className="wm-card"
         role="button"
         tabIndex={disabled ? -1 : 0}
@@ -245,13 +246,13 @@ function Tile({
             <svg viewBox="0 0 12 12" width="12" height="12"><path d="M6 2.5v7M2.5 6h7" /></svg>
           )}
         </span>
-      </div>
+      </Glass>
       <span className="wm-name">{widget.name}</span>
       {host && <span className="wm-meta">Data from {host}</span>}
       {onUninstall && (
-        <button className="wm-uninstall" disabled={disabled} onClick={onUninstall} aria-label={`Uninstall ${widget.name}`}>
+        <Button size="sm" destructive className="wm-uninstall" disabled={disabled} onClick={onUninstall} aria-label={`Uninstall ${widget.name}`}>
           Uninstall
-        </button>
+        </Button>
       )}
     </div>
   );

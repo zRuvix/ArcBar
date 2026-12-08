@@ -21,13 +21,11 @@
   flex-direction: column;
   gap: 6px;
   padding: 6px;
-  border-radius: 12px;
+  border-radius: 20px;
   cursor: pointer;
-  transition: background-color 0.15s var(--ease);
   animation: pv-in 0.26s cubic-bezier(0.22, 1, 0.36, 1) backwards;
   animation-delay: calc(var(--i, 0) * 45ms);
 }
-.pv-card:hover { background: var(--s-panel-hover); }
 
 @keyframes pv-in {
   from {
@@ -83,20 +81,9 @@
 }
 
 /* The close button shows on the card you're pointing at. */
-.pv-close {
-  width: 22px;
-  height: 22px;
-  flex: none;
-  display: grid;
-  place-items: center;
-  border-radius: 7px;
-  color: var(--s-ink);
-  cursor: pointer;
-  opacity: 0;
-  transition: opacity 0.15s var(--ease), background-color 0.15s var(--ease);
-}
-.pv-card:hover .pv-close { opacity: 1; }
-.pv-close:hover { background: #ff453a; }
+.pv-close { flex: none; opacity: 0; transition: opacity 0.2s var(--ease); }
+.pv-card:hover .pv-close,
+.pv-close:focus-visible { opacity: 1; }
 
 /* Behind the live picture: a soft tile, seen only while it fades in. */
 .pv-thumb {

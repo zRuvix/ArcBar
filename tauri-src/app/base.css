@@ -60,3 +60,24 @@ button {
   background: none;
   outline: none;
 }
+
+/* ------------------------------------------------------------- Glisse glass
+   Every control is Glisse's liquid glass (https://github.com/0kzh/glisse).
+   Corners are squircles everywhere: on Glisse's glass through
+   --lg-corner-shape, and on Arcbar's own surfaces through corner-shape
+   (zero specificity, so anything that sets its own shape wins). */
+:root {
+  --lg-corner-shape: squircle;
+  --lg-foreground: var(--ink);
+  --lg-on: #30d158;
+  --lg-fill: #0a84ff;
+  --lg-rim-shine: 0.22;
+}
+:where(*, *::before, *::after) { corner-shape: squircle; }
+
+/* Every panel sets --accent inline: Glisse's filled buttons, sliders and
+   switches take it as their colour. */
+[style*="--accent"] {
+  --lg-fill: var(--accent);
+  --lg-on: var(--accent);
+}

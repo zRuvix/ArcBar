@@ -1,4 +1,8 @@
-/** A settings row with a label, an optional hint and an on/off switch. */
+import { useId } from "react";
+import { Glass, Switch } from "glisse";
+
+/** A settings row on glass: a label, an optional hint and a glass switch.
+ *  The whole row is its label, so a click anywhere on it flips the switch. */
 export function Toggle({
   label,
   hint,
@@ -10,15 +14,16 @@ export function Toggle({
   on: boolean;
   onChange: (v: boolean) => void;
 }) {
+  const id = useId();
   return (
-    <button className="s-row s-toggle" role="switch" aria-checked={on} onClick={() => onChange(!on)}>
-      <span className="s-text">
-        <span className="s-label">{label}</span>
-        {hint && <span className="s-hint">{hint}</span>}
-      </span>
-      <span className={`switch${on ? " is-on" : ""}`}>
-        <span className="knob" />
-      </span>
-    </button>
+    <Glass className="s-row s-toggle">
+      <label className="s-row-hit" htmlFor={id}>
+        <span className="s-text">
+          <span className="s-label">{label}</span>
+          {hint && <span className="s-hint">{hint}</span>}
+        </span>
+        <Switch id={id} aria-label={label} checked={on} onCheckedChange={onChange} />
+      </label>
+    </Glass>
   );
 }

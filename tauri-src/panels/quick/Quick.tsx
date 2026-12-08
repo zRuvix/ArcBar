@@ -1,5 +1,6 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
+import { Button, Glass, Slider as GlassSlider, Spinner, Switch } from "glisse";
 import { I, type Icon } from "../../shared/icons";
 import { BatteryIcon } from "../../components/BatteryIcon";
 import { isCharged, powerState, useAppearance, useEdge, usePoll, usePopupEvent, type Battery } from "../../shared/hooks";
@@ -213,14 +214,18 @@ export default function Quick() {
                   <span className="qk-title">Control</span>
                 </span>
               )}
-              <button className="qk-icon-btn" title="All settings" onClick={() => system("ms-settings:")}>
-                <I.Gear size={20} />
-              </button>
+              <Button
+                className="qk-icon-btn"
+                title="All settings"
+                aria-label="All settings"
+                icon={<I.Gear size={20} />}
+                onClick={() => system("ms-settings:")}
+              />
             </header>
 
             <section className="qk-section" style={{ "--i": 1 } as React.CSSProperties}>
               <span className="qk-label">Connections</span>
-              <div className="qk-list">
+              <Glass className="qk-list">
                 {s.wifi !== null && (
                   <ConnRow
                     icon={s.wifi ? I.Wifi : I.WifiOff}
@@ -250,13 +255,13 @@ export default function Quick() {
                     ? system("ms-settings:network-airplanemode")
                     : radio("all", s.flight)}
                 />
-              </div>
+              </Glass>
             </section>
 
             {(s.brightness !== null || s.volume !== null) && (
               <section className="qk-section" style={{ "--i": 2 } as React.CSSProperties}>
                 <span className="qk-label">Sound &amp; display</span>
-                <div className="qk-list qk-sliders">
+                <Glass className="qk-list qk-sliders">
                   {s.brightness !== null && (
                     <Slider
                       title="Brightness"
@@ -287,7 +292,7 @@ export default function Quick() {
                       moreTitle="Sound output and volume mixer"
                     />
                   )}
-                </div>
+                </Glass>
               </section>
             )}
 
@@ -306,9 +311,11 @@ export default function Quick() {
                 <span className="qk-label">Background apps</span>
                 <div className="qk-bg-apps">
                   {bgApps.map((app) => (
-                    <button
+                    <Button
                       key={app.path}
                       className="qk-bg-app"
+                      aria-label={app.name}
+                      icon={<BgIcon app={app} size={22} />}
                       title={`${app.name}\nRight-click for Open and Quit`}
                       onClick={() => openBg(app)}
                       onContextMenu={(e) => {
@@ -320,21 +327,20 @@ export default function Quick() {
                         setBgError("");
                         setBgMenu({ app, x, y: icon.top - panel.top - 6 });
                       }}
-                    >
-                      <BgIcon app={app} size={22} />
-                    </button>
+                    />
                   ))}
                 </div>
               </section>
             )}
 
-            <button
+            <Button
+              size="sm"
               className="qk-link qk-system"
               style={{ "--i": 5 } as React.CSSProperties}
               onClick={() => invoke("system_panel", { kind: "quick" })}
             >
               Open Windows Quick Settings
-            </button>
+            </Button>
           </div>
         </section>
 
@@ -363,33 +369,34 @@ export default function Quick() {
 
       {/* Background app popover: Open / Quit, just above the right-clicked icon. */}
       {bgMenu && (
-        <div className="qk-pop" role="menu" style={{ left: bgMenu.x, top: bgMenu.y }}>
+        <Glass className="qk-pop" role="menu" style={{ left: bgMenu.x, top: bgMenu.y }}>
           <div className="qk-pop-head">
             <BgIcon app={bgMenu.app} size={20} />
             <span>{bgMenu.app.name}</span>
           </div>
-          <button
+          <Button
             className="qk-pop-item"
             role="menuitem"
+            icon={<I.Open size={16} />}
             onClick={() => {
               setBgMenu(null);
               openBg(bgMenu.app);
             }}
           >
-            <I.Open size={16} />
             Open
-          </button>
-          <button
-            className="qk-pop-item is-danger"
+          </Button>
+          <Button
+            className="qk-pop-item"
             role="menuitem"
-            disabled={bgQuitting}
+            destructive
+            loading={bgQuitting}
+            icon={<I.Power size={16} />}
             onClick={() => quitBg(bgMenu.app)}
           >
-            <I.Power size={16} />
-            {bgQuitting ? "Quitting…" : "Quit"}
-          </button>
+            {bgQuitting ? "Quitting" : "Quit"}
+          </Button>
           {bgError && <div className="qk-pop-error" role="alert">{bgError}</div>}
-        </div>
+        </Glass>
       )}
     </div>
   );
@@ -435,15 +442,7 @@ function ConnRow({
       ) : (
         <span className="qk-row-text">{text}</span>
       )}
-      <button
-        className={`qk-switch${on ? " is-on" : ""}`}
-        role="switch"
-        aria-checked={on}
-        aria-label={label}
-        onClick={onToggle}
-      >
-        <span />
-      </button>
+      <Switch className="qk-switch" aria-label={label} checked={on} onCheckedChange={onToggle} />
     </div>
   );
 }
@@ -475,15 +474,10 @@ function Slider({
   onMore?: () => void;
   moreTitle?: string;
 }) {
-  const track = useRef<HTMLDivElement>(null);
   const [drag, setDrag] = useState<number | null>(null);
   const last = useRef(0);
   const shown = drag ?? value;
 
-  const at = (clientX: number) => {
-    const r = track.current!.getBoundingClientRect();
-    return Math.round(Math.min(1, Math.max(0, (clientX - r.left) / r.width)) * 100);
-  };
   const send = (v: number, force = false) => {
     const now = performance.now();
     if (force || now - last.current > 60) {
@@ -495,53 +489,35 @@ function Slider({
   return (
     <div className={`qk-slider${dim ? " is-dim" : ""}${drag !== null ? " is-dragging" : ""}`}>
       {onIcon ? (
-        <button className="qk-slider-icon is-button" title={iconTitle} onClick={onIcon}>
-          {icon}
-        </button>
+        <Button size="sm" className="qk-slider-icon is-button" title={iconTitle} aria-label={iconTitle} icon={icon} onClick={onIcon} />
       ) : (
         <span className="qk-slider-icon">{icon}</span>
       )}
-      <div
-        ref={track}
+      {/* Glass slider: held, its thumb lifts into a lens over the track. Sends
+          at most ~16 updates a second while dragging, and the final value on
+          release. */}
+      <GlassSlider
         className="qk-track"
-        style={{ "--v": `${shown}%` } as React.CSSProperties}
-        role="slider"
-        tabIndex={0}
         aria-label={title}
-        aria-valuemin={0}
-        aria-valuemax={100}
-        aria-valuenow={shown}
-        onPointerDown={(e) => {
-          e.currentTarget.setPointerCapture(e.pointerId);
-          const v = at(e.clientX);
-          setDrag(v);
-          send(v, true);
-        }}
-        onPointerMove={(e) => {
-          if (drag === null) return;
-          const v = at(e.clientX);
+        min={0}
+        max={100}
+        value={shown}
+        onValueChange={(v) => {
           setDrag(v);
           send(v);
         }}
         onPointerUp={(e) => {
-          if (drag === null) return;
-          send(at(e.clientX), true);
+          send(Number(e.currentTarget.value), true);
           setDrag(null);
         }}
-        onKeyDown={(e) => {
-          const step =
-            e.key === "ArrowRight" || e.key === "ArrowUp" ? 5 : e.key === "ArrowLeft" || e.key === "ArrowDown" ? -5 : 0;
-          if (step) send(Math.min(100, Math.max(0, value + step)), true);
+        onKeyUp={(e) => {
+          send(Number(e.currentTarget.value), true);
+          setDrag(null);
         }}
-      >
-        <span className="qk-track-fill" aria-hidden />
-        <span className="qk-track-knob" aria-hidden />
-      </div>
+      />
       <span className="qk-slider-value">{shown}</span>
       {onMore && (
-        <button className="qk-slider-more" title={moreTitle} onClick={onMore}>
-          <I.ChevronRight size={14} />
-        </button>
+        <Button size="sm" className="qk-slider-more" title={moreTitle} aria-label={moreTitle} icon={<I.ChevronRight size={14} />} onClick={onMore} />
       )}
     </div>
   );
@@ -552,12 +528,12 @@ function Slider({
 /** A round icon button with a small label under it. */
 function Shortcut({ icon: ShortcutIcon, label, onClick }: { icon: Icon; label: string; onClick: () => void }) {
   return (
-    <button className="qk-short" onClick={onClick}>
-      <span className="qk-short-ball">
-        <ShortcutIcon size={20} />
+    <div className="qk-short">
+      <Button size="lg" className="qk-short-ball" aria-label={label} icon={<ShortcutIcon size={20} />} onClick={onClick} />
+      <span className="qk-short-label" aria-hidden onClick={onClick}>
+        {label}
       </span>
-      <span className="qk-short-label">{label}</span>
-    </button>
+    </div>
   );
 }
 
@@ -652,21 +628,15 @@ function BluetoothPage({
             )}
           </span>
         </span>
-        <button
-          className={`qk-row-btn${d.connected ? " is-ghost" : ""}`}
-          disabled={working}
+        <Button
+          size="sm"
+          variant={d.connected || !d.can_connect ? "glass" : "filled"}
+          className="qk-row-btn"
+          loading={working}
           onClick={() => act(d)}
         >
-          {working ? (
-            <span className="qk-spinner" aria-hidden />
-          ) : !d.can_connect ? (
-            "Settings"
-          ) : d.connected ? (
-            "Disconnect"
-          ) : (
-            "Connect"
-          )}
-        </button>
+          {!d.can_connect ? "Settings" : d.connected ? "Disconnect" : "Connect"}
+        </Button>
       </div>
     );
   };
@@ -675,9 +645,7 @@ function BluetoothPage({
     <div className="qk-sub">
       {/* Header like the main page and Today: accent eyebrow, big summary. */}
       <header className="qk-head qk-sub-head">
-        <button className="qk-icon-btn qk-back" onClick={onBack} title="Back">
-          <I.ChevronLeft size={18} />
-        </button>
+        <Button className="qk-icon-btn qk-back" title="Back" aria-label="Back" icon={<I.ChevronLeft size={18} />} onClick={onBack} />
         <span className="qk-head-text">
           <span className="qk-eyebrow">Bluetooth</span>
           <span className="qk-title">
@@ -700,24 +668,16 @@ function BluetoothPage({
             )}
           </span>
         </span>
-        <button
-          className={`qk-switch qk-head-switch${on ? " is-on" : ""}`}
-          role="switch"
-          aria-checked={on}
-          title={on ? "Turn off" : "Turn on"}
-          onClick={() => onToggle(!on)}
-        >
-          <span />
-        </button>
+        <Switch className="qk-switch qk-head-switch" aria-label="Bluetooth" checked={on} onCheckedChange={onToggle} />
       </header>
 
       {!on && (
-        <div className="qk-off-card">
+        <Glass className="qk-off-card">
           <span>Turn Bluetooth on to use your headphones, mouse and other devices.</span>
-          <button className="qk-pill-btn" onClick={() => onToggle(true)}>
+          <Button variant="filled" className="qk-pill-btn" onClick={() => onToggle(true)}>
             Turn on
-          </button>
-        </div>
+          </Button>
+        </Glass>
       )}
 
       {on && devices !== null && devices.length > 0 && (
@@ -725,21 +685,21 @@ function BluetoothPage({
           {connected.length > 0 && (
             <div className="qk-group">
               <span className="qk-label">Connected</span>
-              <div className="qk-list">{connected.map((d, i) => row(d, i))}</div>
+              <Glass className="qk-list">{connected.map((d, i) => row(d, i))}</Glass>
             </div>
           )}
           {paired.length > 0 && (
             <div className="qk-group">
               <span className="qk-label">Paired</span>
-              <div className="qk-list">{paired.map((d, i) => row(d, i + connected.length))}</div>
+              <Glass className="qk-list">{paired.map((d, i) => row(d, i + connected.length))}</Glass>
             </div>
           )}
         </div>
       )}
 
-      <button className="qk-link qk-sub-more" onClick={onSettings}>
+      <Button size="sm" className="qk-link qk-sub-more" onClick={onSettings}>
         More Bluetooth settings
-      </button>
+      </Button>
     </div>
   );
 }
@@ -829,9 +789,7 @@ function SoundPage({
   return (
     <div className="qk-sub qk-sound">
       <header className="qk-head qk-sub-head">
-        <button className="qk-icon-btn qk-back" onClick={onBack} title="Back">
-          <I.ChevronLeft size={18} />
-        </button>
+        <Button className="qk-icon-btn qk-back" title="Back" aria-label="Back" icon={<I.ChevronLeft size={18} />} onClick={onBack} />
         <span className="qk-head-text">
           <span className="qk-eyebrow">Sound</span>
           <span className="qk-title qk-sound-title">
@@ -844,7 +802,7 @@ function SoundPage({
         {outputs !== null && outputs.length > 0 && (
           <div className="qk-group">
             <span className="qk-label">Output device</span>
-            <div className="qk-list">
+            <Glass className="qk-list">
               {outputs.map((o, i) => {
                 const OutIcon = outputIcon(o.name);
                 return (
@@ -863,20 +821,20 @@ function SoundPage({
                       <span className="qk-row-name">{o.name}</span>
                       {o.default && <span className="qk-row-status">Playing here</span>}
                     </span>
-                    {switching === o.id && <span className="qk-spinner" aria-label="Switching" />}
+                    {switching === o.id && <Spinner size="sm" aria-label="Switching" />}
                   </button>
                 );
               })}
-            </div>
+            </Glass>
           </div>
         )}
 
         <div className="qk-group">
           <span className="qk-label">Volume mixer</span>
           {apps.length === 0 ? (
-            <div className="qk-sound-empty">No apps are playing sound</div>
+            <Glass className="qk-sound-empty">No apps are playing sound</Glass>
           ) : (
-            <div className="qk-list qk-sliders">
+            <Glass className="qk-list qk-sliders">
               {apps.map((a) => (
                 <Slider
                   key={a.key}
@@ -901,15 +859,15 @@ function SoundPage({
                   }}
                 />
               ))}
-            </div>
+            </Glass>
           )}
         </div>
       </div>
 
       {error && <div className="action-error" role="alert">{error}</div>}
-      <button className="qk-link qk-sub-more" onClick={onSettings}>
+      <Button size="sm" className="qk-link qk-sub-more" onClick={onSettings}>
         More volume settings
-      </button>
+      </Button>
     </div>
   );
 }

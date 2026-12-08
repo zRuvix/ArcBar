@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { invoke } from "@tauri-apps/api/core";
+import { Button } from "glisse";
 import { I } from "../../shared/icons";
 import { useAppearance, usePopupEvent } from "../../shared/hooks";
 import { LiquidGlass } from "../../components/LiquidGlass";
@@ -54,7 +55,7 @@ export function WidgetPanel({ panel, title, logo, actions, onOpen, children }: {
     <div className="widget-panel-shell" data-style={look.style} style={{ "--focus": look.accent } as CSSProperties}>
       <LiquidGlass
         filterId={`arcbar-${panel}-glass`}
-        radius={18}
+        radius={24}
         className="widget-panel-glass"
         fallbackBackground="var(--slab)"
         wallpaper={look.widget_wallpaper}
@@ -64,13 +65,13 @@ export function WidgetPanel({ panel, title, logo, actions, onOpen, children }: {
         {logo && <span className="widget-panel-logo">{logo}</span>}
         <h1>{title}</h1>
         {actions}
-        <button
-          className="widget-panel-button widget-panel-close"
+        <Button
+          size="sm"
+          className="widget-panel-close"
           aria-label="Close panel"
+          icon={<I.Close size={16} />}
           onClick={() => { void invoke("dismiss_widget_panel", { panel }).catch(() => {}); }}
-        >
-          <I.Close size={16} />
-        </button>
+        />
       </header>
       {children}
     </section>

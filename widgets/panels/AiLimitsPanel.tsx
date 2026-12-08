@@ -1,5 +1,6 @@
 import { useRef, useState, type CSSProperties } from "react";
 import { invoke } from "@tauri-apps/api/core";
+import { Button } from "glisse";
 import { WidgetPanel } from "../../tauri-src/panels/widgets/WidgetPanel";
 import "../widgets.css";
 import { useClock } from "../../tauri-src/shared/hooks";
@@ -64,9 +65,9 @@ export default function AiLimitsPanel() {
         setSelected(provider);
         void load(provider);
       }}
-      actions={<button className="widget-panel-button" disabled={loading} onClick={() => { void load(selected, true); }}>
-        {loading ? "Refreshing…" : "Refresh"}
-      </button>}
+      actions={<Button size="sm" className="widget-panel-button" loading={loading} onClick={() => { void load(selected, true); }}>
+        {loading ? "Refreshing" : "Refresh"}
+      </Button>}
     >
       {error && <p className="widget-panel-note" role="alert">{error}</p>}
       <section className="ai-limit-card" aria-busy={loading} style={{ "--quota-color": color } as CSSProperties}>

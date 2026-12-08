@@ -1,5 +1,6 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
+import "glisse"; // its stylesheet: rows use Glisse's menu-row look
 import { I, type Icon } from "../../shared/icons";
 import { useAppearance, usePopupEvent } from "../../shared/hooks";
 import "../../bar/Bar.css";
@@ -60,16 +61,17 @@ export default function Menu() {
       role="menu"
     >
       {items.map((item, i) => {
-        if (!item.id) return <div key={`sep-${i}`} className="m-sep" role="separator" />;
+        if (!item.id) return <div key={`sep-${i}`} className="m-sep lg-menu-separator" role="separator" />;
         const Icon = ICONS[item.icon];
         return (
           <button
             key={item.id}
-            className={`m-item${item.danger ? " m-item--danger" : ""}`}
+            className={`m-item lg-menu-item${item.danger ? " m-item--danger" : ""}`}
+            data-destructive={item.danger ? "" : undefined}
             role="menuitem"
             onClick={() => invoke("menu_action", { id: item.id })}
           >
-            {Icon && <Icon size={18} className="m-icon" />}
+            <span className="lg-menu-icon">{Icon && <Icon size={18} className="m-icon" />}</span>
             {item.label}
           </button>
         );

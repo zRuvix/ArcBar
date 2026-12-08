@@ -1,5 +1,6 @@
 import React, { useLayoutEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
+import { Button, Glass } from "glisse";
 import { I } from "../../shared/icons";
 import { useAppearance, useEdge, useEvent, usePopupEvent } from "../../shared/hooks";
 import "../../bar/Bar.css";
@@ -103,7 +104,7 @@ export default function Preview() {
       {show?.items.map((item, i) => {
         const snapshot = (snaps?.seq === show.seq ? snaps.images[item.hwnd] : undefined) ?? item.snapshot;
         return (
-          <div
+          <Glass
             key={item.hwnd}
             className="pv-card"
             style={{ "--i": i, width: thumbWidth(item.aspect) } as React.CSSProperties}
@@ -113,16 +114,18 @@ export default function Preview() {
             <div className="pv-head">
               {show.icon && <img className="pv-icon" src={show.icon} alt="" draggable={false} />}
               <span className="pv-title">{item.title}</span>
-              <button
+              <Button
+                size="sm"
+                destructive
                 className="pv-close"
                 title="Close window"
+                aria-label="Close window"
+                icon={<I.Close size={14} />}
                 onClick={(e) => {
                   e.stopPropagation();
                   closeWindow(item.hwnd);
                 }}
-              >
-                <I.Close size={14} />
-              </button>
+              />
             </div>
             {/* Layers, bottom to top: the app icon, the last-seen snapshot of the
                 window, then the live picture Windows draws over both. An app
@@ -132,7 +135,7 @@ export default function Preview() {
               {show.icon && <img className="pv-fallback" src={show.icon} alt="" draggable={false} />}
               {snapshot && <img className="pv-snap" src={snapshot} alt="" draggable={false} />}
             </div>
-          </div>
+          </Glass>
         );
       })}
     </div>

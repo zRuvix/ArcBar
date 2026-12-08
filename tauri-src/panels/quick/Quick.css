@@ -103,70 +103,18 @@ button.qk-head-text { cursor: pointer; }
 .qk-row-name { display: flex; align-items: center; gap: 3px; }
 .qk-row-name svg { flex: none; opacity: 0.55; transition: transform 0.25s var(--spring), opacity 0.15s ease; }
 .qk-row-text.is-link:hover .qk-row-name svg { transform: translateX(2px); opacity: 1; }
-.qk-conn-row .qk-switch { margin-left: 8px; flex: none; }
+.qk-conn-row .qk-switch { margin-left: 8px; }
 
 /* ------------------------------------------------------------- sliders */
 
 .qk-sliders { padding: 4px 0; }
 .qk-slider { display: flex; align-items: center; gap: 10px; height: 40px; padding: 0 12px 0 8px; }
-.qk-slider-icon {
-  width: 32px;
-  height: 32px;
-  flex: none;
-  display: grid;
-  place-items: center;
-  border-radius: 10px;
-  color: var(--accent);
-}
-.qk-slider-icon.is-button { cursor: pointer; transition: background-color 0.15s ease, transform 0.3s var(--spring); }
-.qk-slider-icon.is-button:hover { background: rgba(255, 255, 255, 0.08); }
-.qk-slider-icon.is-button:active { transform: scale(0.85); }
+.qk-slider-icon { flex: none; color: var(--accent); }
+span.qk-slider-icon { width: 32px; height: 32px; display: grid; place-items: center; }
 .qk-slider.is-dim .qk-slider-icon { color: var(--s-dim); }
-
-/* A slim track; the hit area is taller than what's drawn. */
-.qk-track {
-  position: relative;
-  flex: 1;
-  height: 28px;
-  cursor: pointer;
-  touch-action: none;
-  outline: none;
-  --track: 6px;
-}
-.qk-track::before,
-.qk-track-fill {
-  content: "";
-  position: absolute;
-  left: 0;
-  top: 50%;
-  height: var(--track);
-  translate: 0 -50%;
-  border-radius: 3px;
-}
-.qk-track::before { right: 0; background: rgba(255, 255, 255, 0.12); }
-.qk-track-fill {
-  width: var(--v);
-  background: linear-gradient(90deg, color-mix(in srgb, var(--accent) 75%, white), var(--accent));
-  transition: width 0.3s cubic-bezier(0.22, 1, 0.36, 1);
-}
-.qk-track-knob {
-  position: absolute;
-  top: 50%;
-  left: var(--v);
-  width: 16px;
-  height: 16px;
-  translate: -50% -50%;
-  border-radius: 50%;
-  background: #fff;
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35), 0 0 0 3px color-mix(in srgb, var(--accent) 28%, transparent);
-  transition: left 0.3s cubic-bezier(0.22, 1, 0.36, 1), scale 0.3s var(--spring);
-}
-.qk-track:hover .qk-track-knob { scale: 1.12; }
-.qk-slider.is-dragging .qk-track-fill,
-.qk-slider.is-dragging .qk-track-knob { transition: scale 0.3s var(--spring); }
-.qk-slider.is-dragging .qk-track-knob { scale: 1.2; }
-.qk-slider.is-dim .qk-track-fill { background: rgba(255, 255, 255, 0.3); }
-.qk-track:focus-visible .qk-track-knob { box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 60%, transparent); }
+/* The glass slider fills the row between its icon and its value. */
+.qk-track { flex: 1; min-width: 0; }
+.qk-slider.is-dim .qk-track { --lg-fill: rgba(255, 255, 255, 0.35); }
 .qk-slider-value {
   width: 28px;
   flex: none;
@@ -182,10 +130,7 @@ button.qk-head-text { cursor: pointer; }
 .qk-shortcuts {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
-  padding: 10px 4px 8px;
-  border-radius: 12px;
-  background: rgba(255, 255, 255, 0.045);
-  box-shadow: inset 0 0 0 0.5px rgba(255, 255, 255, 0.06);
+  padding: 4px 4px 2px;
 }
 .qk-short {
   display: flex;
@@ -196,72 +141,21 @@ button.qk-head-text { cursor: pointer; }
   color: var(--s-ink);
   cursor: pointer;
 }
-.qk-short-ball {
-  width: 44px;
-  height: 44px;
-  display: grid;
-  place-items: center;
-  border-radius: 50%;
-  color: var(--accent);
-  background: rgba(255, 255, 255, 0.07);
-  transition: background-color 0.2s ease, color 0.2s ease, transform 0.35s var(--spring);
-}
-.qk-short:hover .qk-short-ball { color: #fff; background: var(--accent); }
-.qk-short:active .qk-short-ball { transform: scale(0.88); }
-.qk-short-label { font-size: 11.5px; color: var(--s-dim); white-space: nowrap; }
+.qk-short-ball { width: 46px; height: 46px; color: var(--accent); }
+.qk-short-label { font-size: 11.5px; color: var(--s-dim); white-space: nowrap; cursor: pointer; }
 
 /* ------------------------------------------------------------- links & buttons */
 
-.qk-link {
-  padding: 3px 6px;
-  border-radius: 6px;
-  font-size: 12px;
-  color: var(--s-dim);
-  cursor: pointer;
-  transition: color 0.15s ease, background-color 0.15s ease;
-}
-.qk-link:hover { color: var(--s-ink); background: var(--s-panel-hover); }
+.qk-link { color: var(--s-dim); }
 .qk-system { align-self: center; }
 
-.qk-icon-btn {
-  width: 30px;
-  height: 30px;
-  flex: none;
-  display: grid;
-  place-items: center;
-  border-radius: 9px;
-  color: var(--s-ink);
-  cursor: pointer;
-  transition: background-color 0.15s ease, transform 0.3s var(--spring);
-}
-.qk-icon-btn:hover { background: var(--s-panel-hover); }
-.qk-icon-btn:active { transform: scale(0.88); }
+.qk-icon-btn { flex: none; }
 
 /* ------------------------------------------------------------- sub pages */
 
 .qk-sub { height: 100%; display: flex; flex-direction: column; gap: 12px; }
 
-.qk-switch {
-  margin-left: auto;
-  width: 42px;
-  height: 24px;
-  padding: 3px;
-  border-radius: 12px;
-  cursor: pointer;
-  background: rgba(255, 255, 255, 0.16);
-  transition: background-color 0.25s ease;
-}
-.qk-switch > span {
-  display: block;
-  width: 18px;
-  height: 18px;
-  border-radius: 50%;
-  background: #fff;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
-  transition: transform 0.4s var(--spring);
-}
-.qk-switch.is-on { background: var(--accent); }
-.qk-switch.is-on > span { transform: translateX(18px); }
+.qk-switch { margin-left: auto; flex: none; }
 
 /* Bluetooth off: a quiet card with a way to turn it on. */
 .qk-off-card {
@@ -270,27 +164,11 @@ button.qk-head-text { cursor: pointer; }
   align-items: flex-start;
   gap: 12px;
   padding: 14px;
-  border-radius: 12px;
+  border-radius: 20px;
   font-size: 12.5px;
   line-height: 1.4;
   color: var(--s-dim);
-  background: rgba(255, 255, 255, 0.045);
-  box-shadow: inset 0 0 0 0.5px rgba(255, 255, 255, 0.06);
 }
-
-.qk-pill-btn {
-  height: 28px;
-  padding: 0 16px;
-  border-radius: 14px;
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--accent);
-  cursor: pointer;
-  background: color-mix(in srgb, var(--accent) 16%, transparent);
-  transition: background-color 0.15s ease, transform 0.3s var(--spring);
-}
-.qk-pill-btn:hover { background: color-mix(in srgb, var(--accent) 24%, transparent); }
-.qk-pill-btn:active { transform: scale(0.94); }
 
 /* Devices: grouped lists with hairline dividers. */
 .qk-lists {
@@ -306,10 +184,8 @@ button.qk-head-text { cursor: pointer; }
 .qk-list {
   display: flex;
   flex-direction: column;
-  border-radius: 12px;
+  border-radius: 20px;
   overflow: hidden;
-  background: rgba(255, 255, 255, 0.045);
-  box-shadow: inset 0 0 0 0.5px rgba(255, 255, 255, 0.06);
 }
 
 .qk-row {
@@ -378,40 +254,7 @@ button.qk-head-text { cursor: pointer; }
   font-variant-numeric: tabular-nums;
 }
 
-.qk-row-btn {
-  height: 26px;
-  min-width: 76px;
-  padding: 0 12px;
-  display: grid;
-  place-items: center;
-  border-radius: 13px;
-  font-size: 11.5px;
-  font-weight: 600;
-  cursor: pointer;
-  color: var(--accent);
-  background: color-mix(in srgb, var(--accent) 15%, transparent);
-  transition: background-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease, transform 0.3s var(--spring);
-}
-.qk-row-btn:hover { background: color-mix(in srgb, var(--accent) 24%, transparent); }
-.qk-row-btn.is-ghost {
-  color: var(--s-ink);
-  background: transparent;
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.16);
-}
-.qk-row-btn.is-ghost:hover { background: rgba(255, 255, 255, 0.07); }
-.qk-row-btn:active { transform: scale(0.93); }
-.qk-row-btn:disabled { cursor: default; }
-
-.qk-spinner {
-  width: 14px;
-  height: 14px;
-  border-radius: 50%;
-  border: 2px solid rgba(255, 255, 255, 0.25);
-  border-top-color: currentColor;
-  animation: qk-spin 0.7s linear infinite;
-}
-@keyframes qk-spin { to { transform: rotate(360deg); } }
-
+.qk-row-btn { flex: none; min-width: 84px; }
 .qk-sub-more { align-self: center; }
 
 /* ------------------------------------------------------------- background apps */
@@ -422,26 +265,10 @@ button.qk-head-text { cursor: pointer; }
   display: grid;
   grid-template-columns: repeat(auto-fill, 40px);
   justify-content: space-between;
-  gap: 4px;
-  padding: 6px;
-  border-radius: 12px;
-  background: rgba(255, 255, 255, 0.045);
-  box-shadow: inset 0 0 0 0.5px rgba(255, 255, 255, 0.06);
+  gap: 6px;
+  padding: 2px;
 }
-.qk-bg-app {
-  width: 40px;
-  height: 40px;
-  display: grid;
-  place-items: center;
-  border-radius: 10px;
-  cursor: pointer;
-  transition: background-color 0.15s ease, transform 0.15s ease;
-}
-.qk-bg-app img { transition: transform 0.25s var(--spring); }
-.qk-bg-app:hover,
-.qk-bg-app:focus-visible { outline: none; background: rgba(255, 255, 255, 0.08); }
-.qk-bg-app:hover img { transform: scale(1.1); }
-.qk-bg-app:active { transform: scale(0.92); }
+.qk-bg-app { width: 40px; height: 40px; }
 .qk-bg-letter {
   display: grid;
   place-items: center;
@@ -462,13 +289,8 @@ button.qk-head-text { cursor: pointer; }
   display: flex;
   flex-direction: column;
   gap: 2px;
-  padding: 6px;
-  border-radius: 14px;
-  background: rgba(32, 33, 40, 0.97);
-  box-shadow:
-    inset 0 1px 0.5px rgba(255, 255, 255, 0.14),
-    inset 0 0 0 0.5px rgba(255, 255, 255, 0.1),
-    0 12px 30px rgba(0, 0, 0, 0.45);
+  padding: 8px;
+  border-radius: 22px;
   transform: translate(-50%, -100%);
   transform-origin: 50% 100%;
   animation: qk-pop-in 0.2s var(--spring);
@@ -488,26 +310,7 @@ button.qk-head-text { cursor: pointer; }
   font-weight: 650;
 }
 .qk-pop-head > span:last-child { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.qk-pop-item {
-  height: 34px;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 0 10px;
-  border-radius: 9px;
-  font-size: 13.5px;
-  font-weight: 500;
-  color: inherit;
-  text-align: left;
-  cursor: pointer;
-  transition: background-color 0.15s var(--ease);
-}
-.qk-pop-item svg { flex: none; color: var(--accent); }
-.qk-pop-item:hover:not(:disabled) { background: rgba(255, 255, 255, 0.09); }
-.qk-pop-item.is-danger svg { color: #ff453a; }
-.qk-pop-item.is-danger:hover:not(:disabled) { color: #fff; background: #ff453a; }
-.qk-pop-item.is-danger:hover:not(:disabled) svg { color: #fff; }
-.qk-pop-item:disabled { cursor: default; opacity: 0.6; }
+.qk-pop-item { justify-content: flex-start; width: 100%; }
 .qk-pop-error {
   margin: 4px 2px 2px;
   padding: 7px 9px;
@@ -546,32 +349,17 @@ button.qk-head-text { cursor: pointer; }
   border-radius: 0 3px 3px 0;
   background: var(--accent);
 }
-.qk-sound-out .qk-spinner { margin-left: auto; flex: none; }
+.qk-sound-out .lg-spinner { margin-left: auto; flex: none; }
 
 .qk-sound-empty {
   padding: 12px;
-  border-radius: 12px;
+  border-radius: 20px;
   font-size: 12px;
   color: var(--s-dim);
-  background: rgba(255, 255, 255, 0.045);
 }
 
 /* An app's own icon in place of the slider's glyph. */
-.qk-slider-icon img { display: block; border-radius: 4px; }
+.qk-slider-icon img { display: block; border-radius: 5px; }
 
 /* The arrow after the main Volume slider that opens this page. */
-.qk-slider-more {
-  width: 24px;
-  height: 24px;
-  margin-right: -6px;
-  flex: none;
-  display: grid;
-  place-items: center;
-  border-radius: 8px;
-  color: var(--s-dim);
-  cursor: pointer;
-  transition: background-color 0.15s ease, color 0.15s ease;
-}
-.qk-slider-more:hover { color: var(--s-ink); background: rgba(255, 255, 255, 0.08); }
-.qk-slider-more svg { transition: transform 0.25s var(--spring); }
-.qk-slider-more:hover svg { transform: translateX(2px); }
+.qk-slider-more { margin-right: -6px; flex: none; color: var(--s-dim); }

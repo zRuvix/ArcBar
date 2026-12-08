@@ -1,5 +1,6 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
+import { Button, Glass } from "glisse";
 import { I } from "../../shared/icons";
 import { useAppearance, useClock, useEdge, useEvent, usePopupEvent } from "../../shared/hooks";
 import { leave } from "../../shared/leave";
@@ -125,28 +126,29 @@ export default function Today() {
           <div className="td-notes-head">
             <span className="td-label">Notifications</span>
             {visible.length > 0 && (
-              <button className="td-link" onClick={() => clear(visible.map((n) => n.order), groups.map((g) => g.aumid))}>
+              <Button size="sm" className="td-link" onClick={() => clear(visible.map((n) => n.order), groups.map((g) => g.aumid))}>
                 Clear all
-              </button>
+              </Button>
             )}
           </div>
 
           {groups.length === 0 ? (
-            <div className="td-empty">No new notifications</div>
+            <Glass className="td-empty">No new notifications</Glass>
           ) : (
             <div className="td-list" ref={list}>
               {groups.map((g) => (
-                <div key={g.aumid} className="td-group" data-app={g.aumid}>
+                <Glass key={g.aumid} className="td-group" data-app={g.aumid}>
                   <div className="td-group-head">
                     {g.icon && <img src={g.icon} alt="" width={16} height={16} draggable={false} />}
                     <span className="td-app">{g.app}</span>
-                    <button
+                    <Button
+                      size="sm"
                       className="td-x"
                       title={`Clear ${g.app}`}
+                      aria-label={`Clear ${g.app}`}
+                      icon={<I.Close size={12} />}
                       onClick={() => clear(g.notes.map((n) => n.order), [g.aumid])}
-                    >
-                      <I.Close size={12} />
-                    </button>
+                    />
                   </div>
                   {g.notes.map((n) => (
                     <button key={n.order} className="td-note" onClick={() => invoke("open_note", { aumid: n.aumid })}>
@@ -157,19 +159,20 @@ export default function Today() {
                       {n.body && <span className="td-body">{n.body}</span>}
                     </button>
                   ))}
-                </div>
+                </Glass>
               ))}
             </div>
           )}
         </section>
 
-        <button
+        <Button
+          size="sm"
           className="td-link td-system"
           style={{ "--i": 3 } as React.CSSProperties}
           onClick={() => invoke("system_panel", { kind: "notifications" })}
         >
           Open Windows notification centre
-        </button>
+        </Button>
       </div>
     </div>
   );
@@ -186,19 +189,15 @@ function Calendar({ month, setMonth, today }: { month: Date; setMonth: (d: Date)
   const step = (n: number) => setMonth(new Date(month.getFullYear(), month.getMonth() + n, 1));
   const isCurrent = month.getFullYear() === today.getFullYear() && month.getMonth() === today.getMonth();
   return (
-    <section className="td-cal" style={{ "--i": 1 } as React.CSSProperties}>
+    <Glass className="td-cal" style={{ "--i": 1 } as React.CSSProperties}>
       <div className="td-cal-head">
         <button className="td-month" onClick={() => setMonth(startOfMonth(new Date()))} title="Back to this month">
           {month.toLocaleDateString([], { month: "long", year: "numeric" })}
           {!isCurrent && <span className="td-dot" aria-hidden />}
         </button>
         <span className="td-nav">
-          <button onClick={() => step(-1)} title="Previous month">
-            <I.ChevronLeft size={16} />
-          </button>
-          <button onClick={() => step(1)} title="Next month">
-            <I.ChevronRight size={16} />
-          </button>
+          <Button size="sm" title="Previous month" aria-label="Previous month" icon={<I.ChevronLeft size={16} />} onClick={() => step(-1)} />
+          <Button size="sm" title="Next month" aria-label="Next month" icon={<I.ChevronRight size={16} />} onClick={() => step(1)} />
         </span>
       </div>
       <div className="td-grid">
@@ -217,7 +216,7 @@ function Calendar({ month, setMonth, today }: { month: Date; setMonth: (d: Date)
           );
         })}
       </div>
-    </section>
+    </Glass>
   );
 }
 

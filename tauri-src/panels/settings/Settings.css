@@ -61,22 +61,10 @@
 .s-head h2 { margin: 0; font-size: 20px; font-weight: 700; }
 /* Window controls: minimize and close, line icons with no background until
    hovered. Close turns red. */
-.s-controls { margin-left: auto; display: flex; gap: 4px; }
-.s-ctl {
-  width: 32px;
-  height: 32px;
-  display: grid;
-  place-items: center;
-  border-radius: 50%;
-  color: var(--s-dim);
-  background: none;
-  transition: background-color 0.15s var(--ease), color 0.15s var(--ease), transform 0.15s var(--ease);
-}
-.s-ctl svg { fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; }
-.s-ctl:hover { color: var(--s-ink); background: var(--s-panel-hover); }
-.s-ctl--close:hover { color: #fff; background: #e81123; }
-.s-ctl:active { transform: scale(0.92); }
-.s-ctl:focus-visible { outline: none; box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 60%, transparent); }
+.s-controls { margin-left: auto; display: flex; gap: 6px; }
+.s-ctl { color: var(--s-dim); }
+.s-ctl:hover { color: var(--s-ink); }
+.s-ctl--close:hover { color: #ff453a; }
 
 .s-body { flex: 1; min-height: 0; padding: 4px 28px 28px; overflow-y: auto; }
 .s-error { margin: 0 28px 8px; }
@@ -91,10 +79,19 @@
   gap: 16px;
   padding: 8px 16px;
   box-sizing: border-box;
-  border-radius: 12px;
+  border-radius: 18px;
   text-align: left;
   color: var(--s-ink);
-  background: var(--s-panel);
+}
+/* A toggle row is all label: a click anywhere on it flips its switch. */
+.s-row-hit {
+  flex: 1;
+  align-self: stretch;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  cursor: pointer;
 }
 .s-row + .s-row { margin-top: 8px; }
 .s-label { font-size: 14px; font-weight: 500; }
@@ -104,68 +101,9 @@
 
 /* ------------------------------------------------------------- controls */
 
-.s-toggle { transition: background-color 0.15s var(--ease); }
-.s-toggle:hover { background: var(--s-panel-hover); }
 
-.switch {
-  position: relative;
-  width: 44px;
-  height: 26px;
-  flex: none;
-  border-radius: 13px;
-  background: rgba(255, 255, 255, 0.16);
-  transition: background-color 0.2s var(--ease);
-}
-.switch.is-on { background: var(--accent); }
-.knob {
-  position: absolute;
-  top: 3px;
-  left: 3px;
-  width: 20px;
-  height: 20px;
-  border-radius: 50%;
-  background: #fff;
-  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.3);
-  transition: transform 0.22s var(--ease);
-}
-.switch.is-on .knob { transform: translateX(18px); }
 
-.segmented {
-  display: flex;
-  padding: 3px;
-  border-radius: 10px;
-  background: rgba(0, 0, 0, 0.25);
-}
-.segmented button {
-  min-width: 76px;
-  height: 30px;
-  border-radius: 8px;
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--s-dim);
-  transition: background-color 0.15s var(--ease), color 0.15s var(--ease);
-}
-.segmented button:hover { color: var(--s-ink); }
-.segmented button.is-on { color: #fff; background: var(--accent); }
 
-.s-button {
-  height: 34px;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 0 14px;
-  border-radius: 10px;
-  font-size: 13px;
-  font-weight: 600;
-  color: #fff;
-  background: var(--accent);
-  transition: transform 0.15s var(--ease), filter 0.15s var(--ease);
-}
-.s-button .duo-line { filter: none; }
-.s-button:hover { filter: brightness(1.08); transform: translateY(-1px); }
-.s-button:active { transform: translateY(0) scale(0.97); }
-.s-button:disabled { opacity: 0.55; cursor: default; filter: none; transform: none; }
-.s-button--quiet { color: var(--s-ink); background: rgba(255, 255, 255, 0.1); }
 
 /* A widget's preview (Settings › Widgets): the widget as it draws on the bar,
    smaller. */
@@ -301,8 +239,7 @@
 /* Accent: one palette bar across the card, split into colours. */
 .ap-card {
   padding: 10px;
-  border-radius: 14px;
-  background: var(--s-panel);
+  border-radius: 22px;
 }
 .ap-palette { display: flex; gap: 3px; height: 34px; }
 .ap-seg {
@@ -428,60 +365,13 @@
   border-radius: 10px;
   box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.15);
 }
-.ap-hex {
-  flex: 1;
-  height: 34px;
-  display: flex;
-  align-items: center;
-  gap: 2px;
-  padding: 0 10px;
-  border-radius: 10px;
-  background: rgba(0, 0, 0, 0.28);
-  font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
-  font-size: 13px;
-  color: var(--s-dim);
-}
-.ap-hex:focus-within { box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 70%, transparent); }
-.ap-hex input {
-  width: 100%;
-  min-width: 0;
-  border: 0;
-  outline: none;
-  background: none;
-  font: inherit;
-  letter-spacing: 0.06em;
-  color: var(--s-ink);
-}
+.ap-hex { flex: 1; font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; letter-spacing: 0.06em; }
+.ap-hex-hash { color: var(--s-dim); font-size: 13px; }
 
 /* Slider: label, the range, its value. */
 .ap-slider-row { gap: 14px; }
 .ap-slider-row .s-text { flex: 1; }
-.ap-range {
-  width: 170px;
-  height: 18px;
-  margin: 0;
-  background: none;
-  cursor: pointer;
-  appearance: none;
-}
-.ap-range::-webkit-slider-runnable-track {
-  height: 6px;
-  border-radius: 3px;
-  background: linear-gradient(to right, var(--accent) var(--pct), rgba(255, 255, 255, 0.14) var(--pct));
-}
-.ap-range::-webkit-slider-thumb {
-  width: 18px;
-  height: 18px;
-  margin-top: -6px;
-  border-radius: 50%;
-  background: #fff;
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
-  appearance: none;
-  transition: transform 0.12s var(--ease);
-}
-.ap-range:active::-webkit-slider-thumb { transform: scale(1.12); }
-.ap-range:focus-visible { outline: none; }
-.ap-range:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 60%, transparent); }
+.ap-range { width: 170px; flex: none; }
 .ap-value {
   min-width: 44px;
   padding: 5px 8px;
@@ -554,7 +444,6 @@
   color: var(--s-dim);
 }
 .ap-custom-thumb.is-empty:hover { border-color: var(--accent); }
-.ap-custom .s-button:disabled { opacity: 0.6; cursor: default; }
 
 /* ============================================================= widgets */
 /* Settings › Widgets (WidgetMarket.tsx): a marketplace over the whole window.
@@ -564,36 +453,12 @@
 
 /* The page's search box, at the right of the header. */
 .wm-search {
-  display: flex;
-  align-items: center;
-  gap: 8px;
   width: 220px;
-  height: 34px;
   margin-left: auto;
   margin-right: 8px;
-  padding: 0 12px;
-  border-radius: 12px;
-  corner-shape: squircle;
-  color: var(--s-dim);
-  background: var(--s-panel);
-  transition: background-color 0.15s var(--ease), box-shadow 0.15s var(--ease), width 0.25s var(--ease);
+  transition: width 0.4s var(--lg-ease-spring, var(--ease));
 }
-.wm-search:focus-within {
-  width: 260px;
-  background: var(--s-panel-hover);
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 55%, transparent);
-}
-.wm-search input {
-  flex: 1;
-  min-width: 0;
-  border: 0;
-  outline: none;
-  font: inherit;
-  font-size: 13px;
-  color: var(--s-ink);
-  background: none;
-}
-.wm-search input::placeholder { color: var(--s-dim); }
+.wm-search:focus-within { width: 260px; }
 .wm-search + .s-controls { margin-left: 0; }
 
 .wm-summary { display: flex; align-items: center; gap: 8px; margin: 2px 0 10px; }
@@ -608,13 +473,7 @@
   background: var(--s-panel);
 }
 .wm-onbar { font-size: 12.5px; color: var(--s-dim); }
-.wm-install {
-  margin-left: auto;
-  padding: 6px 14px;
-  font-size: 12.5px;
-  border-radius: 12px;
-  corner-shape: squircle;
-}
+.wm-install { margin-left: auto; }
 .wm-error { margin: 0 0 8px; }
 .wm-status { margin: 0 0 8px; font-size: 12.5px; color: var(--s-dim); }
 .wm-empty,
@@ -682,22 +541,11 @@
   overflow: hidden;
   border: 0;
   border-radius: 26px;
-  corner-shape: squircle;
-  background: var(--s-panel);
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.05);
-  transition:
-    transform 0.18s var(--ease),
-    background-color 0.18s var(--ease),
-    box-shadow 0.18s var(--ease);
 }
 .wm-card { cursor: pointer; }
-.wm-card:hover:not([aria-disabled="true"]) { background: var(--s-panel-hover); transform: translateY(-2px); }
-.wm-card:active:not([aria-disabled="true"]) { transform: translateY(0) scale(0.98); }
 .wm-card[aria-disabled="true"] { cursor: default; }
 .wm-card:focus-visible { outline: none; box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--accent) 60%, transparent); }
-.wm-tile.is-added .wm-card {
-  box-shadow: inset 0 0 0 2px var(--accent);
-}
+.wm-tile.is-added .wm-card { outline: 2px solid var(--accent); outline-offset: 2px; }
 .wm-preview {
   display: grid;
   place-items: center;
@@ -735,24 +583,11 @@
 }
 .wm-tile.is-added .wm-name { color: var(--s-ink); }
 .wm-meta { margin-top: -4px; font-size: 11px; color: var(--s-dim); opacity: 0.75; }
-.wm-uninstall {
-  margin-top: -2px;
-  padding: 2px 8px;
-  border: 0;
-  border-radius: 8px;
-  corner-shape: squircle;
-  font: inherit;
-  font-size: 11.5px;
-  color: var(--s-dim);
-  background: none;
-  transition: color 0.15s var(--ease), background-color 0.15s var(--ease);
-}
-.wm-uninstall:hover:not(:disabled) { color: #ff6b6b; background: rgba(255, 107, 107, 0.12); }
+.wm-uninstall { margin-top: 2px; }
 
 @media (prefers-reduced-motion: reduce) {
   .wm-section-body,
   .wm-chevron,
-  .wm-card,
   .wm-badge,
   .wm-search { transition: none; }
   .wm-sections { animation: none; }

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { invoke } from "@tauri-apps/api/core";
+import { Button, Glass, Input, Slider as GlassSlider } from "glisse";
 import { useCustomStartIcon, type Appearance, type DockStyle } from "../../shared/hooks";
 import { START_ICONS, StartIcon } from "../../bar/StartIcons";
 import { Toggle } from "./Toggle";
@@ -51,7 +52,7 @@ export function AppearanceSettings({ look, setLook }: { look: Appearance; setLoo
       <h3>Theme</h3>
       {/* The bar as it'll look, and the theme bar under it: one bar split
           into the themes, each segment painted in that theme's glass. */}
-      <div className="ap-card ap-studio">
+      <Glass className="ap-card ap-studio">
         <BarPreview look={shown} />
         <div className="ap-palette ap-theme-bar" role="radiogroup" aria-label="Bar theme">
           {THEMES.map((t) => {
@@ -73,12 +74,12 @@ export function AppearanceSettings({ look, setLook }: { look: Appearance; setLoo
             );
           })}
         </div>
-      </div>
+      </Glass>
 
       <h3>Start button</h3>
       {/* Square artwork that fills the row at any width; the chosen one is
           ringed and badged. */}
-      <div className="ap-card">
+      <Glass className="ap-card">
         <div className="ap-icons" role="radiogroup" aria-label="Start button artwork">
           {START_ICONS.map((icon) => {
             const on = look.start_icon === icon.id;
@@ -103,7 +104,7 @@ export function AppearanceSettings({ look, setLook }: { look: Appearance; setLoo
           })}
         </div>
         <CustomIcon selected={look.start_icon === "custom"} onSelect={() => setLook({ start_icon: "custom" })} />
-      </div>
+      </Glass>
 
       <h3>Accent colour</h3>
       <AccentPicker
@@ -216,13 +217,13 @@ function CustomIcon({ selected, onSelect }: { selected: boolean; onSelect: () =>
         }}
       />
       {url && (
-        <button className="s-button s-button--quiet" onClick={() => invoke("remove_custom_start_icon").catch((e) => setError(String(e)))}>
+        <Button destructive onClick={() => invoke("remove_custom_start_icon").catch((e) => setError(String(e)))}>
           Remove
-        </button>
+        </Button>
       )}
-      <button className="s-button" disabled={busy} onClick={() => input.current?.click()}>
-        {busy ? "Saving…" : url ? "Replace" : "Upload"}
-      </button>
+      <Button variant="filled" loading={busy} onClick={() => input.current?.click()}>
+        {busy ? "Saving" : url ? "Replace" : "Upload"}
+      </Button>
     </div>
   );
 }
@@ -308,7 +309,7 @@ function AccentPicker({
   const [open, setOpen] = useState(!preset);
 
   return (
-    <div className="ap-card">
+    <Glass className="ap-card">
       {/* One palette bar split into colours; the chosen one widens and is
           checked. The last segment is the custom colour. */}
       <div className="ap-palette" role="radiogroup" aria-label="Accent colour">
@@ -346,7 +347,7 @@ function AccentPicker({
         </button>
       </div>
       {open && <ColorArea value={value} onDraft={onDraft} onPick={onPick} />}
-    </div>
+    </Glass>
   );
 }
 
@@ -466,18 +467,18 @@ function ColorArea({
         </div>
         <div className="ap-hex-row">
           <span className="ap-chip-color" style={{ background: hsvToHex(hsv) }} />
-          <label className="ap-hex">
-            <span>#</span>
-            <input
-              value={hex}
-              maxLength={6}
-              spellCheck={false}
-              aria-label="Hex colour"
-              onChange={(e) => setHex(e.target.value.replace(/[^0-9a-f]/gi, "").toUpperCase())}
-              onBlur={commitHex}
-              onKeyDown={(e) => e.key === "Enter" && commitHex()}
-            />
-          </label>
+          <Input
+            className="ap-hex"
+            size="sm"
+            icon={<span className="ap-hex-hash">#</span>}
+            value={hex}
+            maxLength={6}
+            spellCheck={false}
+            aria-label="Hex colour"
+            onValueChange={(v) => setHex(v.replace(/[^0-9a-f]/gi, "").toUpperCase())}
+            onBlur={commitHex}
+            onKeyDown={(e) => e.key === "Enter" && commitHex()}
+          />
         </div>
       </div>
     </div>
@@ -516,23 +517,20 @@ export function Slider({
   onDraft: (v: number) => void;
   onCommit: (v: number) => void;
 }) {
-  const pct = ((value - min) / (max - min)) * 100;
   return (
-    <div className="s-row ap-slider-row">
+    <Glass className="s-row ap-slider-row">
       <span className="s-text">
         <span className="s-label">{label}</span>
         {hint && <span className="s-hint">{hint}</span>}
       </span>
-      <input
-        type="range"
+      <GlassSlider
         className="ap-range"
         min={min}
         max={max}
         step={step}
         value={value}
-        style={{ "--pct": `${pct}%` } as CSSProperties}
         aria-label={label}
-        onChange={(e) => onDraft(Number(e.target.value))}
+        onValueChange={onDraft}
         onPointerUp={(e) => onCommit(Number(e.currentTarget.value))}
         onKeyUp={(e) => onCommit(Number(e.currentTarget.value))}
       />
@@ -540,7 +538,7 @@ export function Slider({
         {value}
         <small>{unit}</small>
       </span>
-    </div>
+    </Glass>
   );
 }
 

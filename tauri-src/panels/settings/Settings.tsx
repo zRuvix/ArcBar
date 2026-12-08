@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { ArrowDown2, Palette, SidebarBottom, Widget } from "reicon-react";
+import { Button, Glass, SegmentedControl } from "glisse";
 import { Duo } from "../../components/Duo";
 import { useAppearance, useDock } from "../../shared/hooks";
 import { AppearanceSettings, Slider } from "./AppearanceSettings";
@@ -86,16 +87,30 @@ export default function Settings() {
 
   const controls = (
     <div className="s-controls">
-      <button className="s-ctl" onClick={minimize} title="Minimize" aria-label="Minimize">
-        <svg viewBox="0 0 12 12" width="12" height="12" aria-hidden>
-          <path d="M2 6h8" />
-        </svg>
-      </button>
-      <button className="s-ctl s-ctl--close" onClick={close} title="Close (Esc)" aria-label="Close">
-        <svg viewBox="0 0 12 12" width="12" height="12" aria-hidden>
-          <path d="M2.5 2.5l7 7M9.5 2.5l-7 7" />
-        </svg>
-      </button>
+      <Button
+        size="sm"
+        className="s-ctl"
+        onClick={minimize}
+        title="Minimize"
+        aria-label="Minimize"
+        icon={
+          <svg viewBox="0 0 12 12" aria-hidden fill="none" stroke="currentColor" strokeWidth={1.5} strokeLinecap="round">
+            <path d="M2 6h8" />
+          </svg>
+        }
+      />
+      <Button
+        size="sm"
+        className="s-ctl s-ctl--close"
+        onClick={close}
+        title="Close (Esc)"
+        aria-label="Close"
+        icon={
+          <svg viewBox="0 0 12 12" aria-hidden fill="none" stroke="currentColor" strokeWidth={1.5} strokeLinecap="round">
+            <path d="M2.5 2.5l7 7M9.5 2.5l-7 7" />
+          </svg>
+        }
+      />
     </div>
   );
 
@@ -191,20 +206,19 @@ export default function Settings() {
         {page === "dock" && (
           <div className="s-body">
             <h3>Position</h3>
-            <div className="s-row">
+            <Glass className="s-row">
               <span className="s-label">Screen edge</span>
-              <div className="segmented">
-                {(["top", "bottom"] as const).map((e) => (
-                  <button
-                    key={e}
-                    className={dock.edge === e ? "is-on" : ""}
-                    onClick={() => save(invoke("set_edge", { edge: e }))}
-                  >
-                    {e === "top" ? "Top" : "Bottom"}
-                  </button>
-                ))}
-              </div>
-            </div>
+              <SegmentedControl
+                className="s-segmented"
+                aria-label="Screen edge"
+                items={[
+                  { value: "top", label: "Top" },
+                  { value: "bottom", label: "Bottom" },
+                ]}
+                value={dock.edge}
+                onValueChange={(edge) => save(invoke("set_edge", { edge }))}
+              />
+            </Glass>
 
             <h3>Size</h3>
             <Slider
