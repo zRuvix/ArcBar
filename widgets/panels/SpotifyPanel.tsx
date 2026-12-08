@@ -1,9 +1,9 @@
-import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { Button, Slider } from "glisse";
 import { I } from "../../tauri-src/shared/icons";
 import { useEvent } from "../../tauri-src/shared/hooks";
-import { closeWidgetPanel, WidgetPanel } from "../../tauri-src/panels/widgets/WidgetPanel";
+import { WidgetPanel } from "../../tauri-src/panels/widgets/WidgetPanel";
 import { SpotifyLogo, useSpotifyPlayback, type NowPlaying, type SpotifyAction } from "../builtin/Spotify";
 import "../widgets.css";
 import "./SpotifyPanel.css";
@@ -12,21 +12,20 @@ import "./SpotifyPanel.css";
 type AppVolume = { key: string; name: string; icon: string | null; volume: number; muted: boolean };
 
 /**
- * The Spotify panel (click the Spotify widget): a record player.
+ * The Spotify panel (click the Spotify widget), as compact as the AI limits
+ * panel: the usual header, then one card with the song.
  *
- * The cover sits on the panel with its record half out of the sleeve beside
- * it, turning while the song plays; the song's colours glow through the
- * glass behind. Under it: the title, a timeline you can drag (when Spotify
- * lets Windows move it), shuffle / previous / play / next / repeat (the ones
- * Spotify allows), and Spotify's own volume.
+ * The card: the cover with the song's colours glowing round it (brighter and
+ * breathing while it plays), the title (scrolling when it's too long) and
+ * artist, a slim timeline with the times at its ends, and one row of
+ * controls: shuffle, previous, play, next, repeat, and Spotify's volume,
+ * which opens out of its speaker when you point at it.
  *
- * Opening, the record slides out of the sleeve and spins up; a new song
- * drops its cover in with a squash and the record swaps; pausing settles the
- * cover back a little and lets the record stop.
+ * A new song drops its cover in with the toasts' squash and stretch, and its
+ * words slide in after it; pausing dims the cover and settles it back.
  */
 export default function SpotifyPanel() {
   const [focused, setFocused] = useState(false);
-  const [opened, setOpened] = useState(0);
   useEvent("tauri://focus", () => setFocused(true));
   useEvent("tauri://blur", () => setFocused(false));
   const { now, busy, control, error } = useSpotifyPlayback(focused);
@@ -35,94 +34,88 @@ export default function SpotifyPanel() {
   const songKey = song ? `${song.title}\u0000${song.artist}` : "";
 
   return (
-    <WidgetPanel panel="spotify" title="Spotify" bare className="sp" onOpen={() => setOpened((n) => n + 1)}>
-      {/* The song's colours, glowing through the glass. Keyed by the song so
-          a new one fades in over the old. */}
-      {song?.art && <div key={songKey} className="sp-glow" style={{ "--art": `url("${song.art}")` } as CSSProperties} />}
-
-      <header className="sp-head">
-        <span className="sp-brand">
-          <SpotifyLogo size={18} />
-          Spotify
-          <Equalizer playing={!!song?.playing} />
+    <WidgetPanel
+      panel="spotify"
+      title="Spotify"
+      className="sp"
+      logo={
+        <span className="sp-logo">
+          <SpotifyLogo size={22} />
         </span>
-        <Button
-          size="sm"
-          className="sp-head-btn"
-          title="Open Spotify"
-          aria-label="Open Spotify"
-          icon={<I.Open size={15} />}
-          onClick={() => void invoke("open_spotify").catch(() => {})}
-        />
-        <Button
-          size="sm"
-          className="sp-head-btn"
-          aria-label="Close panel"
-          icon={<I.Close size={15} />}
-          onClick={() => closeWidgetPanel("spotify")}
-        />
-      </header>
-
+      }
+      actions={
+        <>
+          <Equalizer playing={!!song?.playing} />
+          <Button
+            size="sm"
+            className="sp-head-btn"
+            title="Open Spotify"
+            aria-label="Open Spotify"
+            icon={<I.Open size={15} />}
+            onClick={() => void invoke("open_spotify").catch(() => {})}
+          />
+        </>
+      }
+    >
       {song ? (
-        <div className="sp-body" key={`open-${opened}`}>
-          <Record song={song} songKey={songKey} />
-
-          <div className="sp-meta" key={songKey}>
-            <h2 className="sp-title" title={song.title}>{song.title || "Spotify"}</h2>
-            <p className="sp-sub">
-              {song.artist}
-              {song.album && song.album !== song.title && <span className="sp-album"> · {song.album}</span>}
-            </p>
+        <section className={`sp-card${song.playing ? " is-playing" : ""}`}>
+          <div className="sp-now">
+            <Cover song={song} songKey={songKey} />
+            <div className="sp-meta" key={songKey}>
+              <Marquee className="sp-title" text={song.title || "Spotify"} />
+              <span className="sp-sub">
+                {song.artist}
+                {song.album && song.album !== song.title && <span className="sp-album"> · {song.album}</span>}
+              </span>
+            </div>
           </div>
 
           <Timeline song={song} songKey={songKey} onSeek={(ms) => send(`seek:${Math.round(ms)}`)} />
 
-          <div className="sp-transport">
+          <div className="sp-controls">
             <Button
-              size="md"
+              size="sm"
               className={`sp-mode${song.shuffle ? " is-on" : ""}`}
               title={song.shuffle == null ? "Spotify doesn't allow shuffle from here" : song.shuffle ? "Shuffle is on" : "Shuffle"}
               aria-label="Shuffle"
               aria-pressed={!!song.shuffle}
               disabled={busy || song.shuffle == null}
-              icon={<I.Shuffle size={17} />}
+              icon={<I.Shuffle size={15} />}
               onClick={() => send(`shuffle:${song.shuffle ? "off" : "on"}`)}
             />
             <Button
-              size="lg"
-              className="sp-skip"
+              size="md"
               title="Previous"
               aria-label="Previous track"
               disabled={busy || !song.can_prev}
-              icon={<I.Prev size={20} />}
+              icon={<I.Prev size={17} />}
               onClick={() => send("prev")}
             />
             <Button
               size="lg"
               variant="filled"
               tint="#1ed760"
-              className={`sp-play${song.playing ? " is-playing" : ""}`}
+              className="sp-play"
               title={song.playing ? "Pause" : "Play"}
               aria-label={song.playing ? "Pause" : "Play"}
               disabled={busy}
               icon={
                 <span className="sp-play-icon" key={song.playing ? "pause" : "play"}>
-                  {song.playing ? <I.Pause size={22} /> : <I.Play size={22} />}
+                  {song.playing ? <I.Pause size={19} /> : <I.Play size={19} />}
                 </span>
               }
               onClick={() => send("toggle")}
             />
             <Button
-              size="lg"
-              className="sp-skip"
+              size="md"
               title="Next"
               aria-label="Next track"
               disabled={busy || !song.can_next}
-              icon={<I.Next size={20} />}
+              icon={<I.Next size={17} />}
               onClick={() => send("next")}
             />
             <Button
-              size="md"
+              size="sm"
               className={`sp-mode${song.repeat && song.repeat !== "off" ? " is-on" : ""}`}
               title={
                 song.repeat == null
@@ -136,25 +129,27 @@ export default function SpotifyPanel() {
               aria-label="Repeat"
               aria-pressed={!!song.repeat && song.repeat !== "off"}
               disabled={busy || song.repeat == null}
-              icon={song.repeat === "track" ? <I.RepeatOne size={17} /> : <I.Repeat size={17} />}
+              icon={song.repeat === "track" ? <I.RepeatOne size={15} /> : <I.Repeat size={15} />}
               // Off → all → this song → off, as in Spotify.
               onClick={() => send(`repeat:${song.repeat === "off" ? "list" : song.repeat === "list" ? "track" : "off"}`)}
             />
+            <span className="sp-fill" />
+            <SpotifyVolume active={focused} />
           </div>
-
-          <SpotifyVolume active={focused} />
-        </div>
+        </section>
       ) : (
-        <div className="sp-empty">
+        <section className="sp-card sp-empty">
           <span className="sp-empty-logo">
-            <SpotifyLogo size={52} />
+            <SpotifyLogo size={34} />
           </span>
-          <h2>{now ? "Nothing playing" : "Looking for Spotify…"}</h2>
-          <p>{now ? "Play something in Spotify and it shows up here." : "One moment."}</p>
-          <Button variant="filled" tint="#1ed760" onClick={() => void invoke("open_spotify").catch(() => {})}>
-            Open Spotify
+          <span className="sp-empty-text">
+            <b>{now ? "Nothing playing" : "Looking for Spotify…"}</b>
+            <span>{now ? "Play something and it shows up here." : "One moment."}</span>
+          </span>
+          <Button size="sm" variant="filled" tint="#1ed760" onClick={() => void invoke("open_spotify").catch(() => {})}>
+            Open
           </Button>
-        </div>
+        </section>
       )}
 
       {error && <p className="widget-panel-note sp-error" role="alert">{error}</p>}
@@ -162,21 +157,42 @@ export default function SpotifyPanel() {
   );
 }
 
-/* ------------------------------------------------------------------ record */
+/* ------------------------------------------------------------------ cover */
 
-/** The cover, with its record half out of the sleeve, turning while it plays. */
-function Record({ song, songKey }: { song: NowPlaying; songKey: string }) {
+/** The cover, with the song's colours glowing round it. Keyed by the song,
+ *  so a new one drops in. */
+function Cover({ song, songKey }: { song: NowPlaying; songKey: string }) {
   const art = song.art ? `url("${song.art}")` : undefined;
   return (
-    <div className={`sp-record${song.playing ? " is-playing" : ""}`}>
-      {/* Keyed by the song: a new one slides its record out again. */}
-      <div key={`disc-${songKey}`} className="sp-disc" style={{ "--art": art } as CSSProperties}>
-        <span className="sp-disc-label" />
-      </div>
-      <div key={`cover-${songKey}`} className="sp-cover">
-        {song.art ? <img src={song.art} alt="" draggable={false} /> : <SpotifyLogo size={56} />}
-      </div>
-    </div>
+    <span className="sp-cover-wrap" key={songKey} style={{ "--art": art } as CSSProperties}>
+      {song.art && <span className="sp-halo" aria-hidden />}
+      <span className="sp-cover">
+        {song.art ? <img src={song.art} alt="" draggable={false} /> : <SpotifyLogo size={30} />}
+      </span>
+    </span>
+  );
+}
+
+/* ------------------------------------------------------------------ marquee */
+
+/** One line of text that, when it doesn't fit, glides along to show the rest
+ *  and back again. */
+function Marquee({ text, className }: { text: string; className: string }) {
+  const box = useRef<HTMLSpanElement>(null);
+  const [shift, setShift] = useState(0);
+  useLayoutEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    const measure = () => setShift(Math.max(0, (el.firstElementChild as HTMLElement).scrollWidth - el.clientWidth));
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [text]);
+  return (
+    <span ref={box} className={`sp-marquee ${className}${shift ? " is-long" : ""}`} title={text}>
+      <span style={{ "--shift": `${-shift}px`, "--glide": `${Math.max(4, shift / 22)}s` } as CSSProperties}>{text}</span>
+    </span>
   );
 }
 
@@ -212,7 +228,7 @@ function Timeline({ song, songKey, onSeek }: { song: NowPlaying; songKey: string
     return () => window.clearInterval(id);
   }, [base, song.playing, duration]);
 
-  if (!duration) return <div className="sp-timeline is-unknown" aria-hidden />;
+  if (!duration) return null;
   const value = drag ?? shown;
   const commit = (ms: number) => {
     setDrag(null);
@@ -222,6 +238,7 @@ function Timeline({ song, songKey, onSeek }: { song: NowPlaying; songKey: string
   };
   return (
     <div className="sp-timeline">
+      <span className="sp-time">{time(value)}</span>
       <Slider
         className="sp-scrub"
         aria-label="Song position"
@@ -235,17 +252,15 @@ function Timeline({ song, songKey, onSeek }: { song: NowPlaying; songKey: string
         onPointerUp={(e) => commit(Number(e.currentTarget.value))}
         onKeyUp={(e) => commit(Number(e.currentTarget.value))}
       />
-      <div className="sp-times">
-        <span>{time(value)}</span>
-        <span>-{time(duration - value)}</span>
-      </div>
+      <span className="sp-time">-{time(duration - value)}</span>
     </div>
   );
 }
 
 /* ------------------------------------------------------------------ volume */
 
-/** Spotify's own volume (Windows' volume mixer), while it's making sound. */
+/** Spotify's own volume (Windows' volume mixer), while it's making sound: a
+ *  speaker that opens into a slider when you point at it. */
 function SpotifyVolume({ active }: { active: boolean }) {
   const [app, setApp] = useState<AppVolume | null>(null);
   const [draft, setDraft] = useState<number | null>(null);
@@ -299,7 +314,6 @@ function SpotifyVolume({ active }: { active: boolean }) {
           setDraft(null);
         }}
       />
-      <span className="sp-vol-value">{level}</span>
     </div>
   );
 }
