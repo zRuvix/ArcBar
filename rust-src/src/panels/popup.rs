@@ -4,7 +4,7 @@
 //! already loaded, so it appears at once and its animation runs smoothly.
 //! Events sent before a page has loaded wait for it (`popup_ready`).
 
-use super::{flyout, menu, toasts};
+use super::{flyout, menu, tip, toasts};
 use serde::Serialize;
 use std::{
     collections::VecDeque,
@@ -77,7 +77,7 @@ struct Popup {
     state: Mutex<State>,
 }
 
-static POPUPS: [Popup; 6] = [
+static POPUPS: [Popup; 7] = [
     Popup::new("menu", menu::create_popup_menu, 1),
     Popup::new(
         "today",
@@ -100,6 +100,7 @@ static POPUPS: [Popup; 6] = [
         1,
     ),
     Popup::new("toasts", toasts::create, toasts::STACK_SIZE),
+    Popup::new("tip", tip::create, 1),
 ];
 
 impl Popup {

@@ -180,6 +180,10 @@ export function useAppearance() {
   useEvent<Appearance>("appearance-changed", setLook);
   // Every window draws the bar's theme, your own one included (themes.css).
   useEffect(() => applyCustomTheme(look.custom_theme), [look.custom_theme]);
+  // The theme's name, for things drawn outside any themed panel (tooltips).
+  useEffect(() => {
+    document.documentElement.dataset.barStyle = look.style;
+  }, [look.style]);
   const save = (patch: Partial<Appearance>) => invoke("set_appearance", { patch });
   return [look, save] as const;
 }
