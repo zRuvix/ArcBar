@@ -22,9 +22,6 @@ type AppVolume = { key: string; name: string; icon: string | null; volume: numbe
  *
  * A new song drops its cover in with the toasts' squash and stretch, and its
  * words slide in after it; pausing dims the cover and settles it back.
- *
- * Its size is yours: drag the grip in its corner. Narrow, it's the compact
- * card; wide, the cover goes big on top (a container query in the CSS).
  */
 export default function SpotifyPanel() {
   const [focused, setFocused] = useState(false);
@@ -155,7 +152,6 @@ export default function SpotifyPanel() {
       )}
 
       {error && <p className="widget-panel-note sp-error" role="alert">{error}</p>}
-      <SizeGrip />
     </WidgetPanel>
   );
 }
@@ -169,68 +165,6 @@ function Cover({ song, songKey }: { song: NowPlaying; songKey: string }) {
       <span className="sp-cover">
         {song.art ? <img src={song.art} alt="" draggable={false} /> : <SpotifyLogo size={30} />}
       </span>
-    </span>
-  );
-}
-
-/* ------------------------------------------------------------------ size */
-
-const WIDTH_KEY = "arcbar.spotify.width";
-const MIN_W = 300;
-const MAX_W = 500;
-const clampW = (w: number) => Math.round(Math.min(MAX_W, Math.max(MIN_W, w)));
-
-/**
- * Drag sideways to resize the panel; the width is kept for next time. The
- * window stays centred on where it was opened from, so each edge moves half
- * as far as the width changes: the width follows the pointer twice over and
- * the grip stays under it. Screen coordinates, since the window moves
- * under the pointer as it resizes.
- */
-function SizeGrip() {
-  const [width, setWidth] = useState(() => clampW(Number(localStorage.getItem(WIDTH_KEY)) || 356));
-  const [drag, setDrag] = useState<{ x: number; w: number; id: number } | null>(null);
-  useLayoutEffect(() => {
-    document.documentElement.style.setProperty("--sp-w", `${width}px`);
-  }, [width]);
-  return (
-    <span
-      className={`sp-grip${drag ? " is-dragging" : ""}`}
-      role="separator"
-      aria-orientation="vertical"
-      aria-label="Resize the panel"
-      aria-valuemin={MIN_W}
-      aria-valuemax={MAX_W}
-      aria-valuenow={width}
-      title="Drag to resize"
-      tabIndex={0}
-      onPointerDown={(e) => {
-        if (e.button !== 0) return;
-        e.currentTarget.setPointerCapture(e.pointerId);
-        setDrag({ x: e.screenX, w: width, id: e.pointerId });
-      }}
-      onPointerMove={(e) => {
-        if (drag?.id !== e.pointerId) return;
-        setWidth(clampW(drag.w + (e.screenX - drag.x) * 2));
-      }}
-      onPointerUp={(e) => {
-        if (drag?.id !== e.pointerId) return;
-        setDrag(null);
-        localStorage.setItem(WIDTH_KEY, String(width));
-      }}
-      onPointerCancel={() => setDrag(null)}
-      onKeyDown={(e) => {
-        const step = e.key === "ArrowRight" ? 20 : e.key === "ArrowLeft" ? -20 : 0;
-        if (!step) return;
-        e.preventDefault();
-        const next = clampW(width + step);
-        setWidth(next);
-        localStorage.setItem(WIDTH_KEY, String(next));
-      }}
-    >
-      <svg viewBox="0 0 12 12" width="11" height="11" aria-hidden>
-        <path d="M10 4.5 4.5 10M10 8 8 10" />
-      </svg>
     </span>
   );
 }
