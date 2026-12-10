@@ -64,8 +64,8 @@ export default function Bar() {
     return () => window.clearTimeout(id);
   }, [shown]);
 
-  // The opening: a small pill pops up in the middle of the screen, then opens
-  // out to both ends at once, and the bar fades in over it.
+  // The opening: the Start button pops up first in a snug pill, then the bar
+  // opens out from it to its full length, and the real bar fades in over it.
   //
   // The real bar is far too heavy to animate frame by frame (the refraction
   // filter, blurred widget cells, masks, shadows), so a stand-in plays the
@@ -103,21 +103,51 @@ export default function Bar() {
     // First in the stage, so the real bar draws over it as it fades in.
     el.prepend(shape);
 
-    // The pill: the glass's own rounded end, mirrored, in the middle.
-    const side = Math.max(0, g.width / 2 - radius);
-    const pill = `inset(0px ${side}px 0px ${side}px round ${radius}px)`;
+    // The pill: a snug rounded cap around the Start button (the glass's own
+    // inset all round), or a small pill in the middle if there's no button.
+    const start = glass.querySelector<HTMLElement>(".tile.start");
+    const b = start?.getBoundingClientRect();
+    let left: number, right: number;
+    if (b && b.width > 0) {
+      const pad = Math.max(0, (g.height - b.height) / 2);
+      left = Math.max(0, b.left - g.left - pad);
+      right = Math.max(0, g.right - b.right - pad);
+    } else {
+      left = right = Math.max(0, g.width / 2 - radius);
+    }
+    const pill = `inset(0px ${right}px 0px ${left}px round ${radius}px)`;
     const open = `inset(0px 0px 0px 0px round ${radius}px)`;
+    // The pop grows from the Start button, not the middle of the bar.
+    shape.style.transformOrigin = `${left + (g.width - left - right) / 2}px 50%`;
+
+    // A copy of the Start button rides on the stand-in, so it's on screen
+    // first; it stays until the real bar (and its own button) has faded in.
+    let ghost: HTMLElement | null = null;
+    if (start && b && b.width > 0) {
+      ghost = start.cloneNode(true) as HTMLElement;
+      ghost.className = `${start.className} intro-start`;
+      ghost.setAttribute("aria-hidden", "true");
+      ghost.tabIndex = -1;
+      Object.assign(ghost.style, {
+        left: `${b.left - s.left}px`,
+        top: `${b.top - s.top}px`,
+        width: `${b.width}px`,
+        height: `${b.height}px`,
+      });
+      el.append(ghost);
+    }
+
     const popMs = INTRO_MS * 0.25;
+    const pop: Keyframe[] = [
+      { transform: "scale(0.55)", opacity: 0 },
+      { transform: "scale(1)", opacity: 1 },
+    ];
+    const popTiming = { duration: popMs, easing: "cubic-bezier(0.34, 1.35, 0.64, 1)", fill: "both" } as const;
     const animations = [
-      // Pop: springs up from small, softly overshooting…
-      shape.animate(
-        [
-          { transform: "scale(0.55)", opacity: 0 },
-          { transform: "scale(1)", opacity: 1 },
-        ],
-        { duration: popMs, easing: "cubic-bezier(0.34, 1.35, 0.64, 1)", fill: "both" },
-      ),
-      // …then opens out to both ends: eases out, glides, settles.
+      // Pop: the Start button and its cap spring up, softly overshooting…
+      shape.animate(pop, popTiming),
+      ...(ghost ? [ghost.animate(pop, popTiming)] : []),
+      // …then the bar opens out from it: eases out, glides, settles.
       shape.animate([{ clipPath: pill }, { clipPath: open }], {
         delay: popMs,
         duration: INTRO_MS - popMs,
@@ -145,6 +175,7 @@ export default function Bar() {
       alive = false;
       animations.forEach((a) => a.cancel());
       shape.remove();
+      ghost?.remove();
       glass.style.willChange = "";
     };
     Promise.all(animations.map((a) => a.finished)).then(finish, finish);

@@ -613,23 +613,21 @@
 
 /* ------------------------------------------------------------- first open */
 /* Bar.tsx adds .is-intro until the opening has played. While the bar opens
-   out from the middle (dock.css), the apps settle in one after another (--i
-   is each tile's place) and the widgets follow; the Start button, at the far
-   end, comes in as the opening reaches it. Nothing moves until the bar is on
-   its way (.is-out holds them). */
+   out from the Start button (a copy of it pops in first, Bar.tsx), the apps
+   settle in one after another (--i is each tile's place) and the widgets
+   follow. Nothing moves until the bar is on its way (.is-out holds them). */
 
 /* Timed to the opening (Bar.tsx): the bar fades in over its stand-in from
    1.45 s, and its contents settle in as it does. Apps first, one after
-   another outwards; then the Start button; the widgets last. */
+   another outwards; the widgets last. The Start button needs no entrance:
+   its copy has been on screen since the start. */
 .is-intro .app:not(.is-vanishing) {
   animation: app-intro 600ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
   animation-delay: calc(1500ms + min(var(--i, 0), 14) * 35ms);
 }
-.is-intro [data-zone] > *,
-.is-intro .start {
+.is-intro [data-zone] > * {
   animation: item-intro 620ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
 }
-.is-intro .start { animation-delay: 1540ms; }
 .is-intro [data-zone] > * { animation-delay: 1600ms; }
 .is-intro [data-zone] > :nth-child(2) { animation-delay: 1650ms; }
 .is-intro [data-zone] > :nth-child(3) { animation-delay: 1700ms; }
@@ -644,9 +642,15 @@
   background: var(--slab);
   will-change: transform, opacity, clip-path;
 }
+/* The Start button's copy that leads the opening (Bar.tsx). */
+.intro-start {
+  position: absolute;
+  pointer-events: none;
+  margin: 0;
+  will-change: transform, opacity;
+}
 .is-out .app,
-.is-out [data-zone] > *,
-.is-out .start { animation-play-state: paused; }
+.is-out [data-zone] > * { animation-play-state: paused; }
 
 @keyframes app-intro {
   from { opacity: 0; transform: translateY(var(--intro-y, -10px)) scale(0.86); }
