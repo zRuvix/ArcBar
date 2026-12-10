@@ -64,8 +64,9 @@
 /* ---- Arcbar additions ---------------------------------------- */
 
 /* First open: hidden until Bar.tsx plays the opening (the Start button pops
-   up in a small pill, then the bar opens out from it). The opening is a
-   script animation, so nothing here may transition. */
+   up in a small pill in the middle, then the bar opens out to both ends as
+   the button glides to its place). The opening is a script animation, so
+   nothing here may transition. */
 .dock-shell.is-out { opacity: 0; }
 .dock-shell.is-intro { transition: none; }
 

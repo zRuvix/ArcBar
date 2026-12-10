@@ -618,7 +618,8 @@
 
 /* ------------------------------------------------------------- first open */
 /* Bar.tsx adds .is-intro until the opening has played. While the bar opens
-   out from the Start button (a copy of it pops in first, Bar.tsx), the apps
+   out from the middle (a copy of the Start button pops in there first and
+   glides to its place, Bar.tsx), the apps
    settle in one after another (--i is each tile's place) and the widgets
    follow. Nothing moves until the bar is on its way (.is-out holds them). */
 

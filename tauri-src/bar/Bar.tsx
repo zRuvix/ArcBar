@@ -65,8 +65,9 @@ export default function Bar() {
     return () => window.clearTimeout(id);
   }, [shown]);
 
-  // The opening: the Start button pops up first in a snug pill, then the bar
-  // opens out from it to its full length, and the real bar fades in over it.
+  // The opening: the Start button pops up in a snug pill in the middle of the
+  // screen, then the bar opens out to both ends at once while the button
+  // glides to its place, and the real bar fades in over it.
   //
   // The real bar is far too heavy to animate frame by frame (the refraction
   // filter, blurred widget cells, masks, shadows), so a stand-in plays the
@@ -124,26 +125,23 @@ export default function Bar() {
     // First in the stage, so the real bar draws over it as it fades in.
     el.prepend(shape);
 
-    // The pill: a snug rounded cap around the Start button (the glass's own
-    // inset all round), or a small pill in the middle if there's no button.
+    // The pill, in the middle of the bar: a snug rounded cap around the Start
+    // button (the glass's own inset all round), or the glass's rounded ends
+    // put together if there's no button.
     const start = glass.querySelector<HTMLElement>(".tile.start");
     const b = start?.getBoundingClientRect();
-    let left: number, right: number;
-    if (b && b.width > 0) {
-      const pad = Math.max(0, (g.height - b.height) / 2);
-      left = Math.max(0, b.left - g.left - pad);
-      right = Math.max(0, g.right - b.right - pad);
-    } else {
-      left = right = Math.max(0, g.width / 2 - radius);
-    }
-    const pill = `inset(0px ${right}px 0px ${left}px round ${radius}px)`;
+    const cap = b && b.width > 0 ? b.width + Math.max(0, g.height - b.height) : radius * 2;
+    const side = Math.max(0, (g.width - cap) / 2);
+    const pill = `inset(0px ${side}px 0px ${side}px round ${radius}px)`;
     const open = `inset(0px 0px 0px 0px round ${radius}px)`;
-    // The pop grows from the Start button, not the middle of the bar.
-    shape.style.transformOrigin = `${left + (g.width - left - right) / 2}px 50%`;
 
-    // A copy of the Start button rides on the stand-in, so it's on screen
-    // first; it stays until the real bar (and its own button) has faded in.
+    // A copy of the Start button pops up in the pill, in the middle, then
+    // rides the pill's left edge out to its own place as the bar opens (the
+    // same easing and timing, so it keeps the same inset from that edge all
+    // the way). It stays until the real bar, and its own button, has faded in.
     let ghost: HTMLElement | null = null;
+    // From its own place to the middle of the bar.
+    const toMiddle = b ? g.left + g.width / 2 - (b.left + b.width / 2) : 0;
     if (start && b && b.width > 0) {
       ghost = start.cloneNode(true) as HTMLElement;
       ghost.className = `${start.className} intro-start`;
@@ -159,22 +157,36 @@ export default function Bar() {
     }
 
     const popMs = INTRO_MS * 0.25;
-    const pop: Keyframe[] = [
-      { transform: "scale(0.55)", opacity: 0 },
-      { transform: "scale(1)", opacity: 1 },
-    ];
     const popTiming = { duration: popMs, easing: "cubic-bezier(0.34, 1.35, 0.64, 1)", fill: "both" } as const;
+    const openTiming = { delay: popMs, duration: INTRO_MS - popMs, easing: "cubic-bezier(0.65, 0, 0.35, 1)" };
     const animations = [
-      // Pop: the Start button and its cap spring up, softly overshooting…
-      shape.animate(pop, popTiming),
-      ...(ghost ? [ghost.animate(pop, popTiming)] : []),
-      // …then the bar opens out from it: eases out, glides, settles.
-      shape.animate([{ clipPath: pill }, { clipPath: open }], {
-        delay: popMs,
-        duration: INTRO_MS - popMs,
-        easing: "cubic-bezier(0.65, 0, 0.35, 1)",
-        fill: "both",
-      }),
+      // Pop: the pill and the Start button in it spring up in the middle,
+      // softly overshooting…
+      shape.animate(
+        [
+          { transform: "scale(0.55)", opacity: 0 },
+          { transform: "scale(1)", opacity: 1 },
+        ],
+        popTiming,
+      ),
+      ...(ghost
+        ? [
+            ghost.animate(
+              [
+                { transform: `translateX(${toMiddle}px) scale(0.55)`, opacity: 0 },
+                { transform: `translateX(${toMiddle}px) scale(1)`, opacity: 1 },
+              ],
+              popTiming,
+            ),
+            // (Forwards only: while it waits, the pop above holds it.)
+            ghost.animate([{ transform: `translateX(${toMiddle}px)` }, { transform: "translateX(0px)" }], {
+              ...openTiming,
+              fill: "forwards",
+            }),
+          ]
+        : []),
+      // …then the bar opens out to both ends at once: eases out, glides, settles.
+      shape.animate([{ clipPath: pill }, { clipPath: open }], { ...openTiming, fill: "both" }),
       // The real bar fades in over the stand-in as it finishes opening…
       glass.animate([{ opacity: 0 }, { opacity: 1 }], {
         delay: GLASS_IN_MS,
