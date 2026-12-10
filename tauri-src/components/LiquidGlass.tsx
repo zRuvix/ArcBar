@@ -167,10 +167,6 @@ export function LiquidGlass({
   const [room, setRoom] = useState<Room | null>(null);
   const { wall: found, settled: wallSettled } = useWallpaperState();
   const wall = wallpaper ? found : null;
-  const [hovering, setHovering] = useState(false);
-  const [prefersReducedMotion] = useState(
-    () => typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches,
-  );
 
   const { margin } = glassMetrics(size.height || 26);
 
@@ -277,104 +273,90 @@ export function LiquidGlass({
     settledOnce.current = true;
     onSettledRef.current?.();
   }, [refracting, wallSettled, wall]);
-  const style: CSSProperties = {
-    borderRadius: radius,
-    boxShadow: hovering
-      ? "0 8px 22px rgba(0, 0, 0, 0.22), 0 1px 3px rgba(0, 0, 0, 0.18)"
-      : "0 4px 14px rgba(0, 0, 0, 0.18), 0 1px 2px rgba(0, 0, 0, 0.14)",
-    transition: prefersReducedMotion
-      ? "none"
-      : hovering
-        ? "box-shadow 700ms ease-out"
-        : "box-shadow 1400ms cubic-bezier(0.22, 1, 0.36, 1)",
-  };
-
+  // The drop shadow (resting, and deeper on hover) is drawn by dock.css on
+  // the root, outside the clip; everything else is clipped to the glass.
   return (
-    <div
-      ref={glassRef}
-      className={`lg-root ${className}`}
-      onMouseEnter={() => setHovering(true)}
-      onMouseLeave={() => setHovering(false)}
-      style={style}
-    >
-      {/* The desktop's wallpaper, where it really is behind the window,
-          marked for Glisse to bend (data-glisse-backdrop). */}
-      {refracting && (
-        <div
+    <div ref={glassRef} className={`lg-root ${className}`} style={{ borderRadius: radius }}>
+      <div className="lg-clip">
+        {/* The desktop's wallpaper, where it really is behind the window,
+            marked for Glisse to bend (data-glisse-backdrop). */}
+        {refracting && (
+          <div
+            aria-hidden="true"
+            className="lg-backdrop"
+            data-glisse-backdrop=""
+            style={{
+              ...backdrop,
+              inset: -margin,
+              filter: `${frost ? `blur(${frost}px) ` : ""}saturate(1.2) brightness(1.04)`,
+            }}
+          />
+        )}
+        {/* Style tint (dock style: liquid, iOS, black…). */}
+        <div aria-hidden="true" className="lg-tint" style={{ background: fallbackBackground }} />
+        {/* Liquid glass: Glisse's lens (Snell's law over a squircle) bends the
+            wallpaper through the whole curve of the slab, and lights its rim,
+            as Apple's Liquid Glass does. */}
+        <Glass variant="clear" aria-hidden="true" className="lg-lens" style={{ borderRadius: radius }} />
+        {/* Light caught by the bevel. */}
+        <div aria-hidden="true" className="lg-glow" />
+        <div aria-hidden="true" className="lg-rim" />
+        <div className="lg-content">{children}</div>
+        {/* Bend (per colour channel, for a hint of dispersion) → saturate. */}
+        <svg
+          xmlns="http://www.w3.org/2000/svg"
           aria-hidden="true"
-          className="lg-backdrop"
-          data-glisse-backdrop=""
-          style={{
-            ...backdrop,
-            inset: -margin,
-            filter: `${frost ? `blur(${frost}px) ` : ""}saturate(1.2) brightness(1.04)`,
-          }}
-        />
-      )}
-      {/* Style tint (dock style: liquid, iOS, black…). */}
-      <div aria-hidden="true" className="lg-tint" style={{ background: fallbackBackground }} />
-      {/* Liquid glass: Glisse's lens (Snell's law over a squircle) bends the
-          wallpaper through the whole curve of the slab, and lights its rim,
-          as Apple's Liquid Glass does. */}
-      <Glass variant="clear" aria-hidden="true" className="lg-lens" style={{ borderRadius: radius }} />
-      {/* Light caught by the bevel. */}
-      <div aria-hidden="true" className="lg-glow" />
-      <div aria-hidden="true" className="lg-rim" />
-      <div className="lg-content">{children}</div>
-      {/* Bend (per colour channel, for a hint of dispersion) → saturate. */}
-      <svg
-        xmlns="http://www.w3.org/2000/svg"
-        aria-hidden="true"
-        style={{ position: "absolute", width: 0, height: 0, pointerEvents: "none" }}
-      >
-        <defs>
-          {map && (
-            <filter
-              id={filterId}
-              filterUnits="userSpaceOnUse"
-              primitiveUnits="userSpaceOnUse"
-              colorInterpolationFilters="sRGB"
-              x={0}
-              y={0}
-              width={map.width}
-              height={map.height}
-            >
-              <feImage
+          style={{ position: "absolute", width: 0, height: 0, pointerEvents: "none" }}
+        >
+          <defs>
+            {map && (
+              <filter
+                id={filterId}
+                filterUnits="userSpaceOnUse"
+                primitiveUnits="userSpaceOnUse"
+                colorInterpolationFilters="sRGB"
                 x={0}
                 y={0}
                 width={map.width}
                 height={map.height}
-                preserveAspectRatio="none"
-                href={map.dataUrl}
-                result="map"
-              />
-              {([1, 0.9, 0.8] as const).map((k, c) => (
-                <feDisplacementMap
-                  key={`d${c}`}
-                  in="SourceGraphic"
-                  in2="map"
-                  xChannelSelector="R"
-                  yChannelSelector="G"
-                  scale={map.scale * k}
-                  result={`d${c}`}
+              >
+                <feImage
+                  x={0}
+                  y={0}
+                  width={map.width}
+                  height={map.height}
+                  preserveAspectRatio="none"
+                  href={map.dataUrl}
+                  result="map"
                 />
-              ))}
-              {[0, 1, 2].map((c) => (
-                <feColorMatrix
-                  key={`c${c}`}
-                  in={`d${c}`}
-                  type="matrix"
-                  values={KEEP_CHANNEL[c]}
-                  result={`c${c}`}
-                />
-              ))}
-              <feBlend in="c0" in2="c1" mode="screen" result="rg" />
-              <feBlend in="rg" in2="c2" mode="screen" result="rgb" />
-              <feColorMatrix in="rgb" type="saturate" values="1.45" />
-            </filter>
-          )}
-        </defs>
-      </svg>
+                {([1, 0.9, 0.8] as const).map((k, c) => (
+                  <feDisplacementMap
+                    key={`d${c}`}
+                    in="SourceGraphic"
+                    in2="map"
+                    xChannelSelector="R"
+                    yChannelSelector="G"
+                    scale={map.scale * k}
+                    result={`d${c}`}
+                  />
+                ))}
+                {[0, 1, 2].map((c) => (
+                  <feColorMatrix
+                    key={`c${c}`}
+                    in={`d${c}`}
+                    type="matrix"
+                    values={KEEP_CHANNEL[c]}
+                    result={`c${c}`}
+                  />
+                ))}
+                <feBlend in="c0" in2="c1" mode="screen" result="rg" />
+                <feBlend in="rg" in2="c2" mode="screen" result="rgb" />
+                <feColorMatrix in="rgb" type="saturate" values="1.45" />
+              </filter>
+            )}
+          </defs>
+        </svg>
+      </div>
     </div>
   );
 }

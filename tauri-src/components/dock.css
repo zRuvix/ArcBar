@@ -63,8 +63,8 @@
 
 /* ---- Arcbar additions ---------------------------------------- */
 
-/* First open: hidden until Bar.tsx plays the opening (a small pill pops up in
-   the middle of the screen, then opens out to both ends). The opening is a
+/* First open: hidden until Bar.tsx plays the opening (the Start button pops
+   up in a small pill, then the bar opens out from it). The opening is a
    script animation, so nothing here may transition. */
 .dock-shell.is-out { opacity: 0; }
 .dock-shell.is-intro { transition: none; }
@@ -72,8 +72,41 @@
 /* Plain-CSS stand-ins for the Tailwind utilities in the original. */
 .lg-root {
   position: relative;
+  isolation: isolate;
+}
+/* Everything inside the glass is clipped to it; the shadows (below) aren't. */
+.lg-clip {
+  position: relative;
+  height: 100%;
   overflow: hidden;
   isolation: isolate;
+  border-radius: inherit;
+}
+
+/* The glass's drop shadow: a soft one at rest, deeper while hovered. Each is
+   drawn once on a layer of its own and the two crossfade, which the GPU does
+   alone; transitioning box-shadow itself repainted the whole glass, lens
+   filter and all, on every frame of the 0.7 s / 1.4 s change. */
+.lg-root::before,
+.lg-root::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  pointer-events: none;
+  will-change: opacity;
+  transition: opacity 1400ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.lg-root::before { box-shadow: 0 4px 14px rgba(0, 0, 0, 0.18), 0 1px 2px rgba(0, 0, 0, 0.14); }
+.lg-root::after { box-shadow: 0 8px 22px rgba(0, 0, 0, 0.22), 0 1px 3px rgba(0, 0, 0, 0.18); opacity: 0; }
+.lg-root:hover::before,
+.lg-root:hover::after { transition: opacity 700ms ease-out; }
+.lg-root:hover::before { opacity: 0; }
+.lg-root:hover::after { opacity: 1; }
+@media (prefers-reduced-motion: reduce) {
+  .lg-root::before,
+  .lg-root::after { transition: none; }
 }
 /* Glass layers, back to front: refracted desktop, tint, glow, rim. */
 .lg-backdrop,

@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { emitTo } from "@tauri-apps/api/event";
 import { openUrl } from "@tauri-apps/plugin-opener";
@@ -116,47 +117,69 @@ export function WeatherWidget({ demo }: WidgetProps) {
 /* ------------------------------------------------------------------ icons */
 
 /** The sky as a little picture: sun or moon, clouds, rain, snow, a bolt. Its
- *  parts drift gently (widgets.css). */
+ *  parts drift gently (widgets.css).
+ *
+ *  Each part is its own layer: the same 32-unit drawing, stacked, in a plain
+ *  element that carries the motion. Chromium only hands animations to the GPU
+ *  on HTML elements; on parts inside one SVG they re-style and re-paint the
+ *  icon on the main thread every frame, for as long as the widget is up. */
 function WeatherIcon({ sky, day }: { sky: Sky; day: boolean }) {
-  const orb = day ? (
-    <g className="wx-sun">
-      <circle cx="13" cy="13" r="5.2" fill="#ffd23f" />
-      {Array.from({ length: 8 }, (_, i) => (
-        <rect key={i} x="12.2" y="2.4" width="1.6" height="3.2" rx="0.8" fill="#ffd23f" transform={`rotate(${i * 45} 13 13)`} />
-      ))}
-    </g>
-  ) : (
-    <path className="wx-moon" d="M16.5 5.5a7 7 0 1 0 5 10.6A6 6 0 0 1 16.5 5.5z" fill="#f4f1de" />
+  const layer = (motion: string | null, art: ReactNode, key: string) => (
+    <span key={key} className={`wx-layer${motion ? ` ${motion}` : ""}`}>
+      <svg viewBox="0 0 32 32" width="34" height="34">
+        {art}
+      </svg>
+    </span>
   );
-  const cloud = (dark = false) => (
-    <path
-      className="wx-cloud"
-      d="M9 27h15.5a5 5 0 0 0 .6-10 7 7 0 0 0-13.4 2A4 4 0 0 0 9 27z"
-      fill={dark ? "#9aa5b4" : "#f5f7fa"}
-    />
-  );
+  const orb = day
+    ? layer(
+        "wx-sun",
+        <>
+          <circle cx="13" cy="13" r="5.2" fill="#ffd23f" />
+          {Array.from({ length: 8 }, (_, i) => (
+            <rect key={i} x="12.2" y="2.4" width="1.6" height="3.2" rx="0.8" fill="#ffd23f" transform={`rotate(${i * 45} 13 13)`} />
+          ))}
+        </>,
+        "orb",
+      )
+    : layer("wx-moon", <path d="M16.5 5.5a7 7 0 1 0 5 10.6A6 6 0 0 1 16.5 5.5z" fill="#f4f1de" />, "orb");
+  const cloud = (dark = false) =>
+    layer(
+      "wx-cloud",
+      <path d="M9 27h15.5a5 5 0 0 0 .6-10 7 7 0 0 0-13.4 2A4 4 0 0 0 9 27z" fill={dark ? "#9aa5b4" : "#f5f7fa"} />,
+      "cloud",
+    );
   return (
-    <svg className={`wx wx-${sky}`} viewBox="0 0 32 32" width="34" height="34" aria-hidden>
+    <span className={`wx wx-${sky}`} aria-hidden>
       {(sky === "clear" || sky === "partly") && orb}
       {sky !== "clear" && cloud(sky === "rain" || sky === "storm" || sky === "drizzle")}
-      {(sky === "rain" || sky === "drizzle") && (
-        <g className="wx-drops" stroke="#7cc6ff" strokeWidth="1.6" strokeLinecap="round">
-          <path d="M12 29.5v1.8M17 29.5v1.8M22 29.5v1.8" />
-        </g>
-      )}
-      {sky === "snow" && (
-        <g className="wx-drops" fill="#ffffff">
-          <circle cx="12" cy="30" r="1.1" />
-          <circle cx="17" cy="30.6" r="1.1" />
-          <circle cx="22" cy="30" r="1.1" />
-        </g>
-      )}
-      {sky === "storm" && <path className="wx-bolt" d="M17 24l-3.5 5h3l-1.5 3 5-5.5h-3l1.6-2.5z" fill="#ffd23f" />}
-      {sky === "fog" && (
-        <g stroke="#e6ebf1" strokeWidth="1.6" strokeLinecap="round">
-          <path d="M8 29.5h16M10 31.5h12" />
-        </g>
-      )}
-    </svg>
+      {(sky === "rain" || sky === "drizzle") &&
+        layer(
+          "wx-drops",
+          <g stroke="#7cc6ff" strokeWidth="1.6" strokeLinecap="round">
+            <path d="M12 29.5v1.8M17 29.5v1.8M22 29.5v1.8" />
+          </g>,
+          "drops",
+        )}
+      {sky === "snow" &&
+        layer(
+          "wx-drops",
+          <g fill="#ffffff">
+            <circle cx="12" cy="30" r="1.1" />
+            <circle cx="17" cy="30.6" r="1.1" />
+            <circle cx="22" cy="30" r="1.1" />
+          </g>,
+          "snow",
+        )}
+      {sky === "storm" && layer("wx-bolt", <path d="M17 24l-3.5 5h3l-1.5 3 5-5.5h-3l1.6-2.5z" fill="#ffd23f" />, "bolt")}
+      {sky === "fog" &&
+        layer(
+          null,
+          <g stroke="#e6ebf1" strokeWidth="1.6" strokeLinecap="round">
+            <path d="M8 29.5h16M10 31.5h12" />
+          </g>,
+          "fog",
+        )}
+    </span>
   );
 }

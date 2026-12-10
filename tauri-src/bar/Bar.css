@@ -441,6 +441,7 @@
   height: 6px;
   fill: var(--top);
 }
+.battery-tall-wave svg { display: block; width: 100%; height: 100%; }
 .battery-tall-wave--back {
   height: 7px;
   opacity: 0.45;
@@ -461,7 +462,9 @@
 .battery-tall-pct svg { flex: none; filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.3)); }
 
 /* Charging: the waves roll, each at its own pace. One step of the path is
-   half its width, so sliding by half loops without a seam. */
+   half its width, so sliding by half loops without a seam. They roll on the
+   GPU: the animated element is a plain one around each SVG (Battery.tsx);
+   on the SVG itself the battery repainted on the main thread every frame. */
 .is-charging .battery-tall-wave { animation: battery-wave 2.4s linear infinite; }
 .is-charging .battery-tall-wave--back { animation: battery-wave-back 3.6s linear infinite; }
 @keyframes battery-wave {

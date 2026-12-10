@@ -7,10 +7,92 @@ import { fileURLToPath } from "node:url";
 const host = process.env.TAURI_DEV_HOST;
 const simShim = (file: string) => fileURLToPath(new URL(`./tauri-src/sim/shims/${file}`, import.meta.url));
 
+/**
+ * Paces Glisse's two watch loops. While a lens bends marked content (the
+ * dock's wallpaper, LiquidGlass.tsx), Glisse checks every frame, forever,
+ * whether the glass has moved against what it bends (`ask`) and re-places the
+ * lens (`follow`). Each check reads layout and walks computed styles, and the
+ * loops keep the renderer awake at full refresh rate, which every Arcbar
+ * window shares (one renderer process). Nothing on screen changes from them
+ * unless something moved.
+ *
+ * Here they check every frame only for a second after something that can
+ * move a lens (a window resize, a transition or animation on a glass or on
+ * what it bends), and otherwise four times a second. Glisse's own resize
+ * observers still refit at once. Applied to the dev pre-bundle and to the
+ * build; if Glisse's code changes, this fails rather than quietly doing nothing.
+ */
+const PACE = `
+const __arcbarPace = (() => {
+  const IDLE_MS = 250;
+  const AWAKE_MS = 1000;
+  let awakeUntil = 0;
+  let last = 0;
+  const waiting = new Map();
+  const onFrame = (handle, entry) => {
+    clearTimeout(entry.timer);
+    entry.timer = 0;
+    entry.frame = requestAnimationFrame((time) => {
+      waiting.delete(handle);
+      entry.callback(time);
+    });
+  };
+  const wake = (event) => {
+    const target = event && event.target;
+    if (event && event.type !== "resize" && !(target instanceof Element && target.matches(".lg-glass, [data-glisse-backdrop]"))) return;
+    awakeUntil = performance.now() + AWAKE_MS;
+    for (const [handle, entry] of waiting) if (entry.timer) onFrame(handle, entry);
+  };
+  if (typeof window !== "undefined") {
+    for (const type of ["resize", "transitionrun", "animationstart"]) window.addEventListener(type, wake, { capture: true, passive: true });
+  }
+  return {
+    request(callback) {
+      const handle = ++last;
+      const entry = { callback, timer: 0, frame: 0 };
+      waiting.set(handle, entry);
+      if (performance.now() < awakeUntil) onFrame(handle, entry);
+      else entry.timer = setTimeout(() => onFrame(handle, entry), IDLE_MS);
+      return handle;
+    },
+    cancel(handle) {
+      const entry = waiting.get(handle);
+      if (!entry) return;
+      clearTimeout(entry.timer);
+      cancelAnimationFrame(entry.frame);
+      waiting.delete(handle);
+    },
+  };
+})();
+`;
+const PACED: [string, string, number][] = [
+  ["cancelAnimationFrame(asking)", "__arcbarPace.cancel(asking)", 2],
+  ["requestAnimationFrame(ask)", "__arcbarPace.request(ask)", 2],
+  ["requestAnimationFrame(follow)", "__arcbarPace.request(follow)", 2],
+];
+const glissePace = {
+  name: "arcbar-glisse-pace",
+  transform(code: string, id: string) {
+    if (!/[\\/]glisse[\\/]dist[\\/]index\.js$/.test(id.split("?")[0])) return null;
+    let out = code;
+    for (const [from, to, count] of PACED) {
+      const found = out.split(from).length - 1;
+      if (found !== count) {
+        throw new Error(`arcbar-glisse-pace: expected ${count} × "${from}" in glisse, found ${found}. Glisse changed; update PACED in vite.config.ts.`);
+      }
+      out = out.split(from).join(to);
+    }
+    const directive = /^\s*["']use client["'];?\s*/.exec(out)?.[0] ?? "";
+    return { code: directive + PACE + out.slice(directive.length), map: null };
+  },
+};
+
 // https://vite.dev/config/
 export default defineConfig(() => ({
   root: "tauri-src",
-  plugins: [react()],
+  plugins: [react(), glissePace],
+  // Dev serves Glisse pre-bundled, which the plugins above don't see.
+  optimizeDeps: { rolldownOptions: { plugins: [glissePace] } },
   // Browser preview at /sim answers the Tauri calls itself. Exact matches so
   // the shims can still import the real packages (`core.js`, not `core`).
   resolve: {

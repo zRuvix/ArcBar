@@ -491,18 +491,24 @@
   font-variant-numeric: tabular-nums;
 }
 .weather-range { font-size: 10.5px; font-weight: 600; opacity: 0.85; font-variant-numeric: tabular-nums; }
-.wx { flex: none; overflow: visible; }
-.wx-sun { transform-origin: 13px 13px; animation: wx-spin 24s linear infinite; }
+/* The icon's parts are stacked layers, each a 34px drawing on a 32-unit grid
+   (Weather.tsx), so the motion runs on the GPU. Distances are in that grid's
+   units as a share of the layer (1 unit = 1/32 of it), so they match the
+   drawing exactly: the sun turns about its centre at (13, 13). */
+.wx { position: relative; flex: none; width: 34px; height: 34px; }
+.wx-layer { position: absolute; inset: 0; }
+.wx-layer svg { display: block; overflow: visible; }
+.wx-sun { transform-origin: calc(13 / 32 * 100%) calc(13 / 32 * 100%); animation: wx-spin 24s linear infinite; }
 .wx-cloud { animation: wx-drift 6s ease-in-out infinite alternate; }
 .wx-moon { animation: wx-drift 7s ease-in-out infinite alternate; }
 .wx-drops { animation: wx-fall 1.2s linear infinite; }
 .wx-bolt { animation: wx-flash 3.6s ease-in-out infinite; }
 @keyframes wx-spin { to { rotate: 360deg; } }
-@keyframes wx-drift { to { translate: 1.5px 0; } }
+@keyframes wx-drift { to { translate: calc(1.5 / 32 * 100%) 0; } }
 @keyframes wx-fall {
-  from { translate: 0 -2px; opacity: 0; }
+  from { translate: 0 calc(-2 / 32 * 100%); opacity: 0; }
   40% { opacity: 1; }
-  to { translate: 0 2px; opacity: 0; }
+  to { translate: 0 calc(2 / 32 * 100%); opacity: 0; }
 }
 @keyframes wx-flash { 0%, 86%, 100% { opacity: 1; } 90% { opacity: 0.2; } 94% { opacity: 1; } 96% { opacity: 0.4; } }
 

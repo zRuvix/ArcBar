@@ -52,12 +52,18 @@ function TallBattery({
       aria-hidden
     >
       <span className="battery-tall-fill" style={{ height: `${level}%` }}>
-        <svg className="battery-tall-wave battery-tall-wave--back" viewBox="0 0 80 12" preserveAspectRatio="none">
-          <path d={WAVE} />
-        </svg>
-        <svg className="battery-tall-wave" viewBox="0 0 80 12" preserveAspectRatio="none">
-          <path d={WAVE} />
-        </svg>
+        {/* Each wave rolls in a plain element, not on its SVG: Chromium only
+            hands animations of HTML elements to the GPU (Bar.css). */}
+        <span className="battery-tall-wave battery-tall-wave--back">
+          <svg viewBox="0 0 80 12" preserveAspectRatio="none">
+            <path d={WAVE} />
+          </svg>
+        </span>
+        <span className="battery-tall-wave">
+          <svg viewBox="0 0 80 12" preserveAspectRatio="none">
+            <path d={WAVE} />
+          </svg>
+        </span>
       </span>
       <span className="battery-tall-pct">
         {charging ? (
