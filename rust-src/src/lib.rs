@@ -111,7 +111,10 @@ pub fn run() {
             system::open_task_manager,
             widgets::media::open_spotify,
             system::wallpaper::wallpaper_info,
-            system::wallpaper::wallpaper_image
+            system::wallpaper::wallpaper_image,
+            system::backdrop::backdrop_watch,
+            system::backdrop::backdrop_stop,
+            system::backdrop::backdrop_frame
         ])
         .setup(|app| {
             apps::install_foreground_hook(); // for the Start button toggle

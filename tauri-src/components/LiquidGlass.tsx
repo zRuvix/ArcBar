@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import type { CSSProperties, ReactNode } from "react";
 import { getCurrentWindow, primaryMonitor } from "@tauri-apps/api/window";
 import { Glass } from "glisse";
+import { onLivePicture, stopLive, watchLive, type LivePicture } from "../shared/liveBackdrop";
 import { useWallpaperState, wallpaperRect } from "../shared/wallpaper";
 import "./dock.css";
 
@@ -142,6 +143,7 @@ export function LiquidGlass({
   fallbackBackground = "rgba(0, 0, 0, 0.28)",
   onSettled,
   wallpaper = true,
+  live = false,
   frost = 0,
   children,
 }: {
@@ -155,6 +157,9 @@ export function LiquidGlass({
   onSettled?: () => void;
   /** Show the desktop wallpaper through the glass (default); false = the tint alone. */
   wallpaper?: boolean;
+  /** Live glass: bend what's really behind the window, apps included
+   *  (shared/liveBackdrop.ts), over the wallpaper. Only the bar can. */
+  live?: boolean;
   /** Frost the wallpaper behind the glass by this many px, as Glisse's
    *  regular glass does. 0 keeps it sharp. */
   frost?: number;
@@ -167,6 +172,26 @@ export function LiquidGlass({
   const [room, setRoom] = useState<Room | null>(null);
   const { wall: found, settled: wallSettled } = useWallpaperState();
   const wall = wallpaper ? found : null;
+  // Live glass: the picture of what's behind is drawn straight into this
+  // layer as it comes (`showLive`), not through React state.
+  const liveRef = useRef<HTMLDivElement | null>(null);
+  const picture = useRef<LivePicture | null>(null);
+  /** The backdrop layer's top-left on screen (physical px) and pixel ratio. */
+  const layerAt = useRef<{ x: number; y: number; sf: number } | null>(null);
+  const [hasLive, setHasLive] = useState(false);
+  const showLive = () => {
+    const el = liveRef.current;
+    const p = picture.current;
+    const at = layerAt.current;
+    if (!el) return;
+    if (!p || !at) {
+      el.style.backgroundImage = "";
+      return;
+    }
+    el.style.backgroundImage = `url(${p.url})`;
+    el.style.backgroundSize = `${p.area.w / at.sf}px ${p.area.h / at.sf}px`;
+    el.style.backgroundPosition = `${(p.area.x - at.x) / at.sf}px ${(p.area.y - at.y) / at.sf}px`;
+  };
 
   const { margin } = glassMetrics(size.height || 26);
 
@@ -196,10 +221,29 @@ export function LiquidGlass({
   void setMap;
   void room;
 
-  // Line the wallpaper up with the real desktop behind the window.
+  // Live glass on: pictures of what's behind arrive while this is mounted.
+  useEffect(() => {
+    if (!live) return;
+    const stop = onLivePicture((next) => {
+      picture.current = next;
+      setHasLive(next !== null);
+      showLive();
+    });
+    return () => {
+      stop();
+      stopLive();
+      picture.current = null;
+      setHasLive(false);
+    };
+  }, [live]);
+  // The live layer appears with the first picture: draw it in once it's there.
+  useEffect(showLive, [hasLive]);
+
+  // Line the wallpaper (and, with live glass, the watch) up with the real
+  // desktop behind the window.
   useEffect(() => {
     const el = glassRef.current;
-    if (!wall || !el) {
+    if ((!wall && !live) || !el) {
       setBackdrop(null);
       setRoom(null);
       return;
@@ -213,16 +257,32 @@ export function LiquidGlass({
         // Device px per CSS px, page zoom included (the bar's size zooms it),
         // so the wallpaper lines up at any bar size.
         const sf = window.devicePixelRatio || 1;
+        const off = pageOffset(el);
+        // Backdrop layer's top-left on screen, in physical pixels.
+        const lx = pos.x + (off.x - margin) * sf;
+        const ly = pos.y + (off.y - margin) * sf;
+        layerAt.current = { x: lx, y: ly, sf };
+        if (live) {
+          showLive();
+          const area = {
+            x: Math.round(lx),
+            y: Math.round(ly),
+            w: Math.round((el.offsetWidth + margin * 2) * sf),
+            h: Math.round((el.offsetHeight + margin * 2) * sf),
+          };
+          void watchLive(area, { x: pos.x, y: pos.y }, sf);
+        }
+        if (!wall) {
+          setBackdrop(null);
+          setRoom(null);
+          return;
+        }
         const r = wallpaperRect(wall, {
           x: mon.position.x,
           y: mon.position.y,
           w: mon.size.width,
           h: mon.size.height,
         });
-        const off = pageOffset(el);
-        // Backdrop layer's top-left on screen, in physical pixels.
-        const lx = pos.x + (off.x - margin) * sf;
-        const ly = pos.y + (off.y - margin) * sf;
         // Wallpaper actually drawn on this monitor, and the glass, on screen (physical px).
         const mx0 = mon.position.x;
         const my0 = mon.position.y;
@@ -261,9 +321,9 @@ export function LiquidGlass({
       window.removeEventListener("resize", place);
       unlisten.forEach((p) => p.then((f) => f()).catch(() => {}));
     };
-  }, [wall, margin, size.width, size.height]);
+  }, [wall, live, margin, size.width, size.height]);
 
-  const refracting = backdrop !== null;
+  const refracting = backdrop !== null || hasLive;
 
   const settledOnce = useRef(false);
   const onSettledRef = useRef(onSettled);
@@ -278,19 +338,22 @@ export function LiquidGlass({
   return (
     <div ref={glassRef} className={`lg-root ${className}`} style={{ borderRadius: radius }}>
       <div className="lg-clip">
-        {/* The desktop's wallpaper, where it really is behind the window,
-            marked for Glisse to bend (data-glisse-backdrop). */}
-        {refracting && (
+        {/* What's behind the window, marked for Glisse to bend
+            (data-glisse-backdrop): the desktop's wallpaper, where it really
+            is, and with live glass the real screen over it. */}
+        {(backdrop || live) && (
           <div
             aria-hidden="true"
             className="lg-backdrop"
             data-glisse-backdrop=""
             style={{
-              ...backdrop,
               inset: -margin,
               filter: `${frost ? `blur(${frost}px) ` : ""}saturate(1.2) brightness(1.04)`,
             }}
-          />
+          >
+            {backdrop && <div className="lg-backdrop-wall" style={backdrop} />}
+            {live && <div ref={liveRef} className="lg-backdrop-live" />}
+          </div>
         )}
         {/* Style tint (dock style: liquid, iOS, black…). */}
         <div aria-hidden="true" className="lg-tint" style={{ background: fallbackBackground }} />

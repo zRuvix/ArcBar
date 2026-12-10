@@ -156,6 +156,9 @@ export type Appearance = {
   start_icon: string;
   /** Widgets and their panels show the wallpaper behind them (plain glass when off). */
   widget_wallpaper: boolean;
+  /** Live glass: the bar's glass bends what's really behind it, apps included
+   *  (system/backdrop.rs); the bar is then left out of screen captures. */
+  live_glass: boolean;
   custom_theme: CustomTheme;
   /** "Using Arcbar" on your Discord profile (system/discord_rpc.rs). */
   discord_presence: boolean;
@@ -171,6 +174,7 @@ export const DEFAULT_APPEARANCE: Appearance = {
   app_gap: 8,
   start_icon: "classic",
   widget_wallpaper: true,
+  live_glass: true,
   custom_theme: { kind: "gradient", from: "#5e5ce6", to: "#ff375f", angle: 110, opacity: 70 },
   discord_presence: false,
 };

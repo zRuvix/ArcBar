@@ -154,6 +154,13 @@ export function AppearanceSettings({ look, setLook }: { look: Appearance; setLoo
                 on={look.widget_wallpaper}
                 onChange={(v) => setLook({ widget_wallpaper: v })}
               />
+              <Toggle
+                bare
+                label="Live glass"
+                hint="The bar's glass bends whatever is behind it, apps included. While on, the bar is left out of screenshots, recordings and screen sharing."
+                on={look.live_glass}
+                onChange={(v) => setLook({ live_glass: v })}
+              />
             </div>
           </Glass>
         </section>

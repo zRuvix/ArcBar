@@ -15,6 +15,7 @@ type Appearance = {
   app_gap: number;
   start_icon: string;
   widget_wallpaper: boolean;
+  live_glass: boolean;
   custom_theme: { kind: string; from: string; to: string; angle: number; opacity: number };
 };
 type Note = { order: number; aumid: string; app: string; icon: string | null; title: string; body: string; time: number };
@@ -115,6 +116,7 @@ function appearance(): Appearance {
     app_gap: 8,
     start_icon: "classic",
     widget_wallpaper: true,
+    live_glass: true,
     custom_theme: { kind: "gradient", from: "#5e5ce6", to: "#ff375f", angle: 110, opacity: 70 },
   };
 }
@@ -674,6 +676,7 @@ function applyAppearance(patch: Record<string, unknown>) {
   if (typeof patch.app_gap === "number") look.app_gap = Math.max(0, Math.min(20, patch.app_gap));
   if (typeof patch.start_icon === "string" && START_ICONS.has(patch.start_icon)) look.start_icon = patch.start_icon;
   if (typeof patch.widget_wallpaper === "boolean") look.widget_wallpaper = patch.widget_wallpaper;
+  if (typeof patch.live_glass === "boolean") look.live_glass = patch.live_glass;
   const theme = patch.custom_theme;
   if (theme && typeof theme === "object") {
     const custom = theme as Appearance["custom_theme"];

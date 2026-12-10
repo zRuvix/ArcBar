@@ -66,6 +66,10 @@ pub struct Appearance {
     /// Widgets on the bar and their panels show the desktop wallpaper behind
     /// them; off = plain tinted glass.
     pub widget_wallpaper: bool,
+    /// Live glass: the bar's glass bends what's really behind it, apps
+    /// included (system/backdrop.rs), instead of a copy of the wallpaper. The
+    /// bar is then left out of screen captures.
+    pub live_glass: bool,
     /// Your own theme (style "custom"): a solid colour or a gradient.
     pub custom_theme: CustomTheme,
     /// Show "Using Arcbar" on your Discord profile (system/discord_rpc.rs).
@@ -155,6 +159,7 @@ pub struct AppearancePatch {
     app_gap: Option<u32>,
     start_icon: Option<String>,
     widget_wallpaper: Option<bool>,
+    live_glass: Option<bool>,
     custom_theme: Option<CustomTheme>,
     discord_presence: Option<bool>,
 }
@@ -170,6 +175,7 @@ impl AppearancePatch {
         if let Some(gap) = self.app_gap { appearance.app_gap = Some(gap.min(MAX_APP_GAP)); }
         if let Some(icon) = self.start_icon.filter(|i| START_ICONS.contains(&i.as_str())) { appearance.start_icon = icon; }
         if let Some(on) = self.widget_wallpaper { appearance.widget_wallpaper = on; }
+        if let Some(on) = self.live_glass { appearance.live_glass = on; }
         if let Some(theme) = self.custom_theme.and_then(CustomTheme::checked) { appearance.custom_theme = theme; }
         if let Some(on) = self.discord_presence { appearance.discord_presence = on; }
     }
@@ -177,7 +183,7 @@ impl AppearancePatch {
 
 impl Default for Appearance {
     fn default() -> Self {
-        Appearance { style: "liquid".into(), accent: "#0a84ff".into(), app_tiles: true, own_panel: true, own_quick: true, own_toasts: false, app_spacing: "normal".into(), app_gap: Some(DEFAULT_APP_GAP), start_icon: "classic".into(), widget_wallpaper: true, custom_theme: CustomTheme::default(), discord_presence: false }
+        Appearance { style: "liquid".into(), accent: "#0a84ff".into(), app_tiles: true, own_panel: true, own_quick: true, own_toasts: false, app_spacing: "normal".into(), app_gap: Some(DEFAULT_APP_GAP), start_icon: "classic".into(), widget_wallpaper: true, live_glass: true, custom_theme: CustomTheme::default(), discord_presence: false }
     }
 }
 
@@ -242,6 +248,15 @@ mod tests {
         let other: AppearancePatch = serde_json::from_str(r##"{"accent":"#ff0000"}"##).unwrap();
         other.apply(&mut look);
         assert!(!look.widget_wallpaper);
+    }
+
+    #[test]
+    fn live_glass_is_on_for_old_files_and_can_be_turned_off() {
+        let old: Appearance = serde_json::from_str(r#"{"style":"frost"}"#).unwrap();
+        assert!(old.live_glass);
+        let mut look = Appearance::default();
+        serde_json::from_str::<AppearancePatch>(r#"{"live_glass":false}"#).unwrap().apply(&mut look);
+        assert!(!look.live_glass);
     }
 
     #[test]

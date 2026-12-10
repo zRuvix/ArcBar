@@ -9,6 +9,10 @@
 //! A live wallpaper (Lively, Wallpaper Engine…) draws over that image, so
 //! then we hand over nothing: the bar stays plainly see-through and the
 //! moving wallpaper shows through it.
+//!
+//! With live glass on (Settings › Appearance, backdrop.rs) the glass bends
+//! the real screen behind the bar instead, apps included; this image stays
+//! underneath, for any edge the screen copy doesn't reach.
 
 use std::time::UNIX_EPOCH;
 

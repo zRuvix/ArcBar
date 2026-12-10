@@ -1,6 +1,7 @@
 //! Windows system data and controls.
 
 pub(crate) mod autostart;
+pub(crate) mod backdrop;
 pub(crate) mod banner_store;
 pub(crate) mod banners;
 pub(crate) mod bluetooth;

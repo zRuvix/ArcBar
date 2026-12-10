@@ -3,6 +3,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { BarResize } from "./BarResize";
 import { LiquidGlass } from "../components/LiquidGlass";
 import { useAppearance, useEdge } from "../shared/hooks";
+import { onLivePicture } from "../shared/liveBackdrop";
 import { useWallpaperBackdrop } from "../shared/wallpaper";
 import { APPS_READY, AppsWidget, StartWidget, appsAnnounced } from "./Taskbar";
 import { WidgetLayout } from "./WidgetLayout";
@@ -76,6 +77,26 @@ export default function Bar() {
   // Played from script: the glass sets its own transitions inline, which
   // would override CSS ones.
   const stage = useRef<HTMLDivElement>(null);
+
+  // Live glass: the widgets' cut-outs (Bar.css) show the same picture of
+  // what's behind the bar as the glass, set straight on the stage as each one
+  // arrives; without one they fall back to the wallpaper.
+  useEffect(
+    () =>
+      onLivePicture((p) => {
+        const el = stage.current;
+        if (!el) return;
+        const names = ["--live-image", "--live-size", "--live-pos", "--live-repeat"];
+        if (!p) return names.forEach((name) => el.style.removeProperty(name));
+        const at = (v: number, from: number) => `${(v - from) / p.dpr}px`;
+        el.style.setProperty("--live-image", `url(${p.url})`);
+        el.style.setProperty("--live-size", `${p.area.w / p.dpr}px ${p.area.h / p.dpr}px`);
+        el.style.setProperty("--live-pos", `${at(p.area.x, p.origin.x)} ${at(p.area.y, p.origin.y)}`);
+        el.style.setProperty("--live-repeat", "no-repeat");
+      }),
+    [],
+  );
+
   useLayoutEffect(() => {
     const el = stage.current;
     const glass = el?.querySelector<HTMLElement>(".bar-glass");
@@ -208,6 +229,7 @@ export default function Bar() {
         frost={0.8}
         className="bar-glass"
         fallbackBackground="var(--slab)"
+        live={look.live_glass}
         onSettled={() => setGlassReady(true)}
       >
         <WidgetLayout>
