@@ -21,6 +21,11 @@ const simShim = (file: string) => fileURLToPath(new URL(`./tauri-src/sim/shims/$
  * what it bends), and otherwise four times a second. Glisse's own resize
  * observers still refit at once. Applied to the dev pre-bundle and to the
  * build; if Glisse's code changes, this fails rather than quietly doing nothing.
+ *
+ * The window events "arcbar-glisse-hold" and "arcbar-glisse-release" pause
+ * the checks and resume them: the bar's opening (Bar.tsx) clips the glass as
+ * it opens, and a check meanwhile would see the lens stick out of what it
+ * bends and let go of it.
  */
 const PACE = `
 const __arcbarPace = (() => {
@@ -28,11 +33,14 @@ const __arcbarPace = (() => {
   const AWAKE_MS = 1000;
   let awakeUntil = 0;
   let last = 0;
+  let held = false;
   const waiting = new Map();
   const onFrame = (handle, entry) => {
     clearTimeout(entry.timer);
     entry.timer = 0;
     entry.frame = requestAnimationFrame((time) => {
+      entry.frame = 0;
+      if (held) return;
       waiting.delete(handle);
       entry.callback(time);
     });
@@ -45,6 +53,11 @@ const __arcbarPace = (() => {
   };
   if (typeof window !== "undefined") {
     for (const type of ["resize", "transitionrun", "animationstart"]) window.addEventListener(type, wake, { capture: true, passive: true });
+    window.addEventListener("arcbar-glisse-hold", () => { held = true; });
+    window.addEventListener("arcbar-glisse-release", () => {
+      held = false;
+      for (const [handle, entry] of waiting) if (!entry.frame) onFrame(handle, entry);
+    });
   }
   return {
     request(callback) {
@@ -70,8 +83,11 @@ const PACED: [string, string, number][] = [
   ["requestAnimationFrame(ask)", "__arcbarPace.request(ask)", 2],
   ["requestAnimationFrame(follow)", "__arcbarPace.request(follow)", 2],
 ];
+// Named after its code: Vite keeps the dev pre-bundle until its config
+// changes, and an edit to PACE alone wouldn't count.
+const hashOf = (text: string) => [...text].reduce((h, c) => (Math.imul(h, 31) + c.charCodeAt(0)) | 0, 0).toString(36);
 const glissePace = {
-  name: "arcbar-glisse-pace",
+  name: `arcbar-glisse-pace-${hashOf(PACE + JSON.stringify(PACED))}`,
   transform(code: string, id: string) {
     if (!/[\\/]glisse[\\/]dist[\\/]index\.js$/.test(id.split("?")[0])) return null;
     let out = code;

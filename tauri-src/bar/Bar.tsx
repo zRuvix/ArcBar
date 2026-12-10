@@ -11,11 +11,9 @@ import "./Bar.css";
 import "./themes.css";
 import "../../widgets/widgets.css";
 
-/** The opening's length (ms): the pop takes the first quarter, opening out the rest. */
+/** The opening's length (ms): the pop takes the first quarter, opening out the
+ *  rest. Bar.css starts the apps and widgets settling in at 1.5 s, as it ends. */
 const INTRO_MS = 1800;
-/** When the real bar starts fading in over the opening's stand-in (ms).
- *  Bar.css starts the apps and widgets settling in from here. */
-const GLASS_IN_MS = 1450;
 /** The opening never waits longer than this (ms) for the apps and the glass. */
 const READY_CAP_MS = 1500;
 
@@ -65,18 +63,18 @@ export default function Bar() {
     return () => window.clearTimeout(id);
   }, [shown]);
 
-  // The opening: the Start button pops up in a snug pill in the middle of the
-  // screen, then the bar opens out to both ends at once while the button
-  // glides to its place, and the real bar fades in over it.
+  // The opening: a drop of the bar's own liquid glass springs up in the middle
+  // of the screen with the Start button in it, then opens out to both ends at
+  // once while the button glides to its place. No fade, no stand-in: it's the
+  // real glass, lens and all, from the first frame.
   //
-  // The real bar is far too heavy to animate frame by frame (the refraction
-  // filter, blurred widget cells, masks, shadows), so a stand-in plays the
-  // motion: one plain element in the theme's tint and the glass's shape, with
-  // nothing to filter, so revealing it costs next to nothing. A clip, not a
-  // stretch, so its rounded ends never deform. The real bar is drawn once and
-  // only fades in (opacity, done on the GPU) once the stand-in is open.
-  // Played from script: the glass sets its own transitions inline, which
-  // would override CSS ones.
+  // The glass is clipped to the pill as it opens (a clip, not a stretch, so
+  // its rounded ends never deform), and the layers drawing its shadows
+  // (dock.css) are the pill's size meanwhile, so the shadow wraps the pill
+  // all round. Glisse's checks pause meanwhile
+  // (vite.config.ts): seeing the clip, they'd let go of the lens. Played from
+  // script: the glass sets its own transitions inline, which would override
+  // CSS ones.
   const stage = useRef<HTMLDivElement>(null);
 
   // Live glass: the widgets' cut-outs (Bar.css) show the same picture of
@@ -101,7 +99,8 @@ export default function Bar() {
   useLayoutEffect(() => {
     const el = stage.current;
     const glass = el?.querySelector<HTMLElement>(".bar-glass");
-    if (!shown || !el || !glass) return;
+    const body = glass?.querySelector<HTMLElement>(".lg-clip");
+    if (!shown || !el || !glass || !body) return;
     const s = el.getBoundingClientRect();
     const g = glass.getBoundingClientRect();
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -111,34 +110,19 @@ export default function Bar() {
       return () => fade.cancel();
     }
 
-    const radius = Math.min(parseFloat(getComputedStyle(glass).borderTopLeftRadius) || 22, g.height / 2);
-    const shape = document.createElement("div");
-    shape.className = "intro-shape";
-    shape.setAttribute("aria-hidden", "true");
-    Object.assign(shape.style, {
-      left: `${g.left - s.left}px`,
-      top: `${g.top - s.top}px`,
-      width: `${g.width}px`,
-      height: `${g.height}px`,
-      borderRadius: `${radius}px`,
-    });
-    // First in the stage, so the real bar draws over it as it fades in.
-    el.prepend(shape);
-
     // The pill, in the middle of the bar: a snug rounded cap around the Start
     // button (the glass's own inset all round), or the glass's rounded ends
     // put together if there's no button.
+    const radius = Math.min(parseFloat(getComputedStyle(glass).borderTopLeftRadius) || 22, g.height / 2);
     const start = glass.querySelector<HTMLElement>(".tile.start");
     const b = start?.getBoundingClientRect();
     const cap = b && b.width > 0 ? b.width + Math.max(0, g.height - b.height) : radius * 2;
     const side = Math.max(0, (g.width - cap) / 2);
-    const pill = `inset(0px ${side}px 0px ${side}px round ${radius}px)`;
-    const open = `inset(0px 0px 0px 0px round ${radius}px)`;
 
     // A copy of the Start button pops up in the pill, in the middle, then
     // rides the pill's left edge out to its own place as the bar opens (the
     // same easing and timing, so it keeps the same inset from that edge all
-    // the way). It stays until the real bar, and its own button, has faded in.
+    // the way), landing on the real one just as the glass reveals it.
     let ghost: HTMLElement | null = null;
     // From its own place to the middle of the bar.
     const toMiddle = b ? g.left + g.width / 2 - (b.left + b.width / 2) : 0;
@@ -157,26 +141,29 @@ export default function Bar() {
     }
 
     const popMs = INTRO_MS * 0.25;
-    const popTiming = { duration: popMs, easing: "cubic-bezier(0.34, 1.35, 0.64, 1)", fill: "both" } as const;
+    // A spring: up from a small drop, softly overshooting.
+    const popTiming = { duration: popMs, easing: "cubic-bezier(0.34, 1.35, 0.64, 1)" };
     const openTiming = { delay: popMs, duration: INTRO_MS - popMs, easing: "cubic-bezier(0.65, 0, 0.35, 1)" };
-    const animations = [
-      // Pop: the pill and the Start button in it spring up in the middle,
-      // softly overshooting…
-      shape.animate(
+    // The pill from the first frame until it has opened: the glass clipped to
+    // it, the shadows' layers sized to it.
+    const inset = (px: number) => `inset(0px ${px}px 0px ${px}px round ${radius}px)`;
+    const shadow = (pseudoElement: string) =>
+      glass.animate(
         [
-          { transform: "scale(0.55)", opacity: 0 },
-          { transform: "scale(1)", opacity: 1 },
+          { left: `${side}px`, right: `${side}px` },
+          { left: "0px", right: "0px" },
         ],
-        popTiming,
-      ),
+        { ...openTiming, fill: "backwards", pseudoElement },
+      );
+    window.dispatchEvent(new Event("arcbar-glisse-hold"));
+    const animations = [
+      // Pop: the glass and the Start button in it spring up in the middle…
+      glass.animate([{ transform: "scale(0.2)" }, { transform: "scale(1)" }], { ...popTiming, fill: "backwards" }),
       ...(ghost
         ? [
             ghost.animate(
-              [
-                { transform: `translateX(${toMiddle}px) scale(0.55)`, opacity: 0 },
-                { transform: `translateX(${toMiddle}px) scale(1)`, opacity: 1 },
-              ],
-              popTiming,
+              [{ transform: `translateX(${toMiddle}px) scale(0.2)` }, { transform: `translateX(${toMiddle}px) scale(1)` }],
+              { ...popTiming, fill: "both" },
             ),
             // (Forwards only: while it waits, the pop above holds it.)
             ghost.animate([{ transform: `translateX(${toMiddle}px)` }, { transform: "translateX(0px)" }], {
@@ -185,31 +172,20 @@ export default function Bar() {
             }),
           ]
         : []),
-      // …then the bar opens out to both ends at once: eases out, glides, settles.
-      shape.animate([{ clipPath: pill }, { clipPath: open }], { ...openTiming, fill: "both" }),
-      // The real bar fades in over the stand-in as it finishes opening…
-      glass.animate([{ opacity: 0 }, { opacity: 1 }], {
-        delay: GLASS_IN_MS,
-        duration: 420,
-        easing: "ease-out",
-        fill: "backwards",
-      }),
-      // …and the stand-in goes once the bar covers it.
-      shape.animate([{ opacity: 1 }, { opacity: 0 }], {
-        delay: GLASS_IN_MS + 420,
-        duration: 200,
-        fill: "forwards",
-      }),
+      // …then it opens out to both ends at once: eases out, glides, settles.
+      body.animate([{ clipPath: inset(side) }, { clipPath: inset(0) }], { ...openTiming, fill: "backwards" }),
+      shadow("::before"),
+      shadow("::after"),
     ];
-    glass.style.willChange = "opacity";
+    glass.style.willChange = "transform";
     let alive = true;
     const finish = () => {
       if (!alive) return;
       alive = false;
       animations.forEach((a) => a.cancel());
-      shape.remove();
       ghost?.remove();
       glass.style.willChange = "";
+      window.dispatchEvent(new Event("arcbar-glisse-release"));
     };
     Promise.all(animations.map((a) => a.finished)).then(finish, finish);
     return finish;
