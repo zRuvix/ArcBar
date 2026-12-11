@@ -1006,6 +1006,12 @@
 .wm-form-hint { margin: 0; font-size: 12px; line-height: 1.4; color: var(--s-dim); }
 .wm-form-hint.is-problem { color: #ff8a80; }
 .wm-form-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 8px; }
+/* Cleaner's project folders (WidgetMarket.tsx). */
+.wm-folders { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.wm-folders li { display: flex; align-items: center; gap: 8px; padding: 4px 4px 4px 10px; border-radius: 8px; background: rgba(255, 255, 255, 0.06); font-size: 13px; }
+.wm-folders span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wm-folder-add { display: flex; gap: 8px; }
+.wm-folder-add > :first-child { flex: 1; }
 
 /* The version, at the foot of the sidebar (Settings.tsx AppVersion). */
 .s-version {

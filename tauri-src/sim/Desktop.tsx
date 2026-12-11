@@ -15,7 +15,7 @@ import {
 } from "./backend";
 import "./Desktop.css";
 
-const LABELS = ["bar", "settings", "menu", "today", "quick", "spotify", "ai-limits", "toasts", "tip"];
+const LABELS = ["bar", "settings", "menu", "today", "quick", "spotify", "ai-limits", "cleaner", "toasts", "tip"];
 
 function useSim() {
   const [snap, setSnap] = useState(snapshot);

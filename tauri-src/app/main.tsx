@@ -39,6 +39,7 @@ const roots = new Map<string, () => Promise<{ default: React.ComponentType }>>([
   ["tip", () => import("../panels/tip/Tip")],
   ["spotify", () => import("../../widgets/panels/SpotifyPanel")],
   ["ai-limits", () => import("../../widgets/panels/AiLimitsPanel")],
+  ["cleaner", () => import("../../widgets/panels/CleanerPanel")],
 ]);
 
 // Arcbar's own tooltips everywhere. The bar has no room to draw one, so its

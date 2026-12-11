@@ -638,7 +638,65 @@
 .gh-day.is-today { animation: gh-today 2.4s ease-in-out infinite; }
 @keyframes gh-today { 50% { opacity: 0.55; } }
 
+/* ------------------------------------------------------------- cleaner */
+/* widgets/builtin/Cleaner.tsx: a broom and how much can go. Its panel:
+   widgets/panels/CleanerPanel.tsx. */
+.cleaner-widget { gap: 9px; padding: 0 14px 0 12px; }
+.cleaner-mark { flex: none; color: var(--ink); filter: drop-shadow(0 1px 1.5px rgba(0, 0, 0, 0.3)); }
+.cleaner-widget-text { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; line-height: 1; }
+.cleaner-widget-text b { font-size: 17px; font-weight: 700; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.cleaner-widget-text small { font-size: 10.5px; font-weight: 600; opacity: 0.8; }
+.cleaner-widget.is-clean .cleaner-mark { --cleaner-spark: #6fe38b; }
+/* Looking: the spark twinkles. */
+.cleaner-widget.is-scanning .cleaner-mark path:last-child { animation: cleaner-twinkle 0.9s ease-in-out infinite alternate; transform-origin: 19.5px 10px; }
+@keyframes cleaner-twinkle { to { opacity: 0.25; } }
+
+.cleaner-panel { width: 372px; }
+.cleaner-summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 52px;
+  margin-bottom: 10px;
+  padding: 8px 10px 8px 12px;
+  border-radius: 12px;
+  background: var(--pane);
+}
+.cleaner-total { display: flex; flex: 1; align-items: baseline; gap: 8px; min-width: 0; }
+.cleaner-total b { font-size: 24px; font-weight: 750; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
+.cleaner-total span { color: var(--ink-dim); font-size: 12px; white-space: nowrap; }
+.cleaner-summary.is-confirming { flex-direction: column; align-items: stretch; gap: 8px; }
+.cleaner-summary.is-confirming p { margin: 0; font-size: 12.5px; line-height: 1.4; }
+.cleaner-result { margin-bottom: 10px; color: var(--ink); }
+.widget-panel-note.is-problem { color: #ff8a80; margin-bottom: 10px; }
+.cleaner-group { display: grid; gap: 2px; margin-bottom: 8px; padding: 4px; border-radius: 12px; background: var(--pane); }
+.cleaner-group:has(.cleaner-group-head) { padding-top: 8px; }
+.cleaner-group .widget-panel-note { padding: 2px 4px 6px; }
+.cleaner-group-head { display: flex; align-items: center; gap: 8px; padding: 0 4px 4px; }
+.cleaner-group-head h2 { flex: 1; margin: 0; font-size: 12px; font-weight: 700; letter-spacing: 0.02em; text-transform: none; color: var(--ink-dim); }
+.cleaner-add { flex: none; }
+.cleaner-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 4px;
+  border-radius: 8px;
+  font-size: 13px;
+  cursor: pointer;
+  transition: background-color 0.15s var(--ease);
+}
+.cleaner-row:hover { background: rgba(255, 255, 255, 0.06); }
+.cleaner-row-name { display: flex; flex-direction: column; min-width: 0; line-height: 1.25; }
+.cleaner-row-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cleaner-row-name small { color: var(--ink-dim); font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cleaner-size { color: var(--ink-dim); font-size: 12px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.cleaner-go { flex: none; min-width: 72px; }
+.cleaner-actions { display: flex; justify-content: flex-end; gap: 8px; }
+.cleaner-delete { --accent: #ff453a; --focus: #ff453a; }
+
 @media (prefers-reduced-motion: reduce) {
   .wx-sun, .wx-cloud, .wx-moon, .wx-drops, .wx-bolt,
-  .bc-bolt, .recent-app, .gh-day.is-today { animation: none; }
+  .bc-bolt, .recent-app, .gh-day.is-today,
+  .cleaner-widget.is-scanning .cleaner-mark path:last-child { animation: none; }
 }

@@ -23,10 +23,10 @@ struct FlyoutState {
 }
 
 static FLYOUTS: std::sync::Mutex<Vec<(&'static str, FlyoutState)>> = std::sync::Mutex::new(Vec::new());
-const FLYOUT_LABELS: [&str; 4] = ["today", "quick", "spotify", "ai-limits"];
+const FLYOUT_LABELS: [&str; 5] = ["today", "quick", "spotify", "ai-limits", "cleaner"];
 /// Widget panels scale with the bar (Settings › Dock › Size): a smaller bar
 /// opens smaller panels, drawn the same, just zoomed like the bar's page.
-pub(crate) const SCALED_PANELS: [&str; 2] = ["spotify", "ai-limits"];
+pub(crate) const SCALED_PANELS: [&str; 3] = ["spotify", "ai-limits", "cleaner"];
 
 /// How much a flyout is zoomed: the bar's zoom for widget panels, else none.
 pub(crate) fn panel_zoom(label: &str) -> f64 {

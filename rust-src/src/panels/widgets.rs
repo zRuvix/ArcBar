@@ -7,6 +7,7 @@ use tauri::AppHandle;
 pub(crate) enum WidgetPanel {
     Spotify,
     AiLimits,
+    Cleaner,
 }
 
 impl WidgetPanel {
@@ -14,6 +15,7 @@ impl WidgetPanel {
         match self {
             Self::Spotify => ("spotify", "spotify-opened"),
             Self::AiLimits => ("ai-limits", "ai-limits-opened"),
+            Self::Cleaner => ("cleaner", "cleaner-opened"),
         }
     }
 }
@@ -26,7 +28,7 @@ pub(crate) async fn toggle_widget_panel(
 ) -> Result<(), &'static str> {
     let (label, event) = panel.window();
     match panel {
-        WidgetPanel::Spotify => toggle_flyout(&app, label, event),
+        WidgetPanel::Spotify | WidgetPanel::Cleaner => toggle_flyout(&app, label, event),
         WidgetPanel::AiLimits => {
             let provider = provider.ok_or("Choose an AI limits widget.")?;
             toggle_flyout_selection(&app, label, event, Some(provider.id()));

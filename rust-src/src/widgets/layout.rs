@@ -22,6 +22,8 @@ const WIDGET_KINDS: &[&str] = &[
     "flip-clock", "flip-clock-date", "condensed-clock", "condensed-clock-date",
     "serif-clock", "serif-clock-date", "mono-clock", "mono-clock-date",
     "handwritten-clock", "handwritten-clock-date",
+    // widgets/builtin/Cleaner.tsx: temp files and dev-tool junk.
+    "cleaner",
 ];
 const LIMIT_WIDGETS: [&str; 4] = ["claude-limits", "codex-limits", "grok-limits", "antigravity-limits"];
 /// Items on the bar by default, in their default order at the right end.

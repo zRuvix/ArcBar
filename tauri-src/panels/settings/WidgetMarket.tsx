@@ -3,6 +3,7 @@ import { invoke, isTauri } from "@tauri-apps/api/core";
 import { ArrowDown2, Category, Clock, Cpu, Headphones, MagicStar, Puzzle, Setting2, Timer } from "reicon-react";
 import { Button, Combobox, Glass, Input, Modal, SearchField } from "glisse";
 import { GITHUB_USER, githubUsername, usePref, WEATHER_PLACE, type Place } from "../../../widgets/prefs";
+import { CLEANER_ROOTS } from "../../../widgets/cleaner";
 import { SectionHead } from "./AppearanceSettings";
 import { builtinWidgets, type WidgetCategory, type WidgetDefinition } from "../../../widgets/catalog";
 import { CATEGORIES } from "../../../widgets/categories";
@@ -273,6 +274,7 @@ export function WidgetMarket({
 const WIDGET_SETTINGS: Record<string, { title: string; Form: (props: { onDone: () => void }) => ReactElement }> = {
   weather: { title: "Weather", Form: WeatherForm },
   github: { title: "GitHub activity", Form: GitHubForm },
+  cleaner: { title: "Cleaner", Form: CleanerForm },
 };
 
 /** A widget's settings, in a glass popup over the page. */
@@ -417,6 +419,78 @@ function GitHubForm({ onDone }: { onDone: () => void }) {
         <Button onClick={onDone}>Cancel</Button>
         <Button variant="filled" type="submit">
           Save
+        </Button>
+      </div>
+    </form>
+  );
+}
+
+/** Where Cleaner looks for project build folders (node_modules, target,
+ *  Python caches): pick folders, or paste a path. */
+function CleanerForm({ onDone }: { onDone: () => void }) {
+  const [roots, setRoots] = usePref<string[]>(CLEANER_ROOTS, []);
+  const [draft, setDraft] = useState<string[]>(roots);
+  const [text, setText] = useState("");
+  const [problem, setProblem] = useState("");
+  const add = (folder: string) => {
+    const path = folder.trim().replace(/[\\/]+$/, "");
+    if (!/^[a-z]:\\|^\\\\/i.test(path + "\\")) return setProblem("Use a full path, like D:\\Projects.");
+    if (draft.some((r) => r.toLowerCase() === path.toLowerCase())) return setProblem("That folder is already on the list.");
+    if (/^[a-z]:$/i.test(path)) return setProblem("Pick a folder, not a whole drive: looking through a drive takes very long.");
+    setDraft([...draft, path]);
+    setText("");
+    setProblem("");
+  };
+  return (
+    <form
+      className="wm-form"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (text.trim()) return add(text);
+        setRoots(draft.length ? draft : null);
+        onDone();
+      }}
+    >
+      <span className="wm-form-label">Project folders</span>
+      {draft.length ? (
+        <ul className="wm-folders">
+          {draft.map((folder) => (
+            <li key={folder}>
+              <span title={folder}>{folder}</span>
+              <Button size="sm" aria-label={`Remove ${folder}`} onClick={() => setDraft(draft.filter((r) => r !== folder))}>
+                Remove
+              </Button>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="wm-form-hint">None yet. Cleaner still finds temp files and tool caches.</p>
+      )}
+      <div className="wm-folder-add">
+        <Input
+          aria-label="Folder path"
+          placeholder="Paste a folder path"
+          spellCheck={false}
+          value={text}
+          onValueChange={(v) => {
+            setText(v);
+            setProblem("");
+          }}
+        />
+        <Button
+          disabled={!isTauri()}
+          onClick={() => void invoke<string | null>("cleaner_pick_folder").then((folder) => folder && add(folder)).catch(() => {})}
+        >
+          Browse…
+        </Button>
+      </div>
+      <p className={`wm-form-hint${problem ? " is-problem" : ""}`} role={problem ? "alert" : undefined}>
+        {problem || "Cleaner looks inside these for node_modules next to package.json, target next to Cargo.toml, and Python caches."}
+      </p>
+      <div className="wm-form-actions">
+        <Button onClick={onDone}>Cancel</Button>
+        <Button variant="filled" type="submit">
+          {text.trim() ? "Add" : "Save"}
         </Button>
       </div>
     </form>

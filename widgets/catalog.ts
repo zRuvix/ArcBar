@@ -3,6 +3,7 @@ import { LIMIT_PROVIDERS, isLimitProvider } from "./aiLimits";
 import { AiLimitWidget } from "./builtin/AiLimits";
 import { BatteryWidget } from "./builtin/Battery";
 import { BatteryClearWidget } from "./builtin/BatteryClear";
+import { CleanerWidget } from "./builtin/Cleaner";
 import { ClockWidget } from "./builtin/Clock";
 import { MORE_CLOCKS } from "./builtin/Clocks";
 import { ControlButton } from "./builtin/ControlButton";
@@ -41,6 +42,7 @@ export const builtinWidgets: readonly BuiltinWidget[] = [
   { id: "weather", name: "Weather", description: "The weather now, on a sky of its own. Set the place in Settings › Widgets.", category: "productivity", view: WeatherWidget },
   { id: "github", name: "GitHub activity", description: "Your last 18 weeks of contributions, a dot a day. Set your username in Settings › Widgets.", category: "productivity", view: GitHubWidget },
   { id: "battery-clear", name: "Battery (clear)", description: "The battery level standing right on the bar, with no tile behind it.", category: "system", view: BatteryClearWidget },
+  { id: "cleaner", name: "Cleaner", description: "Temp files and Node.js, Python and Rust junk: caches and old build folders. Click to review and clean. Pick project folders in Settings › Widgets.", category: "system", view: CleanerWidget },
   { id: "recent-apps", name: "Recent apps", description: "The apps you used last, closed ones too. Click one to open it again.", category: "system", view: RecentAppsWidget },
   ...Object.keys(LIMIT_PROVIDERS).filter(isLimitProvider).map((provider) => {
     const { label } = LIMIT_PROVIDERS[provider];

@@ -77,7 +77,7 @@ struct Popup {
     state: Mutex<State>,
 }
 
-static POPUPS: [Popup; 7] = [
+static POPUPS: [Popup; 8] = [
     Popup::new("menu", menu::create_popup_menu, 1),
     Popup::new(
         "today",
@@ -97,6 +97,11 @@ static POPUPS: [Popup; 7] = [
     Popup::new(
         "ai-limits",
         |app| flyout::create_flyout(app, "ai-limits", "Arcbar AI limits"),
+        1,
+    ),
+    Popup::new(
+        "cleaner",
+        |app| flyout::create_flyout(app, "cleaner", "Arcbar Cleaner"),
         1,
     ),
     Popup::new("toasts", toasts::create, toasts::STACK_SIZE),

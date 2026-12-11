@@ -1,5 +1,6 @@
 //! Widget library, placement, and cross-window commands.
 
+pub(crate) mod cleaner;
 pub(crate) mod layout;
 pub(crate) mod limits;
 pub(crate) mod manifest;

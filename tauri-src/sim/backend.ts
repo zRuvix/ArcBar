@@ -1,5 +1,6 @@
 import { icons } from "./icons";
 import { desktopWallpaper } from "./wallpaper";
+import { SAMPLE_REPORT, type CleanerReport } from "../../widgets/cleaner";
 
 type Edge = "top" | "bottom";
 type Zone = "left" | "center" | "right";
@@ -52,6 +53,7 @@ const SHIPPED = new Set([
   "serif-clock", "serif-clock-date", "mono-clock", "mono-clock-date",
   "handwritten-clock", "handwritten-clock-date",
   "claude-limits", "codex-limits", "grok-limits", "antigravity-limits",
+  "cleaner",
 ]);
 const THEMES = new Set(["liquid", "black", "frost", "tinted", "ocean", "aurora", "ember", "custom"]);
 const START_ICONS = new Set([
@@ -61,10 +63,10 @@ const START_ICONS = new Set([
   "circuit-board", "hypnotic-ink", "sweetheart", "magma-flow", "cloud-nine", "prism-stripe",
   "pixel-quest", "blueprint", "terrazzo", "liquid-chrome", "alpine-ink", "racing-club", "custom",
 ]);
-const FLYOUTS = ["today", "quick", "spotify", "ai-limits"];
-const POPUPS = new Set(["menu", "today", "quick", "spotify", "ai-limits", "toasts", "tip"]);
-const SCALED = new Set(["spotify", "ai-limits"]);
-const LABELS = ["bar", "settings", "menu", "today", "quick", "spotify", "ai-limits", "toasts", "tip"];
+const FLYOUTS = ["today", "quick", "spotify", "ai-limits", "cleaner"];
+const POPUPS = new Set(["menu", "today", "quick", "spotify", "ai-limits", "cleaner", "toasts", "tip"]);
+const SCALED = new Set(["spotify", "ai-limits", "cleaner"]);
+const LABELS = ["bar", "settings", "menu", "today", "quick", "spotify", "ai-limits", "cleaner", "toasts", "tip"];
 const SETTINGS_HWND = 1;
 const SAVE_KEY = "arcbar.sim.v1";
 
@@ -197,6 +199,11 @@ const tracks = [
 let track = 0;
 let playing = true;
 const limits = new Map<string, ReturnType<typeof limitSnapshot>>();
+/** Cleaner (widgets/cleaner.ts): a made-up scan, emptied as it's cleaned.
+ *  Read at call time: widgets/cleaner.ts imports this module (through the
+ *  Tauri shim), so its sample may not exist yet while this one loads. */
+let cleanerSim: CleanerReport | null = null;
+const cleanerReport = () => (cleanerSim ??= SAMPLE_REPORT);
 const notes: Note[] = [
   note("MSEdge", "Microsoft Edge", icons.edge, "Design review", "The dock sim is ready to click through.", 12),
   note("com.squirrel.Discord", "Discord", icons.discord, "3 new messages", "in #dock-feedback", 46),
@@ -247,6 +254,7 @@ const windows: Record<string, Win> = {
   quick: blankWindow(360, 640),
   spotify: blankWindow(380, 280),
   "ai-limits": blankWindow(380, 360),
+  cleaner: blankWindow(380, 520),
   toasts: blankWindow(360, 80),
   tip: { ...blankWindow(160, 48), pointer: false },
 };
@@ -1022,7 +1030,7 @@ async function handle(call: Call): Promise<unknown> {
     case "fit_widget_panel":
     case "dismiss_widget_panel": {
       const panel = text(call.args.panel);
-      if (panel !== "spotify" && panel !== "ai-limits") return null;
+      if (panel !== "spotify" && panel !== "ai-limits" && panel !== "cleaner") return null;
       if (cmd === "dismiss_widget_panel") {
         dismiss(panel);
         return null;
@@ -1146,6 +1154,22 @@ async function handle(call: Call): Promise<unknown> {
       return stats();
     case "net_speed":
       return speed();
+    case "cleaner_scan":
+      cleanerSim = { ...cleanerReport(), checkedAt: Date.now(), roots: Array.isArray(call.args.roots) ? (call.args.roots as string[]) : [] };
+      emit("cleaner-updated", null);
+      return cleanerSim;
+    case "cleaner_last":
+      return cleanerReport();
+    case "cleaner_clean": {
+      const ids = new Set(Array.isArray(call.args.ids) ? (call.args.ids as string[]) : []);
+      const before = cleanerReport();
+      const freed = before.items.filter((i) => ids.has(i.id)).reduce((sum, i) => sum + i.bytes, 0);
+      cleanerSim = { ...before, checkedAt: Date.now(), items: before.items.filter((i) => !ids.has(i.id)) };
+      emit("cleaner-updated", null);
+      return { freed, skipped: ids.size ? 3 : 0, report: cleanerSim };
+    }
+    case "cleaner_pick_folder":
+      return "D:\\Projects";
     case "get_ai_limit": {
       const provider = text(call.args.provider);
       if (!limits.has(provider) || flag(call.args.refresh)) {

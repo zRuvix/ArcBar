@@ -7,10 +7,10 @@ import { PanelSurface } from "../../components/PanelSurface";
 import "../../bar/themes.css";
 import "./WidgetPanel.css";
 
-type Panel = "spotify" | "ai-limits";
+type Panel = "spotify" | "ai-limits" | "cleaner";
 
 /**
- * A widget's panel (Spotify, AI limits), on the same glass every Arcbar panel
+ * A widget's panel (Spotify, AI limits, Cleaner), on the same glass every Arcbar panel
  * is made of (components/PanelSurface): the frosted wallpaper under the bar's
  * theme, opening out of the bar as one piece. Like the dock, it always shows
  * the wallpaper (Settings › Wallpaper behind widgets is for the bar's
