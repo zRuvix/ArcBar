@@ -6,14 +6,15 @@
 //! as a window slides under the bar. With live glass on, the bar is hidden
 //! from screen capture (so it never sees itself), and Desktop Duplication
 //! hands us the screen whenever it changes: if the change touches the strip
-//! behind the glass, that strip is copied out (at most `MAX_FPS` times a
-//! second) and the page is told to fetch it. A still screen costs nothing.
+//! behind the glass, that strip is copied out (up to `MAX_FPS` times a
+//! second) and pushed to the page as raw pixels, through a channel, the
+//! moment it's read. A still screen costs nothing.
 //!
 //! The bar is left out of the picture, but Windows still reports its area as
-//! changed whenever the bar repaints, and every new picture repaints the
-//! glass. So a copy that matches the last one sent is dropped, and while
-//! copies keep matching (only the bar is moving: an animation, a new
-//! picture), we look `QUIET_GAP` apart instead of every frame.
+//! changed whenever the bar repaints (an animation, a new picture). So each
+//! copy is compared, straight from the GPU's copy, with the last one: if
+//! nothing behind the bar moved, nothing is sent. That check is cheap enough
+//! to run on every frame, so a real change goes out on the very next one.
 //!
 //! The price of hiding the bar from capture: while live glass is on, it's also
 //! missing from screenshots, recordings and screen sharing. That's why it's a
@@ -29,7 +30,10 @@ use std::{
 };
 
 use serde::Serialize;
-use tauri::{AppHandle, Emitter, WebviewWindow};
+use tauri::{
+    ipc::{Channel, InvokeResponseBody},
+    WebviewWindow,
+};
 use windows::{
     core::Interface,
     Win32::{
@@ -52,11 +56,7 @@ use windows::{
 };
 
 /// Fastest the glass follows what's behind it.
-const MAX_FPS: u64 = 30;
-/// How often to look while only the bar itself is changing (see `follow`).
-const QUIET_GAP: Duration = Duration::from_millis(200);
-/// Identical copies in a row before looking less often.
-const QUIET_AFTER: u32 = 3;
+const MAX_FPS: u64 = 60;
 
 /// A rectangle on screen, in physical pixels.
 #[derive(Serialize, Clone, Copy, PartialEq, Eq, Debug)]
@@ -79,36 +79,32 @@ impl Area {
     }
 }
 
-/// Told to the page with each new picture: which part of the screen it shows.
-#[derive(Serialize, Clone)]
-struct Fresh {
-    seq: u64,
-    area: Area,
-}
-
 struct Watch {
     /// Where the page wants the screen copied from; bumped `wanted_gen` on change.
     wanted: Arc<Mutex<Area>>,
     wanted_gen: Arc<AtomicU64>,
     stop: Arc<AtomicBool>,
+    /// Where pictures go: the page's channel (replaced by each watch call).
+    to_page: Arc<Mutex<Channel<InvokeResponseBody>>>,
 }
 
 static WATCH: Mutex<Option<Watch>> = Mutex::new(None);
-/// The latest picture, ready for the page: the area it shows as four
-/// little-endian i32s (x, y, w, h), then a BMP file.
-static PICTURE: Mutex<Option<Arc<Vec<u8>>>> = Mutex::new(None);
-/// The bar has fetched a picture since live glass started (logged once).
+/// A picture has gone to the page since live glass started (logged once).
 static HANDED: AtomicBool = AtomicBool::new(false);
+/// A picture is with the page and not yet drawn (see `follow`).
+static IN_FLIGHT: AtomicBool = AtomicBool::new(false);
 
 fn hwnd_of(window: &WebviewWindow) -> Option<HWND> {
     window.hwnd().ok().map(|raw| HWND(raw.0 as _))
 }
 
 /// Start (or retarget) live glass for the bar: copy `area` of the screen
-/// whenever what's there changes. False if this Windows can't hide the bar
-/// from capture (before Windows 10 2004): then the page keeps the wallpaper.
+/// whenever what's there changes, and send each picture down `frames`: the
+/// area it shows as four little-endian i32s (x, y, w, h), then its pixels,
+/// BGRA as the screen has them, row after row. False if this Windows can't hide the bar from capture
+/// (before Windows 10 2004): then the page keeps the wallpaper.
 #[tauri::command]
-pub fn backdrop_watch(app: AppHandle, window: WebviewWindow, x: i32, y: i32, w: i32, h: i32) -> bool {
+pub fn backdrop_watch(window: WebviewWindow, x: i32, y: i32, w: i32, h: i32, frames: Channel<InvokeResponseBody>) -> bool {
     if window.label() != "bar" || w <= 0 || h <= 0 {
         return false;
     }
@@ -120,6 +116,10 @@ pub fn backdrop_watch(app: AppHandle, window: WebviewWindow, x: i32, y: i32, w: 
     let area = Area { x, y, w, h };
     let mut watch = WATCH.lock().unwrap();
     if let Some(running) = watch.as_ref() {
+        // The page listens on this channel now; whatever was on the old one
+        // is gone, so don't wait for it to be drawn.
+        *running.to_page.lock().unwrap() = frames;
+        IN_FLIGHT.store(false, Ordering::SeqCst);
         let mut wanted = running.wanted.lock().unwrap();
         if *wanted != area {
             *wanted = area;
@@ -132,14 +132,22 @@ pub fn backdrop_watch(app: AppHandle, window: WebviewWindow, x: i32, y: i32, w: 
         wanted: Arc::new(Mutex::new(area)),
         wanted_gen: Arc::new(AtomicU64::new(1)),
         stop: Arc::new(AtomicBool::new(false)),
+        to_page: Arc::new(Mutex::new(frames)),
     };
-    let (wanted, wanted_gen, stop) = (running.wanted.clone(), running.wanted_gen.clone(), running.stop.clone());
+    let (wanted, wanted_gen, stop, to_page) =
+        (running.wanted.clone(), running.wanted_gen.clone(), running.stop.clone(), running.to_page.clone());
     thread::Builder::new()
         .name("arcbar-backdrop".into())
-        .spawn(move || follow(app, wanted, wanted_gen, stop))
+        .spawn(move || follow(to_page, wanted, wanted_gen, stop))
         .ok();
     *watch = Some(running);
     true
+}
+
+/// The page has drawn the last picture: the next may come.
+#[tauri::command]
+pub fn backdrop_ack() {
+    IN_FLIGHT.store(false, Ordering::SeqCst);
 }
 
 /// Stop live glass: the bar shows in captures again.
@@ -148,21 +156,9 @@ pub fn backdrop_stop(window: WebviewWindow) {
     if let Some(running) = WATCH.lock().unwrap().take() {
         running.stop.store(true, Ordering::SeqCst);
     }
-    *PICTURE.lock().unwrap() = None;
     if let Some(hwnd) = hwnd_of(&window) {
         let _ = unsafe { SetWindowDisplayAffinity(hwnd, WDA_NONE) };
     }
-}
-
-/// The latest picture of what's behind the bar: its area (x, y, w, h as
-/// little-endian i32s) then a BMP file; empty if there's none yet.
-#[tauri::command]
-pub fn backdrop_frame() -> tauri::ipc::Response {
-    let picture = PICTURE.lock().unwrap().clone();
-    if picture.is_some() && !HANDED.swap(true, Ordering::SeqCst) {
-        eprintln!("[arcbar] live glass: the bar has its first picture of what's behind it");
-    }
-    tauri::ipc::Response::new(picture.map(|p| p.as_ref().clone()).unwrap_or_default())
 }
 
 /// One monitor's duplication, set up for one area of it.
@@ -174,18 +170,21 @@ struct Grab {
     origin: (i32, i32),
     /// The area, clipped to the monitor, in screen pixels.
     area: Area,
+    /// The last copy read, as the screen has it (BGRA, rows tight), to tell
+    /// a real change from the bar repainting itself.
+    last: Vec<u8>,
 }
 
-fn follow(app: AppHandle, wanted: Arc<Mutex<Area>>, wanted_gen: Arc<AtomicU64>, stop: Arc<AtomicBool>) {
-    let frame_gap = Duration::from_millis(1000 / MAX_FPS);
+fn follow(to_page: Arc<Mutex<Channel<InvokeResponseBody>>>, wanted: Arc<Mutex<Area>>, wanted_gen: Arc<AtomicU64>, stop: Arc<AtomicBool>) {
+    let frame_gap = Duration::from_micros(1_000_000 / MAX_FPS);
     let mut grab: Option<Grab> = None;
     let mut grab_gen = 0;
     // A newly opened duplication's first picture is sent whatever changed.
     let mut fresh = false;
-    let mut seq = 0u64;
+    // The latest copy differs from what the page has, and isn't sent yet.
+    let mut unsent = false;
+    let mut sent_at = Instant::now();
     let mut last_look = Instant::now() - frame_gap;
-    // Copies in a row that matched the last picture sent.
-    let mut same = 0u32;
     let mut failures = 0u32;
     while !stop.load(Ordering::SeqCst) {
         let asked = wanted_gen.load(Ordering::SeqCst);
@@ -204,6 +203,7 @@ fn follow(app: AppHandle, wanted: Arc<Mutex<Area>>, wanted_gen: Arc<AtomicU64>, 
                     grab_gen = asked;
                     fresh = true;
                     failures = 0;
+                    IN_FLIGHT.store(false, Ordering::SeqCst);
                 }
                 None => {
                     if failures == 0 {
@@ -217,42 +217,53 @@ fn follow(app: AppHandle, wanted: Arc<Mutex<Area>>, wanted_gen: Arc<AtomicU64>, 
                 }
             }
         }
-        let gap = if same >= QUIET_AFTER { QUIET_GAP } else { frame_gap };
         let since = last_look.elapsed();
-        if since < gap {
-            thread::sleep(gap - since);
+        if since < frame_gap {
+            thread::sleep(frame_gap - since);
         }
-        let g = grab.as_ref().unwrap();
+        let g = grab.as_mut().unwrap();
         let mut info = DXGI_OUTDUPL_FRAME_INFO::default();
         let mut resource: Option<IDXGIResource> = None;
-        match unsafe { g.dup.AcquireNextFrame(250, &mut info, &mut resource) } {
-            Ok(()) => {}
-            Err(e) if e.code() == DXGI_ERROR_WAIT_TIMEOUT => continue,
+        // With a picture waiting for the page, wake often to hand it over.
+        let wait = if unsent { 8 } else { 250 };
+        match unsafe { g.dup.AcquireNextFrame(wait, &mut info, &mut resource) } {
+            Ok(()) => {
+                if fresh || (info.LastPresentTime != 0 && touched(g, &info)) {
+                    last_look = Instant::now();
+                    if let Some(r) = resource {
+                        if copy_out(g, &r, fresh) {
+                            unsent = true;
+                            fresh = false;
+                        }
+                    }
+                }
+                unsafe {
+                    let _ = g.dup.ReleaseFrame();
+                }
+            }
+            Err(e) if e.code() == DXGI_ERROR_WAIT_TIMEOUT => {}
             Err(_) => {
                 // Access lost (mode change, secure desktop…): start over.
                 grab = None;
                 continue;
             }
         }
-        let changed = fresh || (info.LastPresentTime != 0 && touched(g, &info));
-        let picture = if changed { resource.and_then(|r| copy_out(g, &r)) } else { None };
-        if changed {
-            last_look = Instant::now();
-        }
-        unsafe {
-            let _ = g.dup.ReleaseFrame();
-        }
-        if let Some(bmp) = picture {
-            let repeat = !fresh && PICTURE.lock().unwrap().as_deref().is_some_and(|last| *last == bmp);
-            if repeat {
-                same = same.saturating_add(1);
-                continue;
+        // One picture at a time: the next goes once the page has drawn the
+        // last (`backdrop_ack`), so pictures never queue up behind a busy page
+        // and the glass is at most one picture behind. Copies made meanwhile
+        // only replace the one waiting. (No answer in half a second: the page
+        // reloaded or missed it; send anyway.)
+        let ready = !IN_FLIGHT.load(Ordering::SeqCst) || sent_at.elapsed() > Duration::from_millis(500);
+        if unsent && ready {
+            let sent = to_page.lock().unwrap().send(InvokeResponseBody::Raw(frame(g.area, &g.last))).is_ok();
+            unsent = false;
+            if sent {
+                IN_FLIGHT.store(true, Ordering::SeqCst);
+                sent_at = Instant::now();
+                if !HANDED.swap(true, Ordering::SeqCst) {
+                    eprintln!("[arcbar] live glass: the bar has its first picture of what's behind it");
+                }
             }
-            same = 0;
-            fresh = false;
-            seq += 1;
-            *PICTURE.lock().unwrap() = Some(Arc::new(bmp));
-            let _ = app.emit_to("bar", "backdrop-frame", Fresh { seq, area: g.area });
         }
     }
 }
@@ -320,7 +331,7 @@ fn open(area: Area) -> Option<Grab> {
                 };
                 let mut staging: Option<ID3D11Texture2D> = None;
                 device.CreateTexture2D(&staging_desc, None, Some(&mut staging)).ok()?;
-                return Some(Grab { dup, context, staging: staging?, origin: (r.left, r.top), area: clip });
+                return Some(Grab { dup, context, staging: staging?, origin: (r.left, r.top), area: clip, last: Vec::new() });
             }
         }
         None
@@ -356,9 +367,15 @@ fn touched(g: &Grab, info: &DXGI_OUTDUPL_FRAME_INFO) -> bool {
     }
 }
 
-/// Copy the area out of the screen: its area, then a top-down 32-bit BMP.
-fn copy_out(g: &Grab, resource: &IDXGIResource) -> Option<Vec<u8>> {
-    // SAFETY: Direct3D/DXGI calls on objects this thread made and owns.
+/// Copy the area out of the screen into `g.last`. False if it's just what
+/// was read last time (unless `always`): then only the bar moved.
+fn copy_out(g: &mut Grab, resource: &IDXGIResource, always: bool) -> bool {
+    copy_area(g, resource, always).unwrap_or(false)
+}
+
+fn copy_area(g: &mut Grab, resource: &IDXGIResource, always: bool) -> Option<bool> {
+    // SAFETY: Direct3D/DXGI calls on objects this thread made and owns; the
+    // mapped rows are read only while mapped.
     unsafe {
         let screen: ID3D11Texture2D = resource.cast().ok()?;
         let (left, top) = ((g.area.x - g.origin.0) as u32, (g.area.y - g.origin.1) as u32);
@@ -374,42 +391,34 @@ fn copy_out(g: &Grab, resource: &IDXGIResource) -> Option<Vec<u8>> {
         let mut mapped = D3D11_MAPPED_SUBRESOURCE::default();
         g.context.Map(&g.staging, 0, D3D11_MAP_READ, 0, Some(&mut mapped)).ok()?;
         let (w, h) = (g.area.w as usize, g.area.h as usize);
-        let mut bmp = Vec::with_capacity(16 + 54 + w * h * 4);
-        for v in [g.area.x, g.area.y, g.area.w, g.area.h] {
-            bmp.extend_from_slice(&v.to_le_bytes());
+        let row = |y: usize| std::slice::from_raw_parts((mapped.pData as *const u8).add(y * mapped.RowPitch as usize), w * 4);
+        // Same as last time? Then only the bar moved: nothing to send.
+        let same = !always && g.last.len() == w * h * 4 && (0..h).all(|y| row(y) == &g.last[y * w * 4..(y + 1) * w * 4]);
+        if same {
+            g.context.Unmap(&g.staging, 0);
+            return Some(false);
         }
-        bmp.extend_from_slice(&bmp_header(w as u32, h as u32));
-        for row in 0..h {
-            let line = std::slice::from_raw_parts((mapped.pData as *const u8).add(row * mapped.RowPitch as usize), w * 4);
-            bmp.extend_from_slice(line);
+        g.last.clear();
+        g.last.reserve(w * h * 4);
+        for y in 0..h {
+            g.last.extend_from_slice(row(y));
         }
         g.context.Unmap(&g.staging, 0);
-        // The screen's alpha byte is undefined: make every pixel opaque.
-        let pixels = bmp.len() - w * h * 4;
-        for px in bmp[pixels..].chunks_exact_mut(4) {
-            px[3] = 255;
-        }
-        Some(bmp)
+        Some(true)
     }
 }
 
-/// BITMAPFILEHEADER + BITMAPINFOHEADER for a top-down 32-bit BGRA image.
-fn bmp_header(w: u32, h: u32) -> Vec<u8> {
-    let data = w * h * 4;
-    let mut b = Vec::with_capacity(54);
-    b.extend_from_slice(b"BM");
-    b.extend_from_slice(&(54 + data).to_le_bytes());
-    b.extend_from_slice(&[0; 4]);
-    b.extend_from_slice(&54u32.to_le_bytes());
-    b.extend_from_slice(&40u32.to_le_bytes());
-    b.extend_from_slice(&(w as i32).to_le_bytes());
-    b.extend_from_slice(&(-(h as i32)).to_le_bytes()); // negative: rows run top to bottom
-    b.extend_from_slice(&1u16.to_le_bytes());
-    b.extend_from_slice(&32u16.to_le_bytes());
-    b.extend_from_slice(&0u32.to_le_bytes()); // BI_RGB
-    b.extend_from_slice(&data.to_le_bytes());
-    b.extend_from_slice(&[0; 16]);
-    b
+/// The page's picture: the area as four little-endian i32s, then the screen's
+/// pixels exactly as read (BGRA). The page turns them into RGBA itself: a
+/// whole pixel at a time in JavaScript, which is quicker than a byte loop
+/// here, and leaves this side to bulk copies.
+fn frame(area: Area, bgra: &[u8]) -> Vec<u8> {
+    let mut out = Vec::with_capacity(16 + bgra.len());
+    for v in [area.x, area.y, area.w, area.h] {
+        out.extend_from_slice(&v.to_le_bytes());
+    }
+    out.extend_from_slice(bgra);
+    out
 }
 
 #[cfg(test)]
@@ -417,12 +426,11 @@ mod tests {
     use super::*;
 
     #[test]
-    fn bmp_header_is_54_bytes_and_top_down() {
-        let b = bmp_header(3, 2);
-        assert_eq!(b.len(), 54);
-        assert_eq!(&b[..2], b"BM");
-        assert_eq!(u32::from_le_bytes(b[2..6].try_into().unwrap()), 54 + 24);
-        assert_eq!(i32::from_le_bytes(b[22..26].try_into().unwrap()), -2);
+    fn frames_carry_their_area_then_the_pixels() {
+        let f = frame(Area { x: -2, y: 3, w: 1, h: 2 }, &[10, 20, 30, 0, 1, 2, 3, 4]);
+        assert_eq!(&f[..4], &(-2i32).to_le_bytes());
+        assert_eq!(&f[12..16], &2i32.to_le_bytes());
+        assert_eq!(&f[16..], &[10, 20, 30, 0, 1, 2, 3, 4]);
     }
 
     #[test]

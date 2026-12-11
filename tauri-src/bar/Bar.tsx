@@ -3,7 +3,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { BarResize } from "./BarResize";
 import { LiquidGlass } from "../components/LiquidGlass";
 import { useAppearance, useEdge } from "../shared/hooks";
-import { onLivePicture } from "../shared/liveBackdrop";
+import { onLivePicture, pictureUrl, type LivePicture } from "../shared/liveBackdrop";
 import { useWallpaperBackdrop } from "../shared/wallpaper";
 import { APPS_READY, AppsWidget, StartWidget, appsAnnounced } from "./Taskbar";
 import { WidgetLayout } from "./WidgetLayout";
@@ -78,23 +78,64 @@ export default function Bar() {
   const stage = useRef<HTMLDivElement>(null);
 
   // Live glass: the widgets' cut-outs (Bar.css) show the same picture of
-  // what's behind the bar as the glass, set straight on the stage as each one
-  // arrives; without one they fall back to the wallpaper.
-  useEffect(
-    () =>
-      onLivePicture((p) => {
-        const el = stage.current;
-        if (!el) return;
-        const names = ["--live-image", "--live-size", "--live-pos", "--live-repeat"];
-        if (!p) return names.forEach((name) => el.style.removeProperty(name));
+  // what's behind the bar as the glass, set straight on the stage; without
+  // one they fall back to the wallpaper. They're small and frosted, so up to
+  // 10 a second is plenty (the glass itself takes every picture), each
+  // decoded before it's shown so they never flash.
+  useEffect(() => {
+    const names = ["--live-image", "--live-size", "--live-pos", "--live-repeat"];
+    let shown: string | null = null;
+    let latest: LivePicture | null = null;
+    let busy = false;
+    let last = 0;
+    let timer = 0;
+    const apply = async () => {
+      timer = 0;
+      const p = latest;
+      const el = stage.current;
+      if (!el || busy) return;
+      if (!p) {
+        names.forEach((name) => el.style.removeProperty(name));
+        if (shown) URL.revokeObjectURL(shown);
+        shown = null;
+        return;
+      }
+      busy = true;
+      last = performance.now();
+      const url = pictureUrl(p);
+      try {
+        const img = new Image();
+        img.src = url;
+        await img.decode();
+        if (latest === null) return URL.revokeObjectURL(url);
         const at = (v: number, from: number) => `${(v - from) / p.dpr}px`;
-        el.style.setProperty("--live-image", `url(${p.url})`);
+        el.style.setProperty("--live-image", `url(${url})`);
         el.style.setProperty("--live-size", `${p.area.w / p.dpr}px ${p.area.h / p.dpr}px`);
         el.style.setProperty("--live-pos", `${at(p.area.x, p.origin.x)} ${at(p.area.y, p.origin.y)}`);
         el.style.setProperty("--live-repeat", "no-repeat");
-      }),
-    [],
-  );
+        if (shown) URL.revokeObjectURL(shown);
+        shown = url;
+      } catch {
+        URL.revokeObjectURL(url);
+      } finally {
+        busy = false;
+        if (latest !== p) schedule();
+      }
+    };
+    const schedule = () => {
+      if (timer) return;
+      timer = window.setTimeout(() => void apply(), Math.max(0, 100 - (performance.now() - last)));
+    };
+    const stop = onLivePicture((p) => {
+      latest = p;
+      schedule();
+    });
+    return () => {
+      stop();
+      window.clearTimeout(timer);
+      if (shown) URL.revokeObjectURL(shown);
+    };
+  }, []);
 
   useLayoutEffect(() => {
     const el = stage.current;

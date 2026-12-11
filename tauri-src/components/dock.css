@@ -120,12 +120,13 @@
 .lg-backdrop { z-index: 0; }
 /* The backdrop's two pictures (LiquidGlass.tsx): the wallpaper, and with live
    glass what's really on screen behind the bar, drawn over it. */
-.lg-backdrop-wall,
-.lg-backdrop-live {
+.lg-backdrop-wall {
   position: absolute;
   inset: 0;
   background-repeat: no-repeat;
 }
+/* Drawn into as each picture arrives, and placed where it shows (LiquidGlass.tsx). */
+.lg-backdrop-live { position: absolute; visibility: hidden; }
 .lg-tint,
 .lg-glow,
 .lg-rim {

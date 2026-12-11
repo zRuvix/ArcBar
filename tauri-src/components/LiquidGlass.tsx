@@ -174,23 +174,34 @@ export function LiquidGlass({
   const wall = wallpaper ? found : null;
   // Live glass: the picture of what's behind is drawn straight into this
   // layer as it comes (`showLive`), not through React state.
-  const liveRef = useRef<HTMLDivElement | null>(null);
+  const liveRef = useRef<HTMLCanvasElement | null>(null);
   const picture = useRef<LivePicture | null>(null);
   /** The backdrop layer's top-left on screen (physical px) and pixel ratio. */
   const layerAt = useRef<{ x: number; y: number; sf: number } | null>(null);
   const [hasLive, setHasLive] = useState(false);
+  // Each picture goes straight into the canvas: pixels in, no decoding.
   const showLive = () => {
     const el = liveRef.current;
     const p = picture.current;
     const at = layerAt.current;
     if (!el) return;
     if (!p || !at) {
-      el.style.backgroundImage = "";
+      el.style.visibility = "hidden";
       return;
     }
-    el.style.backgroundImage = `url(${p.url})`;
-    el.style.backgroundSize = `${p.area.w / at.sf}px ${p.area.h / at.sf}px`;
-    el.style.backgroundPosition = `${(p.area.x - at.x) / at.sf}px ${(p.area.y - at.y) / at.sf}px`;
+    const { x, y, w, h } = p.area;
+    if (el.width !== w || el.height !== h) {
+      el.width = w;
+      el.height = h;
+    }
+    el.getContext("2d", { alpha: false })?.putImageData(new ImageData(p.pixels, w, h), 0, 0);
+    Object.assign(el.style, {
+      left: `${(x - at.x) / at.sf}px`,
+      top: `${(y - at.y) / at.sf}px`,
+      width: `${w / at.sf}px`,
+      height: `${h / at.sf}px`,
+      visibility: "visible",
+    });
   };
 
   const { margin } = glassMetrics(size.height || 26);
@@ -352,7 +363,7 @@ export function LiquidGlass({
             }}
           >
             {backdrop && <div className="lg-backdrop-wall" style={backdrop} />}
-            {live && <div ref={liveRef} className="lg-backdrop-live" />}
+            {live && <canvas ref={liveRef} className="lg-backdrop-live" />}
           </div>
         )}
         {/* Style tint (dock style: liquid, iOS, black…). */}

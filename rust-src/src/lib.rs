@@ -118,7 +118,7 @@ pub fn run() {
             system::wallpaper::wallpaper_image,
             system::backdrop::backdrop_watch,
             system::backdrop::backdrop_stop,
-            system::backdrop::backdrop_frame
+            system::backdrop::backdrop_ack
         ])
         .setup(|app| {
             apps::install_foreground_hook(); // for the Start button toggle

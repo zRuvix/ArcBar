@@ -1,23 +1,24 @@
-import { invoke } from "@tauri-apps/api/core";
-import { listen, type UnlistenFn } from "@tauri-apps/api/event";
+import { Channel, invoke } from "@tauri-apps/api/core";
 
 /**
  * Live glass (Settings › Appearance): pictures of what's really behind the
- * bar, apps included, from system/backdrop.rs. The glass bends them in place
- * of the wallpaper (components/LiquidGlass.tsx), and the widgets' cut-outs
- * show them (Bar.tsx).
+ * bar, apps included, from system/backdrop.rs. The glass draws them into its
+ * backdrop as they come (components/LiquidGlass.tsx), and the widgets'
+ * cut-outs show them (Bar.tsx).
  *
- * Pictures come only when what's behind the bar changes, up to 30 a second.
- * They're handed to whoever draws them directly, not through React state, so
- * a video playing behind the bar never re-renders the bar.
+ * Pictures come only when what's behind the bar changes, up to 60 a second,
+ * pushed down a channel as raw pixels the moment they're read: no image to
+ * encode or decode, no second request. They're handed to whoever draws them
+ * directly, not through React state, so a video playing behind the bar never
+ * re-renders the bar.
  */
 
 /** A rectangle on screen, in physical pixels. */
 export type Area = { x: number; y: number; w: number; h: number };
-/** What's behind the bar: `url` (a decoded image) shows `area` of the screen.
- *  `origin` is the window's top-left on screen and `dpr` its pixel ratio, so a
- *  sink can place the picture in CSS pixels. */
-export type LivePicture = { url: string; area: Area; origin: { x: number; y: number }; dpr: number };
+/** What's behind the bar: `pixels` (RGBA, opaque, rows tight) show `area` of
+ *  the screen. `origin` is the window's top-left on screen and `dpr` its pixel
+ *  ratio, so a sink can place the picture in CSS pixels. */
+export type LivePicture = { pixels: Uint8ClampedArray<ArrayBuffer>; area: Area; origin: { x: number; y: number }; dpr: number };
 type Sink = (picture: LivePicture | null) => void;
 
 let current: LivePicture | null = null;
@@ -25,9 +26,10 @@ const sinks = new Set<Sink>();
 let watching = false;
 let origin = { x: 0, y: 0 };
 let dpr = 1;
-let unlisten: Promise<UnlistenFn> | null = null;
-let pulling = false;
-let pullAgain = false;
+/** The channel pictures arrive on: a new one for each watch call, since the
+ *  backend's end of a channel numbers its messages afresh, and closes the
+ *  page's end when it's replaced. Only the newest is listened to. */
+let frames: Channel<ArrayBuffer> | null = null;
 /** Bumped by each watch and stop: a watch answered after another call is stale. */
 let generation = 0;
 /** A watch was sent since the last stop. */
@@ -42,46 +44,52 @@ const inOrder = <T>(send: () => Promise<T>): Promise<T> => {
 };
 
 function publish(next: LivePicture | null) {
-  const old = current;
   current = next;
   sinks.forEach((sink) => sink(next));
-  // The new picture is decoded and on screen before the old one goes.
-  if (old && old.url !== next?.url) window.setTimeout(() => URL.revokeObjectURL(old.url), 1000);
 }
 
-/** Fetch the latest picture; pictures that arrive meanwhile fold into one more fetch. */
-async function pull() {
-  if (pulling) {
-    pullAgain = true;
-    return;
+/** One picture off the channel: its area, then its pixels. */
+function arrived(data: ArrayBuffer) {
+  if (!watching || !(data instanceof ArrayBuffer) || data.byteLength < 16) return;
+  const head = new DataView(data, 0, 16);
+  const area = { x: head.getInt32(0, true), y: head.getInt32(4, true), w: head.getInt32(8, true), h: head.getInt32(12, true) };
+  if (area.w <= 0 || area.h <= 0 || data.byteLength !== 16 + area.w * area.h * 4) return;
+  // The screen's BGRA, with an undefined alpha byte, to opaque RGBA: one
+  // pixel at a time as a 32-bit word (B G R A → R G B 255), in place.
+  const words = new Uint32Array(data, 16, area.w * area.h);
+  for (let i = 0; i < words.length; i++) {
+    const v = words[i];
+    words[i] = (v & 0x0000ff00) | ((v >>> 16) & 0xff) | ((v & 0xff) << 16) | 0xff000000;
   }
-  pulling = true;
-  try {
-    const data = await invoke<ArrayBuffer | null>("backdrop_frame");
-    if (!watching || !data || data.byteLength <= 16 + 54) return;
-    const head = new DataView(data, 0, 16);
-    const area = {
-      x: head.getInt32(0, true),
-      y: head.getInt32(4, true),
-      w: head.getInt32(8, true),
-      h: head.getInt32(12, true),
-    };
-    const url = URL.createObjectURL(new Blob([data.slice(16)], { type: "image/bmp" }));
-    const img = new Image();
-    img.src = url;
-    // Decoded before it's shown, so swapping pictures never flashes.
-    await img.decode();
-    if (!watching) return URL.revokeObjectURL(url);
-    publish({ url, area, origin, dpr });
-  } catch {
-    /* a frame that failed to arrive or decode: the next one will do */
-  } finally {
-    pulling = false;
-    if (pullAgain) {
-      pullAgain = false;
-      void pull();
-    }
-  }
+  publish({ pixels: new Uint8ClampedArray(data, 16, area.w * area.h * 4), area, origin, dpr });
+  // Drawn: ask for the next once this frame is on its way to the screen, so
+  // pictures never pile up faster than the page can show them.
+  requestAnimationFrame(() => void invoke("backdrop_ack").catch(() => {}));
+}
+
+/**
+ * A picture as an image file, for CSS backgrounds: a BMP whose header says
+ * its bytes are RGBA, so the pixels go in as they are. Revoke it when done.
+ */
+export function pictureUrl(picture: LivePicture): string {
+  const { w, h } = picture.area;
+  const head = new DataView(new ArrayBuffer(122));
+  head.setUint16(0, 0x4d42, true); // "BM"
+  head.setUint32(2, 122 + w * h * 4, true);
+  head.setUint32(10, 122, true); // pixels start here
+  head.setUint32(14, 108, true); // BITMAPV4HEADER
+  head.setInt32(18, w, true);
+  head.setInt32(22, -h, true); // top row first
+  head.setUint16(26, 1, true);
+  head.setUint16(28, 32, true);
+  head.setUint32(30, 3, true); // BI_BITFIELDS: the masks below say which byte is which
+  head.setUint32(34, w * h * 4, true);
+  head.setUint32(54, 0x000000ff, true); // red
+  head.setUint32(58, 0x0000ff00, true); // green
+  head.setUint32(62, 0x00ff0000, true); // blue
+  head.setUint32(66, 0xff000000, true); // alpha
+  head.setUint32(70, 0x73524742, true); // sRGB
+  return URL.createObjectURL(new Blob([head.buffer, picture.pixels], { type: "image/bmp" }));
 }
 
 /**
@@ -93,8 +101,18 @@ async function pull() {
  */
 export async function watchLive(area: Area, windowOrigin: { x: number; y: number }, ratio: number): Promise<boolean | null> {
   const mine = ++generation;
+  let channel: Channel<ArrayBuffer>;
+  try {
+    channel = new Channel<ArrayBuffer>();
+  } catch {
+    return false; // not in Arcbar (the browser preview): keep the wallpaper
+  }
+  channel.onmessage = (data) => {
+    if (frames === channel) arrived(data);
+  };
+  frames = channel;
   asked = true;
-  const ok = await inOrder(() => invoke<boolean | null>("backdrop_watch", area)).catch(() => false);
+  const ok = await inOrder(() => invoke<boolean | null>("backdrop_watch", { ...area, frames: channel })).catch(() => false);
   if (mine !== generation) return null;
   if (!ok) {
     stopLive();
@@ -102,10 +120,7 @@ export async function watchLive(area: Area, windowOrigin: { x: number; y: number
   }
   origin = windowOrigin;
   dpr = ratio;
-  if (!watching) {
-    watching = true;
-    unlisten = listen("backdrop-frame", () => void pull());
-  }
+  watching = true;
   return true;
 }
 
@@ -113,8 +128,8 @@ export async function watchLive(area: Area, windowOrigin: { x: number; y: number
 export function stopLive() {
   generation++;
   watching = false;
-  unlisten?.then((stop) => stop()).catch(() => {});
-  unlisten = null;
+  if (frames) frames.onmessage = () => {};
+  frames = null;
   // Also when a watch is still on its way: the stop queues behind it.
   if (asked) void inOrder(() => invoke("backdrop_stop")).catch(() => {});
   asked = false;
