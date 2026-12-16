@@ -10,8 +10,10 @@ pub(crate) mod quick;
 pub(crate) mod sound;
 pub(crate) mod status;
 pub(crate) mod sysinfo;
+pub(crate) mod toggles;
 pub(crate) mod tray;
 pub(crate) mod wallpaper;
+pub(crate) mod wifi;
 
 use crate::apps;
 

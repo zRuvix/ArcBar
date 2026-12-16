@@ -5,6 +5,7 @@ import { I, type Icon } from "../../shared/icons";
 import { BatteryIcon } from "../../components/BatteryIcon";
 import { PanelSurface } from "../../components/PanelSurface";
 import { isCharged, powerState, useAppearance, useEdge, usePoll, usePopupEvent, type Battery } from "../../shared/hooks";
+import { WifiPage } from "./WifiPage";
 import "../../bar/Bar.css";
 import "../menu/Menu.css";
 import "./Quick.css";
@@ -15,11 +16,17 @@ type State = {
   muted: boolean;
   brightness: number | null;
   wifi: boolean | null;
+  wifi_connected: boolean;
+  /** Null while connected if Windows won't say (Location off). */
   wifi_name: string | null;
   bluetooth: boolean | null;
   flight: boolean;
   system_flight: boolean;
   flight_restore_pending: boolean;
+  /** Null if Arcbar can't switch it on this Windows. */
+  night_light: boolean | null;
+  dark_mode: boolean;
+  stay_awake: boolean;
 };
 /** bluetooth.rs `Device`. */
 type BtDevice = {
@@ -30,7 +37,9 @@ type BtDevice = {
   battery: number | null;
   can_connect: boolean;
 };
-type Page = "main" | "bluetooth" | "sound";
+/** toggles.rs `set`: the shortcuts that switch on and off. */
+type Toggle = "night_light" | "dark_mode" | "stay_awake";
+type Page = "main" | "wifi" | "bluetooth" | "sound";
 
 /** An output device (sound.rs `Output`). */
 type SoundOutput = { id: string; name: string; default: boolean };
@@ -44,8 +53,8 @@ type TrayApp = { path: string; name: string; icon: string | null };
  * Quick panel (click the battery), in the Today panel's style: an accent
  * eyebrow and big title (the battery), then grouped sections — Connections
  * (rows with switches; the name opens details), Sound & display (slim
- * sliders) and Shortcuts (round buttons). Pages slide sideways at a fixed
- * height; the Bluetooth page shares the rows' look.
+ * sliders) and Shortcuts (round buttons, filled while on). Pages slide
+ * sideways at a fixed height; the Wi-Fi and Bluetooth pages share the rows' look.
  */
 export default function Quick() {
   const [look] = useAppearance();
@@ -175,6 +184,18 @@ export default function Quick() {
       radioBusy.current = false;
     }
   };
+  const toggle = async (kind: Toggle, on: boolean) => {
+    requestId.current++; // a read already under way would show the old state
+    setRadioError("");
+    setS((p) => p && { ...p, [kind]: on });
+    try {
+      await invoke("set_quick_toggle", { kind, on });
+    } catch (error) {
+      setRadioError(String(error));
+    } finally {
+      await load();
+    }
+  };
   const system = (target: string) => invoke("open_system", { target });
   const openBg = (app: TrayApp) => invoke("tray_open", { path: app.path });
   const quitBg = async (app: TrayApp) => {
@@ -247,10 +268,10 @@ export default function Quick() {
                   <ConnRow
                     icon={s.wifi ? I.Wifi : I.WifiOff}
                     label="Wi-Fi"
-                    status={s.wifi ? (s.wifi_name ?? "Not connected") : "Off"}
+                    status={s.wifi ? (s.wifi_name ?? (s.wifi_connected ? "Connected" : "Not connected")) : "Off"}
                     on={s.wifi}
                     onToggle={() => radio("wifi", !s.wifi)}
-                    onOpen={() => system("ms-settings:network-wifi")}
+                    onOpen={() => setPage("wifi")}
                   />
                 )}
                 {s.bluetooth !== null && (
@@ -316,10 +337,19 @@ export default function Quick() {
             <section className="qk-section" style={{ "--i": 3 } as React.CSSProperties}>
               <span className="qk-label">Shortcuts</span>
               <div className="qk-shortcuts">
-                <Shortcut icon={I.Moon} label="Night light" onClick={() => system("ms-settings:nightlight")} />
+                <Shortcut
+                  icon={I.Moon}
+                  label="Night light"
+                  on={s.night_light ?? undefined}
+                  onClick={() => (s.night_light === null ? system("ms-settings:nightlight") : toggle("night_light", !s.night_light))}
+                />
+                <Shortcut icon={I.DarkMode} label="Dark mode" on={s.dark_mode} onClick={() => toggle("dark_mode", !s.dark_mode)} />
+                <Shortcut icon={I.Coffee} label="Stay awake" on={s.stay_awake} onClick={() => toggle("stay_awake", !s.stay_awake)} />
+                <Shortcut icon={I.Snip} label="Screenshot" onClick={() => system("snip")} />
                 <Shortcut icon={I.Accessibility} label="Access" onClick={() => system("ms-settings:easeofaccess")} />
                 <Shortcut icon={I.Cast} label="Project" onClick={() => system("project")} />
                 <Shortcut icon={I.Speaker} label="Sound" onClick={() => setPage("sound")} />
+                <Shortcut icon={I.Lock} label="Lock" onClick={() => system("lock")} />
               </div>
             </section>
 
@@ -359,6 +389,20 @@ export default function Quick() {
               Open Windows Quick Settings
             </Button>
           </div>
+        </section>
+
+        {/* ---------------------------------------------------- Wi-Fi page */}
+        <section className="qk-page qk-page--wifi" aria-hidden={page !== "wifi"} inert={page !== "wifi"}>
+          <WifiPage
+            active={page === "wifi"}
+            on={!!s.wifi}
+            connected={s.wifi_connected}
+            onBack={() => setPage("main")}
+            onToggle={(on) => radio("wifi", on)}
+            onSettings={() => system("ms-settings:network-wifi")}
+            onLocation={() => system("ms-settings:privacy-location")}
+            onChanged={load}
+          />
         </section>
 
         {/* ---------------------------------------------------- Bluetooth page */}
@@ -542,11 +586,20 @@ function Slider({
 
 /* ------------------------------------------------------------------ shortcuts */
 
-/** A round icon button with a small label under it. */
-function Shortcut({ icon: ShortcutIcon, label, onClick }: { icon: Icon; label: string; onClick: () => void }) {
+/** A round icon button with a small label under it. With `on` it's a toggle,
+ *  filled with the accent while on. */
+function Shortcut({ icon: ShortcutIcon, label, on, onClick }: { icon: Icon; label: string; on?: boolean; onClick: () => void }) {
   return (
     <div className="qk-short">
-      <Button size="lg" className="qk-short-ball" aria-label={label} icon={<ShortcutIcon size={20} />} onClick={onClick} />
+      <Button
+        size="lg"
+        variant={on ? "filled" : "glass"}
+        className={`qk-short-ball${on ? " is-on" : ""}`}
+        aria-label={label}
+        aria-pressed={on}
+        icon={<ShortcutIcon size={20} />}
+        onClick={onClick}
+      />
       <span className="qk-short-label" aria-hidden onClick={onClick}>
         {label}
       </span>

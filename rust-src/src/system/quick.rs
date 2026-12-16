@@ -4,7 +4,8 @@
 //! * brightness — WMI `WmiMonitorBrightness` (a laptop's built-in screen;
 //!   external monitors don't expose it this way, so the slider hides)
 //! * Wi-Fi / Bluetooth on-off — WinRT `Windows.Devices.Radios`
-//! * the connected network's name — the WLAN API
+//! * the connected network — the WLAN API (wifi.rs)
+//! * Night light, Dark mode, Stay awake — toggles.rs
 //!
 //! Arcbar's Flight mode pauses enabled radios and restores those same radios.
 //!
@@ -15,17 +16,11 @@ use std::{sync::Mutex, thread, time::{Duration, Instant}};
 
 use serde::Serialize;
 use windows::{
-    core::{w, BSTR, GUID},
+    core::{w, BSTR},
     Devices::Radios::{Radio, RadioAccessStatus, RadioKind, RadioState},
     Win32::{
-        Foundation::HANDLE,
         Media::Audio::{
             eConsole, eRender, Endpoints::IAudioEndpointVolume, IMMDeviceEnumerator, MMDeviceEnumerator,
-        },
-        NetworkManagement::WiFi::{
-            wlan_interface_state_connected, wlan_intf_opcode_current_connection, WlanCloseHandle,
-            WlanEnumInterfaces, WlanFreeMemory, WlanOpenHandle, WlanQueryInterface,
-            WLAN_CONNECTION_ATTRIBUTES, WLAN_INTERFACE_INFO_LIST,
         },
         System::{
             Com::{
@@ -41,6 +36,8 @@ use windows::{
     },
 };
 
+use super::{toggles, wifi as wlan};
+
 #[derive(Serialize, Default)]
 pub struct State {
     /// 0–1; None if there is no output device.
@@ -50,11 +47,17 @@ pub struct State {
     brightness: Option<u8>,
     /// None if the PC has no radio of that kind.
     wifi: Option<bool>,
+    wifi_connected: bool,
+    /// None while connected if Windows won't say (wifi.rs).
     wifi_name: Option<String>,
     bluetooth: Option<bool>,
     flight: bool,
     system_flight: bool,
     flight_restore_pending: bool,
+    /// None if this Windows keeps no state Arcbar can read.
+    night_light: Option<bool>,
+    dark_mode: bool,
+    stay_awake: bool,
 }
 
 fn com() {
@@ -75,16 +78,21 @@ pub fn state() -> State {
         (radio_on(RadioKind::WiFi), radio_on(RadioKind::Bluetooth), flight.status)
     };
     let system_flight = system_flight_mode();
+    let (wifi_connected, wifi_name) = if wifi == Some(true) { wlan::connection() } else { (false, None) };
     State {
         volume,
         muted,
         brightness: brightness(),
         wifi,
-        wifi_name: if wifi == Some(true) { wifi_name() } else { None },
+        wifi_connected,
+        wifi_name,
         bluetooth,
         flight: system_flight || flight != FlightStatus::Off,
         system_flight,
         flight_restore_pending: flight == FlightStatus::RestorePending,
+        night_light: toggles::night_light(),
+        dark_mode: toggles::dark_mode(),
+        stay_awake: toggles::stay_awake(),
     }
 }
 
@@ -334,43 +342,4 @@ fn confirm_state(radio: &Radio, state: RadioState) -> bool {
         thread::sleep(Duration::from_millis(40));
     }
     true
-}
-
-// ---------------------------------------------------------------- Wi-Fi name
-
-fn wifi_name() -> Option<String> {
-    unsafe {
-        let mut version = 0u32;
-        let mut h = HANDLE::default();
-        if WlanOpenHandle(2, None, &mut version, &mut h) != 0 {
-            return None;
-        }
-        let mut name = None;
-        let mut list: *mut WLAN_INTERFACE_INFO_LIST = std::ptr::null_mut();
-        if WlanEnumInterfaces(h, None, &mut list) == 0 && !list.is_null() {
-            let count = (*list).dwNumberOfItems as usize;
-            let items = std::slice::from_raw_parts((*list).InterfaceInfo.as_ptr(), count);
-            for it in items {
-                if it.isState != wlan_interface_state_connected {
-                    continue;
-                }
-                let guid: GUID = it.InterfaceGuid;
-                let mut size = 0u32;
-                let mut data: *mut core::ffi::c_void = std::ptr::null_mut();
-                if WlanQueryInterface(h, &guid, wlan_intf_opcode_current_connection, None, &mut size, &mut data, None) == 0
-                    && !data.is_null()
-                {
-                    let attrs = &*(data as *const WLAN_CONNECTION_ATTRIBUTES);
-                    let ssid = &attrs.wlanAssociationAttributes.dot11Ssid;
-                    let bytes = &ssid.ucSSID[..(ssid.uSSIDLength as usize).min(32)];
-                    name = Some(String::from_utf8_lossy(bytes).into_owned());
-                    WlanFreeMemory(data);
-                    break;
-                }
-            }
-            WlanFreeMemory(list as *const core::ffi::c_void);
-        }
-        WlanCloseHandle(h, None);
-        name.filter(|n| !n.is_empty())
-    }
 }

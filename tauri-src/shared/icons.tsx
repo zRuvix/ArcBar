@@ -20,11 +20,13 @@ import Bluetooth from "reicon-react/icons/Bluetooth";
 import ChartSquare from "reicon-react/icons/ChartSquare";
 import ChevronLeft from "reicon-react/icons/ChevronLeft";
 import ChevronRight from "reicon-react/icons/ChevronRight";
+import Coffee from "reicon-react/icons/Coffee";
 import CloseSquare from "reicon-react/icons/CloseSquare";
 import ForbiddenCircle from "reicon-react/icons/ForbiddenCircle";
 import Headphones from "reicon-react/icons/Headphones";
 import Keyboard from "reicon-react/icons/Keyboard";
 import Laptop from "reicon-react/icons/Laptop";
+import Lock from "reicon-react/icons/Lock";
 import Mobile from "reicon-react/icons/Mobile";
 import Monitor from "reicon-react/icons/Monitor";
 import MusicNote from "reicon-react/icons/MusicNote";
@@ -36,9 +38,11 @@ import Repeat from "reicon-react/icons/Repeat";
 import RepeatOne from "reicon-react/icons/RepeatOne";
 import Shuffle from "reicon-react/icons/Shuffle";
 import Moon from "reicon-react/icons/Moon";
+import Palette from "reicon-react/icons/Palette";
 import Pin from "reicon-react/icons/Pin";
 import PinOff from "reicon-react/icons/PinOff";
 import Power from "reicon-react/icons/Power";
+import Scissors from "reicon-react/icons/Scissors";
 import Screencast from "reicon-react/icons/Screencast";
 import Setting2 from "reicon-react/icons/Setting2";
 import Sound from "reicon-react/icons/Sound";
@@ -80,6 +84,10 @@ export const I = {
   Bluetooth: filled(Bluetooth),
   Plane: filled(Airplane),
   Moon: filled(Moon),
+  DarkMode: filled(Palette),
+  Coffee: filled(Coffee),
+  Snip: filled(Scissors),
+  Lock: filled(Lock),
   Accessibility: filled(Accessibility),
   Cast: filled(Screencast),
   Gear: filled(Setting2),

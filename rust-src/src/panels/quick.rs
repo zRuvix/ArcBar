@@ -1,5 +1,5 @@
 use super::flyout::{fit_flyout, toggle_flyout};
-use crate::{apps, system::{bluetooth, quick as controls, sound, tray}};
+use crate::{apps, system::{bluetooth, quick as controls, sound, toggles, tray, wifi}};
 use tauri::{AppHandle, Manager};
 
 #[tauri::command]
@@ -64,6 +64,29 @@ pub(crate) async fn set_radio(kind: String, on: bool) -> Result<(), String> {
     tauri::async_runtime::spawn_blocking(move || controls::set_radio(&kind, on)).await.map_err(|error| error.to_string())?
 }
 
+/// `kind`: "night_light", "dark_mode" or "stay_awake".
+#[tauri::command]
+pub(crate) async fn set_quick_toggle(kind: String, on: bool) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || toggles::set(&kind, on)).await.map_err(|error| error.to_string())?
+}
+
+/// Wi-Fi page: the networks in range; `scan` also looks for new ones.
+#[tauri::command]
+pub(crate) async fn wifi_networks(scan: bool) -> wifi::Networks {
+    tauri::async_runtime::spawn_blocking(move || wifi::networks(scan)).await.unwrap_or_default()
+}
+
+/// Join a network (its id from `wifi_networks`), with a password if it's new.
+#[tauri::command]
+pub(crate) async fn wifi_connect(id: String, password: Option<String>) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || wifi::connect(&id, password.as_deref())).await.map_err(|error| error.to_string())?
+}
+
+#[tauri::command]
+pub(crate) async fn wifi_disconnect() -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(wifi::disconnect).await.map_err(|error| error.to_string())?
+}
+
 #[tauri::command]
 pub(crate) async fn bt_devices() -> Vec<bluetooth::Device> {
     tauri::async_runtime::spawn_blocking(bluetooth::devices).await.unwrap_or_default()
@@ -75,8 +98,8 @@ pub(crate) async fn bt_connect(id: String, on: bool) -> bool {
     tauri::async_runtime::spawn_blocking(move || bluetooth::set_connected(&id, on)).await.unwrap_or(false)
 }
 
-/// Open a Windows Settings page (`ms-settings:…`) or Win+P (`project`), and
-/// close the panel.
+/// Open a Windows Settings page (`ms-settings:…`), Win+P (`project`) or the
+/// screen snip (`snip`), or lock the PC (`lock`), and close the panel.
 #[tauri::command]
 pub(crate) async fn open_system(app: AppHandle, target: String) {
     if let Some(w) = app.get_webview_window("quick") {
@@ -84,6 +107,10 @@ pub(crate) async fn open_system(app: AppHandle, target: String) {
     }
     match target.as_str() {
         "project" => apps::press_win(0x50),
+        "snip" => apps::launch("ms-screenclip:"),
+        "lock" => {
+            let _ = unsafe { windows::Win32::System::Shutdown::LockWorkStation() };
+        }
         t if t.starts_with("ms-settings:") => apps::launch(t),
         _ => {}
     }

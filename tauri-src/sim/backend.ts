@@ -165,12 +165,30 @@ const quick = {
   muted: false,
   brightness: 74,
   wifi: true as boolean | null,
+  wifi_connected: true,
   wifi_name: "Arcbar" as string | null,
   bluetooth: true as boolean | null,
   flight: false,
   system_flight: false,
   flight_restore_pending: false,
+  night_light: false as boolean | null,
+  dark_mode: true,
+  stay_awake: false,
 };
+const networks = [
+  { id: "417263626172", name: "Arcbar", signal: 92, secured: true, saved: true, connected: true, can_connect: true },
+  { id: "53747564696F", name: "Studio 5G", signal: 71, secured: true, saved: true, connected: false, can_connect: true },
+  { id: "4E65696768", name: "Neighbour with a rather long network name", signal: 48, secured: true, saved: false, connected: false, can_connect: true },
+  { id: "43616665", name: "Cafe Guest", signal: 35, secured: false, saved: false, connected: false, can_connect: true },
+  { id: "576F726B", name: "Work", signal: 22, secured: true, saved: false, connected: false, can_connect: false },
+];
+/** Connected network follows the radio; null leaves them all. */
+function joinNetwork(id: string | null) {
+  for (const item of networks) item.connected = item.id === id;
+  const current = networks.find((item) => item.connected);
+  quick.wifi_connected = !!current;
+  quick.wifi_name = current?.name ?? null;
+}
 const outputs = [
   { id: "speakers", name: "Speakers (Realtek Audio)", default: true },
   { id: "headphones", name: "Headphones (Arcbuds)", default: false },
@@ -718,6 +736,9 @@ function systemName(target: string) {
     "ms-settings:network-wifi": "Wi-Fi settings",
     "ms-settings:network-airplanemode": "Airplane mode",
     "ms-settings:nightlight": "Night light",
+    "ms-settings:privacy-location": "Location settings",
+    snip: "the screen snip",
+    lock: "the lock screen",
     "ms-settings:easeofaccess": "Accessibility settings",
     "ms-settings:bluetooth": "Bluetooth settings",
     "ms-settings:apps-volume": "Volume mixer",
@@ -1077,7 +1098,7 @@ async function handle(call: Call): Promise<unknown> {
       const on = flag(call.args.on);
       if (kind === "wifi") {
         quick.wifi = on;
-        quick.wifi_name = on ? "Arcbar" : null;
+        joinNetwork(on ? networks[0].id : null);
         if (on) quick.flight = false;
       } else if (kind === "bluetooth") {
         quick.bluetooth = on;
@@ -1086,7 +1107,7 @@ async function handle(call: Call): Promise<unknown> {
         quick.flight = on;
         quick.wifi = !on;
         quick.bluetooth = !on;
-        quick.wifi_name = on ? null : "Arcbar";
+        joinNetwork(on ? null : networks[0].id);
       }
       return null;
     }
@@ -1107,6 +1128,25 @@ async function handle(call: Call): Promise<unknown> {
       if (row) row.muted = flag(call.args.muted);
       return null;
     }
+    case "set_quick_toggle": {
+      const kind = text(call.args.kind);
+      if (kind === "night_light" || kind === "dark_mode" || kind === "stay_awake") quick[kind] = flag(call.args.on);
+      return null;
+    }
+    case "wifi_networks":
+      return { blocked: false, networks: quick.wifi ? networks.map((item) => ({ ...item })) : [] };
+    case "wifi_connect": {
+      const network = networks.find((item) => item.id === text(call.args.id));
+      if (!network) throw "That network is out of range.";
+      // The simulated password is anything of 8 characters or more.
+      if (network.secured && !network.saved && text(call.args.password).length < 8) throw "Couldn't join. Check the password.";
+      network.saved = true;
+      joinNetwork(network.id);
+      return null;
+    }
+    case "wifi_disconnect":
+      joinNetwork(null);
+      return null;
     case "bt_devices":
       return devices.map((item) => ({ ...item }));
     case "bt_connect": {

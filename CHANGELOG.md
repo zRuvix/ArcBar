@@ -6,6 +6,8 @@
 
 - **Live glass**: the dock's glass bends whatever is really behind it, including windows you drag under it. It's on by default. While it's on, the dock is left out of screenshots, recordings, and screen sharing; turn it off in **Settings → Appearance** to have the dock show up in them.
 - **Cleaner** widget: see how much space temp files, package caches (Node.js, Python, Rust, and Go), and old project build folders take up, then tick what to delete. Choose your project folders from the gear on its tile in **Settings → Widgets**. Deleted files don't go to the Recycle Bin.
+- Wi-Fi networks in **Quick settings**: select **Wi-Fi** to see the networks in range, join one with its password, or disconnect. Windows only lists networks while Location is on; the panel tells you when it's off and links to the setting.
+- **Night light**, **Dark mode**, and **Stay awake** switches in **Quick settings**, plus **Screenshot** and **Lock** shortcuts.
 
 ### Changed
 
