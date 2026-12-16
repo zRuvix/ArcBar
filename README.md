@@ -27,6 +27,8 @@ Right-click the dock and choose **Settings → Appearance** to preview themes, m
 
 Use **Settings → Dock → Bar height** to resize Arcbar from 56 to 104 px. Toggle **Wallpaper behind widgets** in Appearance to switch between showing your wallpaper and using plain glass for widgets on the dock.
 
+**Live glass** bends whatever is behind the dock, including other windows. While it's on, the dock is left out of screenshots, recordings, and screen sharing. Turn it off in Appearance to include the dock.
+
 ## Widgets
 
 Search and preview widgets from **Settings → Widgets**. Select a tile to add it to the dock or remove it, or use the gear on a tile to set the widget up. Widgets sit together at the end of the dock and rearrange as you drag them.
@@ -38,6 +40,7 @@ Search and preview widgets from **Settings → Widgets**. Select a tile to add i
 | **GitHub activity** | See today's and this week's contributions, your streak, and the last 24 days. Set your username with the tile's gear. |
 | **Recent apps** | Reopen the last apps you used, including ones you've closed. |
 | **Battery (clear)** | See the battery level with no tile behind it. |
+| **Cleaner** | See how much space temp files, package caches, and old project build folders take up, and choose what to delete. |
 | **Clocks** | Choose a digital, analog, flip, or typeface clock. |
 | **System stats, network speed, and focus timer** | See CPU and memory usage, check connection speeds, or start a focus session. |
 | **AI quotas** | Track Claude Code, Codex, Grok, and Antigravity independently. Each tile shows usage and reset time for up to three windows. Click a tile for the full breakdown. |

@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.3.0] - 2026-12-16
+
+### Added
+
+- **Live glass**: the dock's glass bends whatever is really behind it, including windows you drag under it. It's on by default. While it's on, the dock is left out of screenshots, recordings, and screen sharing; turn it off in **Settings → Appearance** to have the dock show up in them.
+- **Cleaner** widget: see how much space temp files, package caches (Node.js, Python, Rust, and Go), and old project build folders take up, then tick what to delete. Choose your project folders from the gear on its tile in **Settings → Widgets**. Deleted files don't go to the Recycle Bin.
+
+### Changed
+
+- The dock's glass is clearer and curves like a lens, so what's behind it stays crisp instead of blurring into a tint.
+- At startup, the dock opens from the middle as real liquid glass. The Start button appears first and glides into place, and the app icons and widgets drop in without fading.
+- Arcbar does less work while the dock sits idle, and the battery, weather, and hover animations are lighter.
+
 ## [0.2.0] - 2026-12-08
 
 ### Added
